@@ -1,0 +1,10 @@
+﻿{
+    "name": "VikingOS_BETA",
+    "version_number": "0.7.0",
+    "website_url": "https://discord.com/invite/GTTCnGS6Ym",
+    "description": "Rebuild Valheim's interface. Move, resize and rotate any HUD, inventory or chat element in a live edit mode, saved in resolution-independent units. Plus chat that keeps your capitals, Always Shout, and drag-and-drop item sharing.",
+    "dependencies": [
+        "denikson-BepInExPack_Valheim-5.4.2333",
+        "ValheimModding-JsonDotNET-13.0.4"
+    ]
+}

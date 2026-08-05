@@ -1,0 +1,193 @@
+﻿using System;
+using System.Linq;
+using BepInEx;
+using BepInEx.Logging;
+using HarmonyLib;
+
+namespace BarrkUI
+{
+    // Soft dependency on KG Marketplace purely for LOAD ORDER: VikingOS resolves KG Chat's type by name at
+    // runtime (Compat/KgChatOverride.cs) and must not be compile-time bound to it, but AccessTools.TypeByName
+    // can only find a type in an assembly BepInEx has already loaded. This guarantees that ordering when KG
+    // is present, and is ignored entirely when it is not.
+    [BepInPlugin(PluginGUID, PluginName, PluginVersion)]
+    [BepInDependency("MarketplaceAndServerNPCs", BepInDependency.DependencyFlags.SoftDependency)]
+    public class Plugin : BaseUnityPlugin
+    {
+        // The GUID decides the config file's name (wubarrk.VikingOS.cfg) and is the identity ServerSync
+        // matches on, so it changed exactly once, at 0.6.0, while nothing was published under the old
+        // one. See the csproj header for why that was the last free moment - and note that a client and
+        // server on either side of that change do not recognise each other at all.
+        public const string PluginGUID = "wubarrk.VikingOS";
+        public const string PluginName = "VikingOS";
+        public const string PluginVersion = "0.7.0";
+
+        private readonly Harmony _harmony = new Harmony(PluginGUID);
+
+        // SharedUI.UIFocus.UIFocusPatch (libs-Tools/SharedUI/UIFocus.cs) fixes two IMGUI gotchas that hit
+        // TortalPortal first: an open text field silently eating the "Use" key via Chat.HasFocus(), and
+        // windows opening with the mouse cursor still locked to the camera. Every VikingOS window announces
+        // itself to SharedUI.UIFocus by its own id, so this one patch covers all of them.
+        private static readonly Type[] PatchTypes =
+        {
+            typeof(SessionState.LifecyclePatch),
+            typeof(SharedUI.UIFocus.UIFocusPatch),
+            typeof(ChatOverhaul.ChatMessagePatch),
+            typeof(ChatOverhaul.AlwaysShoutPatch),
+            typeof(ChatOverhaul.ItemShareRpc.RegisterPatch),
+
+            // The chat transcript hooks ZRoutedRpc, which exists on both halves - and the SERVER is the
+            // half that matters, since it is the only machine every message passes through.
+            typeof(ChatOverhaul.ChatRelay.RoutedRpcPatch),
+
+            // Emotes run on BOTH halves: the server scans, publishes and serves the files; only the
+            // rendering half (EmoteRenderer, in UiPatchTypes below) is client-only.
+            typeof(ChatOverhaul.EmoteLibrary.SessionPatch)
+        };
+
+        // Patches against types that only a client has. Kept separate rather than filtered inside
+        // ApplyPatches so the split is visible at the declaration: a dedicated server has no Hud, and
+        // asking Harmony for a method on a type that is not there fails loudly and for no reason.
+        private static readonly Type[] UiPatchTypes =
+        {
+            typeof(Layout.LayoutBars),
+            typeof(ChatOverhaul.EmoteRenderer.ChatHookPatch),
+            typeof(ChatOverhaul.ChatWindowFix),
+            typeof(ChatOverhaul.ChatOverhaulWindow.DropOutsidePatch),
+            typeof(UI.PanelTheme)
+        };
+
+        public static Plugin Instance;
+        public static ManualLogSource Log;
+
+        private void Awake()
+        {
+            Instance = this;
+            Log = Logger;
+
+            // BEFORE anything binds a setting or reads a path. BepInEx built `Config` around
+            // wubarrk.VikingOS.cfg before Awake was called, so if the migration has just moved the old
+            // BarrkUI-named file into that place, what BepInEx has in memory is the empty "file did not
+            // exist" state and every Bind below would hand back a default - silently wiping the settings
+            // the move was supposed to rescue. Reload makes it read what is now actually on disk.
+            if (ModPaths.MigrateLegacyNames())
+            {
+                Config.Reload();
+            }
+
+            Configuration.ConfigManager.Init(Config);
+
+            // A dedicated server runs the half of this mod that has nothing to do with drawing: it owns the
+            // chat rules (which is why those settings are the synced ones) and it routes the item-link RPC.
+            // Everything below that touches Hud, InventoryGui, Minimap or IMGUI is skipped there - on a
+            // headless process those singletons never exist, so this is the difference between "does
+            // nothing" and "throws every frame".
+            Log.LogInfo($"Running as {RunMode.Describe()}.");
+
+            // A dedicated server settles the chat switch here rather than at Player.SetLocalPlayer the way
+            // a client does: there is no local player to wait for, and its own cfg is the authority it
+            // would otherwise be waiting to receive.
+            if (!RunMode.HasUI) ChatOverhaul.ChatFeatures.LatchForSession();
+
+            if (RunMode.HasUI)
+            {
+                // Reads the saved layout off disk. The ELEMENTS themselves are discovered on the first frame
+                // in a world (they do not exist yet), but the saved offsets are loaded now so discovery has
+                // something to match against the moment it runs.
+                Layout.LayoutEngine.Init();
+            }
+
+            // Nothing here may touch ZNet/ZRoutedRpc/ObjectDB/Player: plugin Awake runs in the START scene,
+            // long before any of them exist, and they are all replaced on each world join. Everything that
+            // needs them goes through SessionState.IsLive, and the item-share RPC re-registers itself per
+            // session from a Chat.Awake postfix - see ItemShareRpc.RegisterPatch.
+            //
+            // Terminal is the one exception, and only because a console command registers into a static
+            // dictionary that exists from type-init and is never cleared - see RegisterConsoleCommand.
+            Diagnostics.RegisterConsoleCommand();
+
+            // Both halves: creates the server's emotes folder, and on a client wires the renderer to the
+            // library's change signal. Touching the class also registers its synced catalogue with
+            // ConfigSync before ZNet.Awake wires the RPCs up.
+            ChatOverhaul.EmoteLibrary.Init();
+
+            // Creates config/VikingOS/Chats and its outbox stub, on whichever machine will write there.
+            ChatOverhaul.ChatRelay.Init();
+
+            ApplyPatches();
+
+            // After ApplyPatches so a failure here cannot cost us the rest of the mod, but still during
+            // Awake - KG Chat installs from a synced-config callback that fires on connect, long after this.
+            Compat.KgChatOverride.Apply(_harmony);
+
+            Log.LogInfo($"{PluginName} v{PluginVersion} loaded successfully.");
+        }
+
+        private void Update()
+        {
+            // BEFORE the UI gate: the outbox is how a HEADLESS server talks, so it is the one per-frame
+            // job that has to run on the half of this mod with no screen at all.
+            ChatOverhaul.ChatRelay.Pump();
+
+            if (!RunMode.HasUI) return;
+
+            // The server's chat switch gates the chat half and nothing else - the layout engine is not
+            // the server's business and never asks it anything.
+            if (ChatOverhaul.ChatFeatures.Enabled) ChatOverhaul.ChatOverhaulWindow.Tick();
+
+            Layout.LayoutEditor.Tick();
+        }
+
+        // Unity runs Update -> Animator write-back -> LateUpdate, so this is the earliest point in the frame
+        // at which a position we write cannot be overwritten by an animation clip in the same frame. Several
+        // of the elements the layout engine owns are animator-driven (the health/stamina/eitr/adrenaline
+        // panels, the inventory root), so the whole pass lives here rather than in Update.
+        private void LateUpdate()
+        {
+            if (!RunMode.HasUI) return;
+
+            Layout.LayoutEngine.LateUpdate();
+        }
+
+        private void OnGUI()
+        {
+            if (!RunMode.HasUI) return;
+
+            // The ornate frame around the inventory screen draws first so every interactive window -
+            // chat panel, pickers, tooltips - sits above it.
+            UI.PanelFrame.Draw();
+
+            UI.HudWidgets.Draw();
+
+            if (ChatOverhaul.ChatFeatures.Enabled) ChatOverhaul.ChatOverhaulWindow.Draw();
+
+            // Last, so the edit overlay and its legend draw on top of VikingOS's own windows as well as the
+            // game's - the whole point of it is to sit above everything it can move.
+            Layout.LayoutEditor.Draw();
+        }
+
+        private void ApplyPatches()
+        {
+            foreach (Type patchType in RunMode.HasUI ? PatchTypes.Concat(UiPatchTypes).ToArray() : PatchTypes)
+            {
+                try
+                {
+                    _harmony.PatchAll(patchType);
+
+                    // ChatMessagePatch reports its own, finer-grained health from inside the transpilers -
+                    // "the patch applied" and "the patch actually found what it was looking for" are
+                    // different questions, and only the second one matters there.
+                    if (patchType != typeof(ChatOverhaul.ChatMessagePatch))
+                    {
+                        Diagnostics.Health(patchType.Name, true, "patched");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Diagnostics.Health(patchType.Name, false, $"failed to patch, related features are disabled. Reason: {ex.Message}");
+                    Log.LogError(ex.ToString());
+                }
+            }
+        }
+    }
+}

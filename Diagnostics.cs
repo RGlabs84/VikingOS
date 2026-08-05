@@ -1,0 +1,254 @@
+using System;
+using System.Collections.Generic;
+using BepInEx.Logging;
+using HarmonyLib;
+
+namespace BarrkUI
+{
+    // VikingOS's debug mode, and the health register underneath it.
+    //
+    // There are TWO different things here and conflating them would defeat the point of both:
+    //
+    //   TRACE  - verbose per-message/per-action narration, gated on the "99 - Debug/Debug Logging"
+    //            setting and off by default. Answers "what happened". Noisy on purpose.
+    //
+    //   HEALTH - one line per feature, recorded at patch time, NEVER gated. Answers "does this feature
+    //            still exist". This mod's two highest-risk mechanisms both fail SILENTLY: a transpiler
+    //            whose target instruction has moved simply matches nothing and reports success, and an
+    //            RPC registered against a null/replaced ZRoutedRpc never fires and logs nothing. Both
+    //            would present to a player as "the mod stopped working" with a clean log. So every
+    //            feature reports whether it actually attached, and anything that did not attach warns
+    //            unconditionally.
+    //
+    // Trace takes a Func<string> rather than a string because these calls sit on per-frame and
+    // per-message paths - passing an interpolated string would build it every time regardless of
+    // whether debug is on, which is exactly the cost the gate is supposed to avoid.
+    internal static class Diagnostics
+    {
+        private static readonly ManualLogSource Log = BepInEx.Logging.Logger.CreateLogSource("VikingOS.Debug");
+
+        // Insertion-ordered so the status dump reads in the order things actually attached.
+        private static readonly List<string> _healthOrder = new List<string>();
+        private static readonly Dictionary<string, string> _health = new Dictionary<string, string>();
+
+        public static bool Enabled =>
+            Configuration.ConfigManager.debugLogging != null && Configuration.ConfigManager.debugLogging.Value;
+
+        public static bool OverlayEnabled =>
+            Configuration.ConfigManager.debugOverlay != null && Configuration.ConfigManager.debugOverlay.Value;
+
+        // ---- trace -----------------------------------------------------------------------------------
+
+        public static void Trace(Func<string> message)
+        {
+            if (!Enabled) return;
+
+            try
+            {
+                Log.LogInfo(message());
+            }
+            catch (Exception ex)
+            {
+                Log.LogWarning($"A trace message threw while being built (the traced operation itself is unaffected): {ex.Message}");
+            }
+        }
+
+        // ---- health ----------------------------------------------------------------------------------
+
+        // `ok == false` always warns, whatever the debug setting says. That is the entire contract.
+        public static void Health(string feature, bool ok, string detail)
+        {
+            string line = (ok ? "OK      " : "DEGRADED") + $"  {feature}  -  {detail}";
+
+            if (!_health.ContainsKey(feature)) _healthOrder.Add(feature);
+            _health[feature] = line;
+
+            if (ok)
+            {
+                Trace(() => "health: " + line);
+            }
+            else
+            {
+                Log.LogWarning($"{feature} is not working: {detail}");
+            }
+        }
+
+        // A third state, for when we genuinely cannot tell whether a feature is working. Logged at INFO,
+        // not as a warning: crying wolf on a benign, KNOWN cause trains people to ignore the warnings that
+        // do matter. The detail must name the likely benign cause and how to tell the difference.
+        public static void HealthUnknown(string feature, string detail)
+        {
+            string line = $"UNKNOWN   {feature}  -  {detail}";
+
+            if (!_health.ContainsKey(feature)) _healthOrder.Add(feature);
+            _health[feature] = line;
+
+            Log.LogInfo($"{feature}: {detail}");
+        }
+
+        public static IEnumerable<string> StatusLines()
+        {
+            yield return $"{Plugin.PluginName} v{Plugin.PluginVersion}  -  debug logging {(Enabled ? "ON" : "off")}, overlay {(OverlayEnabled ? "ON" : "off")}";
+
+            if (_healthOrder.Count == 0)
+            {
+                yield return "  (nothing has reported in yet - patches attach on load, RPCs on entering a world)";
+                yield break;
+            }
+
+            foreach (string feature in _healthOrder)
+            {
+                yield return "  " + _health[feature];
+            }
+        }
+
+        // ---- console command -------------------------------------------------------------------------
+
+        // Registered directly at plugin Awake, with NO Harmony patch and no lifecycle anchor, because none
+        // is needed: a ConsoleCommand registers itself into Terminal's static `commands` dictionary as it
+        // is constructed (decompile 35518), that dictionary is a plain static field initialiser (35659),
+        // and Terminal.InitTerminal only ever ADDS to it (35721 onwards) - it never clears or rebuilds it.
+        //
+        // The obvious-looking anchor, a postfix on Terminal.InitTerminal, is actually WORSE here: it is
+        // called from Terminal.Awake (37658), so if any Terminal in the start scene wakes before BepInEx
+        // has applied our patches, the guard at 35717 makes it a no-op forever and the command silently
+        // never exists. Registering straight into a dictionary that is never emptied has no such window.
+        //
+        // Not a cheat command: it reports on and toggles this mod's own logging, and gives a player one
+        // thing to run and paste when reporting a problem. It changes nothing in the world.
+        private static bool _commandRegistered;
+
+        public static void RegisterConsoleCommand()
+        {
+            if (_commandRegistered) return;
+
+            try
+            {
+                new Terminal.ConsoleCommand("vikingos_debug",
+                    "[on|off] - VikingOS:print feature status, and optionally turn debug logging on or off",
+                    delegate (Terminal.ConsoleEventArgs args)
+                    {
+                        if (args.Args.Length > 1)
+                        {
+                            string arg = args.Args[1].ToLowerInvariant();
+                            if (arg == "on" || arg == "1" || arg == "true")
+                            {
+                                Configuration.ConfigManager.debugLogging.Value = true;
+                            }
+                            else if (arg == "off" || arg == "0" || arg == "false")
+                            {
+                                Configuration.ConfigManager.debugLogging.Value = false;
+                            }
+                            else
+                            {
+                                args.Context.AddString("vikingos_debug: expected 'on' or 'off'.");
+                                return;
+                            }
+                        }
+
+                        foreach (string line in StatusLines())
+                        {
+                            args.Context.AddString(line);
+                        }
+
+                        args.Context.AddString("  session   : " + SessionState.Describe());
+                        args.Context.AddString("  chat      : " + ChatOverhaul.ChatFeatures.Describe());
+                        args.Context.AddString($"  shares    : {ChatOverhaul.ItemShareCache.Count} cached this session");
+                    });
+
+                // Layout state is verbose enough to deserve its own command rather than another dozen lines
+                // on vikingos_debug, and 'reset' needs somewhere to live that is not a config-file edit.
+                //
+                // These were barrkui_* up to 0.5.2 and renamed with everything else at 0.6.0. No aliases:
+                // nothing had shipped, so the only muscle memory to break was our own tester's.
+                new Terminal.ConsoleCommand("vikingos_layout",
+                    "[edit|reset|reset <element>] - VikingOS:show every movable UI element and its current offset",
+                    delegate (Terminal.ConsoleEventArgs args)
+                    {
+                        if (args.Args.Length > 1 && args.Args[1].ToLowerInvariant() == "edit")
+                        {
+                            if (!SessionState.PlayerReady)
+                            {
+                                args.Context.AddString($"vikingos_layout: not in a world yet ({SessionState.Describe()}).");
+                                return;
+                            }
+
+                            Layout.LayoutEditor.Toggle();
+                            args.Context.AddString($"vikingos_layout: edit mode {(Layout.LayoutEditor.Active ? "on" : "off")}.");
+                            return;
+                        }
+
+                        if (args.Args.Length > 1 && args.Args[1].ToLowerInvariant() == "reset")
+                        {
+                            if (args.Args.Length > 2)
+                            {
+                                string wanted = string.Join(" ", args.Args, 2, args.Args.Length - 2);
+                                Layout.LayoutTarget target = FindTarget(wanted);
+                                if (target == null)
+                                {
+                                    args.Context.AddString($"vikingos_layout: no element matching '{wanted}'. Run 'vikingos_layout' for the list.");
+                                    return;
+                                }
+
+                                Layout.LayoutEngine.Reset(target);
+                                args.Context.AddString($"vikingos_layout: {target.Label} reset to where the game left it.");
+                                return;
+                            }
+
+                            Layout.LayoutEngine.ResetAll();
+                            args.Context.AddString("vikingos_layout: every element reset.");
+                            return;
+                        }
+
+                        foreach (string line in Layout.LayoutEngine.Describe().Split('\n'))
+                        {
+                            args.Context.AddString(line.TrimEnd('\r'));
+                        }
+                    });
+
+                // Separate command rather than a flag on vikingos_debug: this one writes a file and is the
+                // thing to ask a player to run and send, so it wants its own obvious name.
+                new Terminal.ConsoleCommand("vikingos_dumpui",
+                    "VikingOS: write the live UI tree (canvases, scalers, every RectTransform) to a file",
+                    delegate (Terminal.ConsoleEventArgs args)
+                    {
+                        if (!SessionState.IsLive)
+                        {
+                            args.Context.AddString($"vikingos_dumpui: not in a world yet ({SessionState.Describe()}).");
+                            return;
+                        }
+
+                        try
+                        {
+                            args.Context.AddString("vikingos_dumpui: wrote " + UiDump.Write());
+                        }
+                        catch (Exception ex)
+                        {
+                            args.Context.AddString("vikingos_dumpui failed: " + ex.Message);
+                            Log.LogError(ex.ToString());
+                        }
+                    });
+
+                _commandRegistered = true;
+                Health("Console command", true, "'vikingos_debug', 'vikingos_dumpui' and 'vikingos_layout' registered");
+            }
+            catch (Exception ex)
+            {
+                Health("Console command", false, $"'vikingos_debug' could not be registered. Reason: {ex.Message}");
+                Log.LogError(ex.ToString());
+            }
+        }
+
+        // Matches on the element's id ("Hud.Stamina") or its label ("Stamina bar"), case-insensitively, so
+        // a player can type what they saw in the listing without worrying which column it came from.
+        private static Layout.LayoutTarget FindTarget(string wanted)
+        {
+            foreach (Layout.LayoutTarget target in Layout.LayoutEngine.Targets)
+            {
+                if (string.Equals(target.Id, wanted, StringComparison.OrdinalIgnoreCase)) return target;
+                if (string.Equals(target.Label, wanted, StringComparison.OrdinalIgnoreCase)) return target;
+            }
+            return null;
+        }
+    }
+}

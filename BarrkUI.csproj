@@ -1,0 +1,167 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <AssemblyName>VikingOS</AssemblyName>
+    <!-- The mod ships as VikingOS and, since 0.6.0, is called that everywhere the player can see it:
+         VikingOS.dll, wubarrk.VikingOS.cfg, config/VikingOS/, and vikingos_* console commands. BarrkUI
+         (the layout engine) and BarrkChat (the chat side) remain the names of the two internal pieces.
+
+         The rename was done at 0.6.0 precisely because nothing had been published yet - the old
+         "never change the GUID" rule existed to protect configs in the wild, and there were none. The
+         one population that did have BarrkUI-named files (the pre-release test machines) is carried
+         across by ModPaths.MigrateLegacyNames.
+
+         ROOTNAMESPACE MUST STAY "BarrkUI". It is not cosmetic: an EmbeddedResource's logical name is
+         $(RootNamespace).$(RelativePath), so the ~3,800 emoji are baked in as "BarrkUI.EmojiAssets.*"
+         and EmoteSources looks them up by that exact prefix. Changing this without changing those
+         constants in lockstep yields a silently empty emoji library. -->
+    <RootNamespace>BarrkUI</RootNamespace>
+    <Description>VikingOS - rebuild Valheim's interface. Move, resize and rotate any UI element, plus chat fixes and item sharing.</Description>
+    <Version>0.7.0</Version>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>latest</LangVersion>
+    <NoWarn>CS8632</NoWarn>
+  </PropertyGroup>
+
+  <!-- compat-against/ holds decompiled reference dumps of other mods (read-only research material, see
+       IMPLEMENTATIONS/SharedInfrastructure.md-style compat notes) - never meant to compile as part of
+       BarrkUI itself. SDK-style projects glob every .cs file by default, so this has to be excluded
+       explicitly or the build tries to compile someone else's mod. -->
+  <ItemGroup>
+    <Compile Remove="compat-against\**\*.cs" />
+  </ItemGroup>
+
+  <!-- The embedded emoji library: the full Twemoji static set (CC-BY 4.0, ~3,800 PNGs at 72px), a
+       curated Noto animated set transcoded to ~64px GIFs by our own codec (Apache 2.0 upstream), and the
+       gemoji-derived shortcode map. Embedded in the DLL by explicit decision - every client has the
+       whole library with zero downloads, zero setup and zero server involvement. -->
+  <ItemGroup>
+    <EmbeddedResource Include="EmojiAssets\twemoji\*.png" />
+    <EmbeddedResource Include="EmojiAssets\anim\*.gif" />
+    <EmbeddedResource Include="EmojiAssets\emojimap.txt" />
+  </ItemGroup>
+
+  <!-- Shared cross-project source lives in libs-Tools and is pulled in by reference, never copied
+       locally - see IMPLEMENTATIONS/SharedInfrastructure.md's standing rule (added 2026-08-04 for this
+       project) and the SharedUI/ promotion writeup. Fatty/DeathBeforeDishonor/ShadowsOfMidgard instead
+       vendor a local copy of ServerSync.cs, which is the exact drift the recommendation there warns
+       about - BarrkUI is the first project built entirely on the <Compile Include> pattern. -->
+  <ItemGroup>
+    <Compile Include="..\libs-Tools\ServerSync.cs" Link="Libs\ServerSync.cs" />
+    <Compile Include="..\libs-Tools\SharedUI\GiltFrameTheme.cs" Link="Libs\SharedUI\GiltFrameTheme.cs" />
+    <Compile Include="..\libs-Tools\SharedUI\UIFocus.cs" Link="Libs\SharedUI\UIFocus.cs" />
+    <Compile Include="..\libs-Tools\SharedUI\ConfigManagerAttributes.cs" Link="Libs\SharedUI\ConfigManagerAttributes.cs" />
+    <!-- Server->client blob distribution (emote catalogue + chunked transfer), generalised out of
+         TortalPortal's pin library, and the client-side GIF decoder. See each file's own header. -->
+    <Compile Include="..\libs-Tools\SharedNet\BlobLibrary.cs" Link="Libs\SharedNet\BlobLibrary.cs" />
+    <Compile Include="..\libs-Tools\SharedMedia\GifDecoder.cs" Link="Libs\SharedMedia\GifDecoder.cs" />
+    <Compile Include="..\libs-Tools\SharedMedia\GifEncoder.cs" Link="Libs\SharedMedia\GifEncoder.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.1" PrivateAssets="all" />
+    <Reference Include="assembly_valheim">
+      <HintPath>..\libs-Tools\assembly_valheim.dll</HintPath>
+      <Publicize>true</Publicize>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>..\libs-Tools\Newtonsoft.Json.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- Publicized so UiDump can report GuiBar's private m_width and m_originalColor. Those two are the
+         evidence for why bars must never be themed: m_originalColor is cached in Awake and restored by
+         ResetColor(), which silently reverts any tint a mod applies. -->
+    <Reference Include="assembly_guiutils">
+      <HintPath>..\libs-Tools\assembly_guiutils.dll</HintPath>
+      <Publicize>true</Publicize>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="assembly_utils">
+      <HintPath>..\libs-Tools\assembly_utils.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- GuiInputField (Terminal.m_input) lives here, not in assembly_valheim. Needed to read chat input
+         focus directly instead of via Chat.HasFocus(), which SharedUI/UIFocus.cs postfixes. -->
+    <Reference Include="gui_framework">
+      <HintPath>..\libs-Tools\gui_framework.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- PlatformUserID (Terminal.AddString's first overload) lives here, not in assembly_valheim. -->
+    <Reference Include="Splatform">
+      <HintPath>..\libs-Tools\Splatform.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="BepInEx">
+      <HintPath>..\libs-Tools\BepInEx.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>..\libs-Tools\0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine">
+      <HintPath>..\libs-Tools\UnityEngine.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>..\libs-Tools\UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UI">
+      <HintPath>..\libs-Tools\UnityEngine.UI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UIModule">
+      <HintPath>..\libs-Tools\UnityEngine.UIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.IMGUIModule">
+      <HintPath>..\libs-Tools\UnityEngine.IMGUIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TextRenderingModule">
+      <HintPath>..\libs-Tools\UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.AnimationModule">
+      <HintPath>..\libs-Tools\UnityEngine.AnimationModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.InputLegacyModule">
+      <HintPath>..\libs-Tools\UnityEngine.InputLegacyModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.ImageConversionModule">
+      <HintPath>..\libs-Tools\UnityEngine.ImageConversionModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.TextMeshPro">
+      <HintPath>..\libs-Tools\Unity.TextMeshPro.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- The game's own netstandard 2.1 facade. Unity's modules (ImageConversion among them) are compiled
+         against netstandard 2.1, and net48 resolves the 2.0 facade by default - actually CALLING into
+         such a module then fails CS1705 at compile time. Referencing the facade Valheim itself ships is
+         the standard fix; at runtime the game loads this exact assembly anyway. -->
+    <Reference Include="netstandard">
+      <HintPath>..\libs-Tools\netstandard.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- GlyphRect/GlyphMetrics/FaceInfo, needed to build the emote TMP_SpriteAsset at runtime. -->
+    <Reference Include="UnityEngine.TextCoreFontEngineModule">
+      <HintPath>..\libs-Tools\UnityEngine.TextCoreFontEngineModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TextCoreTextEngineModule">
+      <HintPath>..\libs-Tools\UnityEngine.TextCoreTextEngineModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <Target Name="PostBuild" AfterTargets="PostBuildEvent">
+    <Exec Command="mkdir &quot;$(ProjectDir)HexiumDist\plugins&quot;&#xD;&#xA;copy /Y &quot;$(TargetDir)$(TargetName).dll&quot; &quot;$(ProjectDir)HexiumDist\plugins\$(TargetName).dll&quot;" />
+  </Target>
+
+</Project>

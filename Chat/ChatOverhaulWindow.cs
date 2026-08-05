@@ -1,0 +1,817 @@
+using System;
+using BepInEx.Logging;
+using SharedUI;
+using TMPro;
+using UnityEngine;
+using BarrkUI.Layout;
+
+namespace BarrkUI.ChatOverhaul
+{
+    // The chat add-on: the always-shout toggle and the emoji picker, DOCKED to the vanilla chat box, plus
+    // a hover tooltip for any <link> region inside vanilla's own chat log text - and, separately, the
+    // item-share box that opens with the inventory screen.
+    //
+    // NOT A WINDOW OF ITS OWN, deliberately, since 0.4.1. The first version was an independently movable
+    // gilt panel, which meant two separate chat-shaped things on screen that the player had to position
+    // and keep track of separately. Now the add-on derives its rect from the chat box every frame - move
+    // or resize the chat (the layout engine owns that) and the controls come along - and ONE shared frame
+    // is drawn around the union of both, so chat and controls read as a single window.
+    //
+    // Docked to the RIGHT of the chat box when there is room, to the LEFT when there is not - the common
+    // layout parks chat flush against the screen's right edge, where a right-side dock would be off
+    // screen and the options unreachable.
+    //
+    // Tick() does per-frame STATE tracking (drag begin/end) and must run from Update(), not OnGUI() - OnGUI
+    // fires multiple times per frame (Layout then Repaint), which would double-count a drag-release
+    // transition. Draw() does the actual IMGUI rendering and must run from OnGUI().
+    internal static class ChatOverhaulWindow
+    {
+        // Every cross-mod identifier is VikingOS-prefixed. UIFocus is a registry SHARED between mods through
+        // libs-Tools, so a bare class name would collide with any other mod that happens to have a class of
+        // the same name and let one mod's window clear the other's cursor request.
+        public const string WindowId = "VikingOS_ChatOverhaulWindow";
+
+        private static readonly ManualLogSource Log = BepInEx.Logging.Logger.CreateLogSource("VikingOS.ChatOverhaulWindow");
+
+        private static GUIStyle _tooltipBody;
+        private static GUIStyle _tooltipBodySource;
+
+        private static bool _wasDragging;
+        private static ItemDrop.ItemData _lastDraggedItem;
+
+        // Set when DropOutsidePatch already shared the item this click - Tick's own release detection
+        // fires on the same drag-ended transition and would share it a second time.
+        private static bool _suppressReleaseShare;
+
+        // Where the add-on strip drew last, kept for the frames where the chat box itself is hidden
+        // (vanilla hides it on a ten-second timer) but the strip is still in use - a frame drag, a press
+        // on one of its buttons. Starts empty; until the chat box has been seen once there is nothing to
+        // dock to and nothing is drawn.
+        private static Rect _addonRect;
+        private static bool _addonKnown;
+        private static Rect _frameRect;
+
+        // The second drop zone: a small share box docked to the character panel, drawn whenever the
+        // inventory is open. The tester could not reach the chat-docked one at all - "i could not have the
+        // chat and the inv open at the same time" - because vanilla hides the chat box on its own timer
+        // while you are in the inventory, which left the strip parked wherever chat had last been seen,
+        // often behind the inventory or off the edge. A box that opens WITH the inventory, beside the
+        // panel you are dragging out of, needs no chat window to exist at all.
+        private static Rect _invShareRect;
+        private static Rect _invDropZone;
+        private static bool _invShareKnown;
+
+        // A click that lands on VikingOS's own chrome. Chat.Update drops the input's focus on ANY left
+        // mouse down while focused (decompile 34306-34311), so pressing our own emoji button closed the
+        // window that button lives in - "trying to click the emoji button closes the chat". The press is
+        // NOT consumed here (the button underneath still needs it); it only records that the window is in
+        // use, and hands focus back on release. The grace window covers the frame or two between
+        // ActivateInputField and the input actually reporting isFocused.
+        private static bool _chromePressed;
+        private static bool _chromePressedWasFocused;
+        private static float _chromeGraceUntil;
+
+        private static bool ChromeBusy => _chromePressed || Time.unscaledTime < _chromeGraceUntil;
+
+        // Frame-drag state: grabbing the gold band (or the strip's title row) moves the whole chat window -
+        // chat box, input and controls together - through the same LayoutEngine offset the F10 editor
+        // writes, so the arrangement persists like any other element's.
+        private static bool _movingChat;
+        private static Vector2 _moveLastMouse;
+
+        private const string MoveHint = "Drag the gold frame to move\nMouse wheel here to scale";
+
+        private static float _hintHeight;
+
+        // ---- visibility --------------------------------------------------------------------------------
+
+        // Vanilla's IsChatDialogWindowVisible() is NOT "the player opened chat" - it reads
+        // m_chatWindow.gameObject.activeSelf (decompile 34268-34271), which Chat.Update drives off a timer:
+        // m_chatWindow.SetActive(m_hideTimer < m_hideDelay) with m_hideDelay = 10f (34179, 34277) and
+        // m_hideTimer reset to 0 on every INCOMING message (34392). Gating on it meant the panel appeared
+        // and the cursor unlocked for ten seconds every time anybody said anything.
+        //
+        // This replicates vanilla's own HasFocus() (34259-34266) directly rather than calling it, because
+        // SharedUI.UIFocus postfixes Chat.HasFocus to return true whenever any window has registered text
+        // focus - which would latch this panel open the moment some other VikingOS window did so.
+        private static bool ChatInputFocused()
+        {
+            Chat chat = Chat.instance;
+            return chat != null
+                && chat.m_chatWindow != null
+                && chat.m_chatWindow.gameObject.activeInHierarchy
+                && chat.m_input != null
+                && chat.m_input.isFocused;
+        }
+
+        // The panel is up while you are typing, or while the inventory is open so there is something to
+        // drag an item FROM.
+        private static bool PanelVisible()
+        {
+            return ChatInputFocused() || InventoryGui.IsVisible();
+        }
+
+        // ---- per-frame state tracking (call from Update) --------------------------------------------------
+
+        public static void Tick()
+        {
+            try
+            {
+                // Update() runs in the main menu and all the way through world load, where none of the
+                // objects below exist yet. SessionState.IsLive is the single gate for "there is a world
+                // with a spawned player in it".
+                if (!SessionState.IsLive) return;
+
+                InventoryGui gui = InventoryGui.instance;
+                bool isDragging = gui != null && gui.m_dragGo != null && gui.m_dragItem != null;
+
+                if (isDragging)
+                {
+                    if (!_wasDragging)
+                    {
+                        ItemDrop.ItemData started = gui.m_dragItem;
+                        Diagnostics.Trace(() => $"drag started: {started.m_shared?.m_name ?? "?"} ({started.m_dropPrefab?.name ?? "no drop prefab"}).");
+                    }
+                    _lastDraggedItem = gui.m_dragItem;
+                    _wasDragging = true;
+                    return;
+                }
+
+                if (!_wasDragging)
+                {
+                    return;
+                }
+
+                // Transition frame: a drag that WAS active last frame just ended (vanilla itself cleared
+                // m_dragGo/m_dragItem, whatever the outcome). If the release point is over our drop zone,
+                // treat it as a share - using the item reference captured while it was still valid, since
+                // vanilla may have already nulled its own fields by the time we get here.
+                _wasDragging = false;
+
+                if (_suppressReleaseShare)
+                {
+                    _suppressReleaseShare = false;
+                    _lastDraggedItem = null;
+                    return;
+                }
+
+                bool visible = PanelVisible();
+                Vector2 releasedAt = GuiMousePosition();
+                bool overZone = OverAnyDropZone(releasedAt);
+
+                if (visible && _lastDraggedItem != null && overZone)
+                {
+                    ShareItem(_lastDraggedItem);
+                }
+                else
+                {
+                    Diagnostics.Trace(() =>
+                        $"drag released without sharing - invBox={_invShareKnown}, panelVisible={visible}, " +
+                        $"item={(_lastDraggedItem != null ? "yes" : "null")}, overDropZone={overZone} " +
+                        $"(mouse {releasedAt.x:F0},{releasedAt.y:F0} vs share box {_invDropZone.x:F0},{_invDropZone.y:F0} " +
+                        $"{_invDropZone.width:F0}x{_invDropZone.height:F0}).");
+                }
+
+                _lastDraggedItem = null;
+            }
+            catch (Exception ex)
+            {
+                Log.LogError($"{nameof(Tick)} failed (non-fatal, item-share drag detection disabled this frame). Reason: {ex}");
+            }
+        }
+
+        // Releasing a carried item over the drop zone lands on vanilla's full-screen m_dropButton (the
+        // backdrop behind the inventory), whose onClick is OnDropOutside - "throw the item on the ground"
+        // (decompile 41400, 41732). So before this patch, sharing an item ALSO tossed it at your feet:
+        // the only way to share without losing the item was to catch it mid-air, which is exactly what
+        // the tester reported. The prefix claims the click when it lands on our zone: cancel the drag
+        // (the item never actually left the inventory - the carried icon is only a visual), share, and
+        // skip vanilla's drop entirely.
+        [HarmonyLib.HarmonyPatch(typeof(InventoryGui), "OnDropOutside")]
+        internal static class DropOutsidePatch
+        {
+            [HarmonyLib.HarmonyPrefix]
+            private static bool Prefix(InventoryGui __instance)
+            {
+                try
+                {
+                    return !TryInterceptDropOutside(__instance);
+                }
+                catch (Exception ex)
+                {
+                    Log.LogError($"drop-zone intercept failed (non-fatal, vanilla drop runs). Reason: {ex}");
+                    return true;
+                }
+            }
+        }
+
+        private static bool TryInterceptDropOutside(InventoryGui gui)
+        {
+            if (!SessionState.IsLive) return false;
+            if (gui == null || gui.m_dragGo == null || gui.m_dragItem == null) return false;
+            if (!PanelVisible()) return false;
+            if (!OverAnyDropZone(GuiMousePosition())) return false;
+
+            ItemDrop.ItemData item = gui.m_dragItem;
+
+            // Clear the drag BEFORE sharing: SetupDragItem(null,..) is vanilla's own drag-cancel
+            // (it destroys the carried icon and leaves the item in whichever inventory it lives in).
+            gui.SetupDragItem(null, null, 1);
+            _suppressReleaseShare = true;
+
+            Diagnostics.Trace(() => $"drop zone claimed the release: sharing {item.m_shared?.m_name ?? "?"} and returning it to the inventory.");
+            ShareItem(item);
+            return true;
+        }
+
+        // The share message goes out on VikingOS's own RPC, which carries the item data and the chat line
+        // together - see ItemShareRpc.cs. Always-shout is applied here as well as in AlwaysShoutPatch,
+        // because that patch hooks Chat.SendText and this path deliberately does not go through it.
+        private static void ShareItem(ItemDrop.ItemData item)
+        {
+            Talker.Type type = Configuration.ConfigManager.alwaysShout.Value
+                ? Talker.Type.Shout
+                : Talker.Type.Normal;
+
+            ItemShareRpc.Send(item, type);
+        }
+
+        // ---- drawing (call from OnGUI) ---------------------------------------------------------------------
+
+        public static void Draw()
+        {
+            try
+            {
+                // OnGUI runs in the main menu too. Release any standing cursor request on the way out -
+                // UIFocus replaces GameCamera.UpdateMouseCapture for as long as ANY request is registered,
+                // so leaving one set while no world is loaded unlocks the cursor over the main menu.
+                if (!SessionState.IsLive)
+                {
+                    UIFocus.SetWantsCursor(WindowId, false);
+                    return;
+                }
+
+                bool chatFocused = ChatInputFocused();
+
+                // A move or resize in progress counts as "the window is in use" for every gate below.
+                // The very click that STARTS either one defocuses the chat input - Chat.Update drops
+                // focus on ANY left mouse down while focused (decompile 34306-34311) - so gating purely
+                // on focus made the whole window vanish the moment you grabbed it, and the rest of the
+                // drag ran blind. This is the fix for "chat disappears when I try to move it".
+                bool adjusting = _movingChat || ChatWindowFix.Resizing;
+
+                // Same defect, second symptom: a plain CLICK on our own emoji button defocused chat and
+                // took the button's own window down with it. Recorded here, before any gate, and never
+                // consumed - the button still receives the click it is being pressed with.
+                TrackChromeClick(chatFocused);
+
+                bool inUse = adjusting || ChromeBusy || EmojiPicker.BrowseOpen;
+
+                // Only ASK for the cursor while chat is focused or the window is in use (releasing the
+                // request mid-drag would hand the mouse back to the camera). When the inventory is open
+                // vanilla has already released it (GameCamera.UpdateMouseCapture, 86440), so requesting
+                // it there would suppress vanilla's own handling for no gain.
+                UIFocus.SetWantsCursor(WindowId, chatFocused || inUse);
+
+                // Before the visibility early-out: a frame drag in progress must keep receiving drag/up
+                // events even on a frame where the panel flickers hidden (the click itself can defocus the
+                // input for one frame before vanilla's Update re-activates it).
+                PumpFrameMove();
+
+                // Vanilla hides the chat box on a ten-second timer that only incoming messages reset -
+                // mid-adjustment the box itself would wink out from under the frame being dragged, and
+                // the emoji grid would lose the window it is anchored to.
+                if (inUse && Chat.instance != null)
+                {
+                    Chat.instance.m_hideTimer = 0f;
+                }
+
+                GiltFrameTheme.EnsureBuilt(
+                    Configuration.ConfigManager.uiGoldColour.Value,
+                    Configuration.ConfigManager.uiTextScale.Value,
+                    Configuration.ConfigManager.uiFontSizeDelta.Value);
+
+                // The inventory share box is independent of every chat gate: it belongs to the inventory
+                // screen, opens with it, and is the drop zone that works when there is no chat box up.
+                DrawInventoryShareBox();
+
+                // Not gated on the inventory any more. The strip used to stay up with the inventory open
+                // because it carried the drop zone; now that the share box does, a strip of chat controls
+                // parked at wherever chat last was is just clutter over the inventory.
+                if (!chatFocused && !inUse)
+                {
+                    // Nothing left holding the picker open, and no window for it to anchor to.
+                    EmojiPicker.CloseBrowse();
+
+                    if (Diagnostics.OverlayEnabled) DrawDebugOverlay(chatFocused);
+                    return;
+                }
+
+                DrawDocked(chatFocused);
+
+                if (chatFocused || ChatWindowFix.Resizing) ChatWindowFix.DrawGrip();
+
+                DrawLinkTooltip();
+
+                if (Diagnostics.OverlayEnabled) DrawDebugOverlay(chatFocused);
+            }
+            catch (Exception ex)
+            {
+                Log.LogError($"{nameof(Draw)} failed (non-fatal, chat overhaul panel hidden this frame). Reason: {ex}");
+            }
+        }
+
+        // Clears everything that belongs to the world being left. Called from SessionState.Reset - see the
+        // note there about why nothing may be allowed to survive into the next session.
+        public static void ResetSession()
+        {
+            _wasDragging = false;
+            _lastDraggedItem = null;
+            _suppressReleaseShare = false;
+            _addonKnown = false;
+            _invShareKnown = false;
+            _movingChat = false;
+            _chromePressed = false;
+            _chromeGraceUntil = 0f;
+            EmojiPicker.CloseBrowse();
+        }
+
+        // ---- clicks on our own chrome -----------------------------------------------------------------
+
+        // Observe-only: no e.Use(), because the control being pressed still has to receive this event. All
+        // this does is remember that the press landed on a VikingOS surface, so the gates in Draw keep the
+        // window alive across the frame where Chat.Update takes the input's focus away, and hand focus
+        // back on release if the player was typing when they pressed.
+        private static void TrackChromeClick(bool chatFocused)
+        {
+            Event e = Event.current;
+            if (e == null) return;
+
+            if (!_chromePressed && e.type == EventType.MouseDown && e.button == 0 && OverOwnChrome(e.mousePosition))
+            {
+                _chromePressed = true;
+                _chromePressedWasFocused = chatFocused;
+                return;
+            }
+
+            if (!_chromePressed) return;
+            if (e.type != EventType.MouseUp && e.rawType != EventType.MouseUp) return;
+
+            _chromePressed = false;
+
+            // ActivateInputField does not make isFocused true on the same frame, so the gates need a
+            // moment of slack or the window closes in the gap and takes the picker with it.
+            _chromeGraceUntil = Time.unscaledTime + 0.5f;
+
+            if (_chromePressedWasFocused) ChatWindowFix.RefocusInput();
+        }
+
+        private static bool OverOwnChrome(Vector2 mouse)
+        {
+            if (_addonKnown && _addonRect.Contains(mouse)) return true;
+            if (_invShareKnown && _invShareRect.Contains(mouse)) return true;
+
+            Rect picker = EmojiPicker.PanelRect;
+            return picker.width > 0f && picker.Contains(mouse);
+        }
+
+        // ---- the docked strip -------------------------------------------------------------------------
+
+        private static void DrawDocked(bool chatFocused)
+        {
+            float addonW = GiltFrameTheme.S(180f);
+            float gap = 6f;
+
+            // The chat box's live screen rect, from the same layout target the engine and the resize grip
+            // use. When the chat box is hidden (vanilla's ten-second timer) the strip stays where it last
+            // was, so a drag or a button press already in progress does not lose its window mid-gesture.
+            if (ChatWindowFix.TryGetChatGuiRect(out Rect chat))
+            {
+                bool fitsRight = chat.xMax + gap + addonW + GiltFrameTheme.Band + 4f <= Screen.width;
+
+                _addonRect = fitsRight
+                    ? new Rect(chat.xMax + gap, chat.y, addonW, chat.height)
+                    : new Rect(chat.x - gap - addonW, chat.y, addonW, chat.height);
+                _addonKnown = true;
+
+                // ONE border around chat and controls together, drawn OUTSIDE both so the frame's band
+                // never sits on top of the chat text. This is what makes the two read as a single window.
+                Rect union = Union(chat, _addonRect);
+                float pad = GiltFrameTheme.Band + 4f;
+                var frame = new Rect(union.x - pad, union.y - pad, union.width + pad * 2f, union.height + pad * 2f);
+
+                GiltFrameTheme.DrawFrame(frame);
+                _frameRect = frame;
+
+                // Grabbing the band ring (the frame minus the chat and the strip - which includes the gap
+                // column between them) starts a window move. The strip's title row below doubles as a
+                // fatter handle for the same drag.
+                TryStartFrameMove(frame, chat);
+            }
+
+            if (!_addonKnown) return;   // chat box never seen yet this session - nothing to dock to
+
+            HandleWheelScale();
+
+            // The picker anchors to the shared frame and draws above it.
+            EmojiPicker.Draw(_frameRect, chatFocused);
+
+            // The strip's own fill is drawn only behind the CONTROLS - the chat half of the frame stays
+            // transparent so the log text keeps reading against the world, exactly as vanilla drew it.
+            GiltFrameTheme.DrawPanelFill(_addonRect);
+            GiltFrameTheme.DrawOutline(_addonRect, new Color(0f, 0f, 0f, 0.35f), 1f);
+
+            float x = _addonRect.x + GiltFrameTheme.S(8f);
+            float w = _addonRect.width - GiltFrameTheme.S(16f);
+            float y = _addonRect.y + GiltFrameTheme.S(8f);
+
+            GiltFrameTheme.DrawShadowed(new Rect(x, y, w, GiltFrameTheme.S(22f)), "BARRKCHAT", GiltFrameTheme.Header);
+            y += GiltFrameTheme.S(26f);
+
+            float toggleH = GiltFrameTheme.S(28f);
+            DrawShoutToggle(new Rect(x, y, w, toggleH));
+            y += toggleH + GiltFrameTheme.S(6f);
+
+            bool open = EmojiPicker.BrowseOpen;
+            if (GUI.Button(new Rect(x, y, w, toggleH), open ? "☺ Emoji: shown" : "☺ Emoji", open ? GiltFrameTheme.Primary : GiltFrameTheme.Button))
+            {
+                EmojiPicker.ToggleBrowse();
+            }
+            y += toggleH + GiltFrameTheme.S(6f);
+
+            // No drop zone here since 0.6.2, by request: the share box that opens with the inventory is
+            // the one that can actually be reached with an item in hand, so the chat strip keeps only the
+            // things you use while TYPING - shout and emoji - and stops being a second place to look.
+            _hintHeight = GiltFrameTheme.Note.CalcHeight(new GUIContent(MoveHint), w);
+            GUI.Label(new Rect(x, y, w, _hintHeight), MoveHint, GiltFrameTheme.Note);
+        }
+
+        // ---- moving and scaling the whole window ------------------------------------------------------
+
+        // MouseDown on the gold band ring or the strip's title row begins a move. The drag itself is
+        // continued by PumpFrameMove from Draw(), which stays alive even when the panel skips a frame.
+        private static void TryStartFrameMove(Rect frame, Rect chatRect)
+        {
+            Event e = Event.current;
+            if (e == null || _movingChat) return;
+            if (e.type != EventType.MouseDown || e.button != 0) return;
+
+            Vector2 m = e.mousePosition;
+
+            var titleRow = new Rect(_addonRect.x + GiltFrameTheme.S(8f), _addonRect.y + GiltFrameTheme.S(8f),
+                _addonRect.width - GiltFrameTheme.S(16f), GiltFrameTheme.S(22f));
+
+            bool onBand = frame.Contains(m) && !chatRect.Contains(m) && !_addonRect.Contains(m);
+            if (!onBand && !titleRow.Contains(m)) return;
+
+            _movingChat = true;
+            _moveLastMouse = m;
+            e.Use();
+        }
+
+        // Per-pixel deltas converted to canvas units and pushed through the SAME offset channel the F10
+        // editor writes, so the move persists in layout.json and the docked strip, grip and frame all
+        // follow automatically next frame.
+        private static void PumpFrameMove()
+        {
+            if (!_movingChat) return;
+
+            Event e = Event.current;
+            if (e == null) return;
+
+            if (e.type == EventType.MouseDrag && e.button == 0)
+            {
+                if (ChatWindowFix.TryGetChatHandles(out LayoutTarget target, out Vector2 unitsPerPixel))
+                {
+                    Vector2 d = e.mousePosition - _moveLastMouse;
+                    _moveLastMouse = e.mousePosition;
+
+                    // IMGUI y grows downward, canvas units grow upward.
+                    LayoutEngine.Nudge(target, new Vector2(d.x * unitsPerPixel.x, -d.y * unitsPerPixel.y));
+                }
+                e.Use();
+            }
+            else if (e.type == EventType.MouseUp || e.rawType == EventType.MouseUp)
+            {
+                _movingChat = false;
+                LayoutEngine.Commit();
+
+                // The click that started this drag defocused the chat input (see the `adjusting` note in
+                // Draw). Hand focus straight back so the window is still there for the next adjustment
+                // instead of vanishing the moment the mouse is released.
+                ChatWindowFix.RefocusInput();
+                e.Use();
+            }
+        }
+
+        // Mouse wheel anywhere over the control strip scales the chat window - multiplicative steps so up
+        // then down always returns exactly to where you started. Committed per notch; notches are discrete
+        // and each one is a deliberate act, unlike the continuous positions inside a drag.
+        private static void HandleWheelScale()
+        {
+            Event e = Event.current;
+            if (e == null || e.type != EventType.ScrollWheel) return;
+            if (!_addonRect.Contains(e.mousePosition)) return;
+            if (!ChatWindowFix.TryGetChatHandles(out LayoutTarget target, out _)) return;
+
+            float current = LayoutEngine.GetScale(target);
+            LayoutEngine.SetScale(target, e.delta.y > 0f ? current / 1.05f : current * 1.05f);
+            LayoutEngine.Commit();
+            e.Use();
+        }
+
+        private static Rect Union(Rect a, Rect b)
+        {
+            float xMin = Mathf.Min(a.xMin, b.xMin);
+            float yMin = Mathf.Min(a.yMin, b.yMin);
+            float xMax = Mathf.Max(a.xMax, b.xMax);
+            float yMax = Mathf.Max(a.yMax, b.yMax);
+            return new Rect(xMin, yMin, xMax - xMin, yMax - yMin);
+        }
+
+        private static void DrawShoutToggle(Rect r)
+        {
+            bool active = Configuration.ConfigManager.alwaysShout.Value;
+            GUIStyle style = active ? GiltFrameTheme.Primary : GiltFrameTheme.Button;
+            if (GUI.Button(r, active ? "Shout: ON" : "Shout: OFF", style))
+            {
+                Configuration.ConfigManager.alwaysShout.Value = !active;
+            }
+        }
+
+        private static void DrawDropZone(Rect r)
+        {
+            if (r.height < GiltFrameTheme.S(30f)) return;   // a squashed chat box leaves no room - skip, don't overlap
+
+            bool dragging = InventoryGui.instance != null && InventoryGui.instance.m_dragGo != null;
+            bool hovering = dragging && r.Contains(GuiMousePosition());
+
+            GiltFrameTheme.DrawInset(r);
+            if (hovering)
+            {
+                GiltFrameTheme.DrawSelection(r);
+            }
+
+            GUI.Label(r, dragging ? "Release to share" : "Drag an item\nhere to share", GiltFrameTheme.Note);
+        }
+
+        // ---- the inventory share box -------------------------------------------------------------------
+
+        // A share target that belongs to the INVENTORY rather than to chat, because the two are not
+        // reliably on screen together: vanilla hides the chat box on a ten-second timer while you are in
+        // the inventory, so the chat-docked strip could be anywhere or nowhere by the time you had an item
+        // in hand. This one appears with the inventory, beside the panel you are dragging out of.
+        //
+        // Docked to whichever side of the character panel has room - on Valheim's stock layout that is the
+        // wide gutter between the character column and the crafting column, which is empty screen. The
+        // anchor comes from PanelFrame, so the box tracks the panels wherever the layout engine puts them
+        // and lands OUTSIDE the gilt frame rather than on top of it.
+        private static void DrawInventoryShareBox()
+        {
+            if (!InventoryGui.IsVisible() || !UI.PanelFrame.TryGetPlayerFrame(out Rect anchor))
+            {
+                _invShareKnown = false;
+                return;
+            }
+
+            const string title = "SHARE ITEM";
+
+            float inset = GiltFrameTheme.Band + 8f;
+            float headerH = GiltFrameTheme.Header.CalcHeight(new GUIContent(title), 1000f);
+            float zoneH = GiltFrameTheme.S(104f);
+
+            float w = Mathf.Max(GiltFrameTheme.S(210f),
+                inset * 2f + GiltFrameTheme.Header.CalcSize(new GUIContent(title)).x);
+            float h = inset * 2f + headerH + GiltFrameTheme.S(6f) + zoneH;
+
+            float gap = GiltFrameTheme.Band + 12f;
+
+            // Right of the character column first, then left, then simply clamped on screen - the same
+            // fits-or-flips rule the chat strip uses, for the same reason: a layout that parks the panel
+            // against a screen edge must not put the box off it.
+            var right = new Rect(anchor.xMax + gap, anchor.y, w, h);
+            var left = new Rect(anchor.x - gap - w, anchor.y, w, h);
+
+            Rect place = Fits(right) ? right : Fits(left) ? left : ClampToScreen(right);
+
+            _invShareRect = place;
+            _invShareKnown = true;
+
+            GiltFrameTheme.DrawPanelFill(place);
+            GiltFrameTheme.DrawFrame(place);
+
+            float x = place.x + inset;
+            float y = place.y + inset;
+            float inner = place.width - inset * 2f;
+
+            GiltFrameTheme.DrawShadowed(new Rect(x, y, inner, headerH), title, GiltFrameTheme.Header);
+            y += headerH + GiltFrameTheme.S(6f);
+
+            _invDropZone = new Rect(x, y, inner, zoneH);
+            DrawDropZone(_invDropZone);
+        }
+
+        // On screen, and clear of every other framed panel - a box that overlapped the crafting column
+        // would cover the thing the player is trying to drag from.
+        private static bool Fits(Rect r)
+        {
+            if (r.xMin < 0f || r.xMax > Screen.width || r.yMin < 0f || r.yMax > Screen.height) return false;
+
+            System.Collections.Generic.IReadOnlyList<Rect> frames = UI.PanelFrame.Frames;
+            for (int i = 0; i < frames.Count; i++)
+            {
+                if (r.Overlaps(frames[i])) return false;
+            }
+
+            return true;
+        }
+
+        // The one drop zone: the box that opens with the inventory. Read from Update() as well as from
+        // OnGUI, so it is the rect measured during the draw pass rather than recomputed here - IMGUI style
+        // metrics are not reliably available outside OnGUI.
+        private static bool OverAnyDropZone(Vector2 mouse)
+        {
+            return _invShareKnown && _invDropZone.Contains(mouse);
+        }
+
+        // ---- debug overlay ----------------------------------------------------------------------------
+
+        // Answers "why is nothing happening", which the trace log cannot: the interesting cases are the
+        // ones where no code path runs at all. Deliberately still drawn when the panel itself is hidden -
+        // that is precisely when it is needed.
+        private static void DrawDebugOverlay(bool chatFocused)
+        {
+            GiltFrameTheme.EnsureBuilt(
+                Configuration.ConfigManager.uiGoldColour.Value,
+                Configuration.ConfigManager.uiTextScale.Value,
+                Configuration.ConfigManager.uiFontSizeDelta.Value);
+
+            InventoryGui gui = InventoryGui.instance;
+            bool dragging = gui != null && gui.m_dragGo != null && gui.m_dragItem != null;
+            Vector2 mouse = GuiMousePosition();
+
+            string text =
+                $"session   : {SessionState.Describe()}\n" +
+                $"gates     : chatFocus={chatFocused}  invOpen={InventoryGui.IsVisible()}  panel={PanelVisible()}\n" +
+                $"cursor    : wantsCursor={UIFocus.WantsCursor}  textFocus={UIFocus.HasTextFocus}\n" +
+                $"drag      : dragging={dragging}  wasDragging={_wasDragging}  held={(_lastDraggedItem?.m_shared?.m_name ?? "-")}\n" +
+                $"mouse     : {mouse.x:F0},{mouse.y:F0}  overDropZone={OverAnyDropZone(mouse)}\n" +
+                $"shareBox  : {_invDropZone.x:F0},{_invDropZone.y:F0} {_invDropZone.width:F0}x{_invDropZone.height:F0}  shown={_invShareKnown}  panelFrames={UI.PanelFrame.Frames.Count}\n" +
+                $"addon     : {_addonRect.x:F0},{_addonRect.y:F0} {_addonRect.width:F0}x{_addonRect.height:F0}  docked={_addonKnown}  chrome={ChromeBusy}\n" +
+                $"shares    : {ItemShareCache.Count} cached   alwaysShout={Configuration.ConfigManager.alwaysShout.Value}";
+
+            GUIStyle style = TooltipBodyStyle();
+            float width = 460f;
+            float height = style.CalcHeight(new GUIContent(text), width) + 16f;
+            float y = _addonKnown ? _addonRect.yMax + 6f : 6f;
+
+            Rect box = ClampToScreen(new Rect(_addonKnown ? _addonRect.x : 6f, y, width, height));
+            GiltFrameTheme.DrawFill(box, new Color(0f, 0f, 0f, 0.78f));
+            GiltFrameTheme.DrawOutline(box, GiltFrameTheme.Gold, 1f);
+            GUI.Label(new Rect(box.x + 8f, box.y + 8f, box.width - 16f, box.height - 16f), text, style);
+        }
+
+        // ---- hover tooltip over vanilla's own chat log -----------------------------------------------------
+
+        private static void DrawLinkTooltip()
+        {
+            TMP_Text output = Chat.instance != null ? Chat.instance.m_output : null;
+            if (output == null) return;
+
+            int linkIndex = TMP_TextUtilities.FindIntersectingLink(output, Input.mousePosition, null);
+            if (linkIndex < 0) return;
+
+            string linkId = output.textInfo.linkInfo[linkIndex].GetLinkID();
+            if (!ItemShareProtocol.TryGetShareIdFromLinkId(linkId, out string shareId)) return;
+            if (!ItemShareCache.TryGet(shareId, out ItemShareEntry entry) || entry.TooltipText == null) return;
+
+            GUIStyle bodyStyle = TooltipBodyStyle();
+
+            // 280 was too narrow for a real tooltip - stat lines wrapped mid-value. 30% wider by request.
+            float width = GiltFrameTheme.S(364f);
+            Rect frameProbe = new Rect(0f, 0f, width, 0f);
+            float textWidth = GiltFrameTheme.Body(frameProbe).width;
+            float iconSize = entry.Icon != null ? GiltFrameTheme.S(32f) : 0f;
+            float iconGutter = entry.Icon != null ? GiltFrameTheme.S(40f) : 0f;
+
+            // CalcHeight, not CalcSize: CalcSize measures the string as one unwrapped line, which for a
+            // Valheim tooltip reports a single line height and a width of several thousand pixels.
+            float textHeight = bodyStyle.CalcHeight(new GUIContent(entry.TooltipText), textWidth - iconGutter);
+
+            // The title band. DrawWindow's own title is one clipped line, and item names are drawn in all
+            // caps at title size - a two-word legendary already ran off the card. Measured wrapped instead,
+            // and the whole window grows by however much the extra lines need.
+            string title = (entry.DisplayName ?? entry.PrefabName ?? string.Empty).ToUpperInvariant();
+            GUIStyle titleStyle = TooltipTitleStyle();
+
+            // GiltFrameTheme's corner flourishes reach CornerTile - Overhang = 74px along each edge; the
+            // title is inset past them exactly as DrawWindow insets its own (that constant is private).
+            const float cornerInset = 74f;
+            float titleWidth = width - 2f * cornerInset;
+            float baseTitleH = GiltFrameTheme.TitleHeight - 20f;
+            float titleH = Mathf.Max(baseTitleH, titleStyle.CalcHeight(new GUIContent(title), titleWidth));
+            float extraTitle = titleH - baseTitleH;
+
+            float chrome = GiltFrameTheme.Band + GiltFrameTheme.TitleHeight + GiltFrameTheme.Band + GiltFrameTheme.S(12f);
+            float height = Mathf.Max(iconSize, textHeight) + chrome + extraTitle;
+
+            Vector2 mouse = GuiMousePosition();
+            Rect tip = ClampToScreen(new Rect(mouse.x + 16f, mouse.y + 16f, width, height));
+
+            // DrawWindow's pieces laid out by hand, because its title band is fixed-height: fill, frame,
+            // the wrapped title, and the rule pushed down by the extra title lines.
+            GiltFrameTheme.DrawPanelFill(tip);
+            GiltFrameTheme.DrawFrame(tip);
+            GiltFrameTheme.DrawShadowed(new Rect(tip.x + cornerInset, tip.y + GiltFrameTheme.Band + 8f, titleWidth, titleH),
+                title, titleStyle);
+            GiltFrameTheme.DrawRule(new Rect(tip.x + GiltFrameTheme.Band + GiltFrameTheme.Pad,
+                tip.y + GiltFrameTheme.Band + GiltFrameTheme.TitleHeight - 12f + extraTitle,
+                width - 2f * (GiltFrameTheme.Band + GiltFrameTheme.Pad), 1f));
+
+            Rect body = GiltFrameTheme.Body(tip);
+            body.y += extraTitle;
+            body.height -= extraTitle;
+            if (entry.Icon != null)
+            {
+                DrawSprite(new Rect(body.x, body.y, iconSize, iconSize), entry.Icon);
+                GUI.Label(new Rect(body.x + iconGutter, body.y, body.width - iconGutter, body.height),
+                    entry.TooltipText, bodyStyle);
+            }
+            else
+            {
+                GUI.Label(body, entry.TooltipText, bodyStyle);
+            }
+        }
+
+        private static GUIStyle _tooltipTitle;
+        private static GUIStyle _tooltipTitleSource;
+
+        // GiltFrameTheme.Title with wrapping on, rebuilt whenever the theme rebuilds its styles (same
+        // cache-invalidation trick as TooltipBodyStyle below).
+        private static GUIStyle TooltipTitleStyle()
+        {
+            if (_tooltipTitle != null && ReferenceEquals(_tooltipTitleSource, GiltFrameTheme.Title))
+            {
+                return _tooltipTitle;
+            }
+
+            _tooltipTitleSource = GiltFrameTheme.Title;
+            _tooltipTitle = new GUIStyle(GiltFrameTheme.Title)
+            {
+                wordWrap = true,
+                clipping = TextClipping.Overflow
+            };
+            return _tooltipTitle;
+        }
+
+        private static GUIStyle TooltipBodyStyle()
+        {
+            if (_tooltipBody != null && ReferenceEquals(_tooltipBodySource, GiltFrameTheme.Value))
+            {
+                return _tooltipBody;
+            }
+
+            _tooltipBodySource = GiltFrameTheme.Value;
+            _tooltipBody = new GUIStyle(GiltFrameTheme.Value)
+            {
+                wordWrap = true,
+                alignment = TextAnchor.UpperLeft,
+                clipping = TextClipping.Overflow,
+
+                // Valheim tooltips carry <color>/<b> markup. IMGUI renders those fine, but only with
+                // richText on - off, the tags print literally right next to the freshly localized text.
+                richText = true
+            };
+            return _tooltipBody;
+        }
+
+        // Sprite.texture is the whole atlas PAGE, not this sprite's region of it - drawing it directly
+        // renders every icon in the atlas squashed into the rect. Valheim's item icons are atlased, so the
+        // sprite's own textureRect has to be converted to normalised UVs.
+        private static void DrawSprite(Rect r, Sprite sprite)
+        {
+            Texture2D tex = sprite.texture;
+            if (tex == null) return;
+
+            Rect tr = sprite.textureRect;
+            GUI.DrawTextureWithTexCoords(r, tex,
+                new Rect(tr.x / tex.width, tr.y / tex.height, tr.width / tex.width, tr.height / tex.height));
+        }
+
+        // ---- helpers ---------------------------------------------------------------------------------------
+
+        private static Vector2 GuiMousePosition()
+        {
+            // Input.mousePosition is bottom-left origin; IMGUI Rects are top-left origin.
+            Vector3 p = Input.mousePosition;
+            return new Vector2(p.x, Screen.height - p.y);
+        }
+
+        private static Rect ClampToScreen(Rect r)
+        {
+            r.x = Mathf.Clamp(r.x, 0f, Mathf.Max(0f, Screen.width - r.width));
+            r.y = Mathf.Clamp(r.y, 0f, Mathf.Max(0f, Screen.height - r.height));
+            return r;
+        }
+    }
+}

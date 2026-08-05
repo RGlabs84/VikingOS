@@ -1,0 +1,30 @@
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+.idea/
+.vs/
+*.user
+*.suo
+*.pdb
+
+# Machine-local agent settings (absolute paths, local profile names)
+.claude/settings.local.json
+
+# Release artifacts. Reproducible from source with `dotnet build -c Release` plus the packing step,
+# so committing them only bloats history with binaries that churn on every release. Same rule Fatty
+# documents in its CLAUDE.md.
+HexiumDist/*.zip
+HexiumDist/plugins/*.dll
+
+# Other people's code. `compat-against/` holds DECOMPILED SOURCE of the mods VikingOS is written to
+# coexist with - reference material, reproducible from their DLLs at any time, and not ours to
+# redistribute even in a private repo. Keep the folder on disk; keep it out of history.
+compat-against/
+
+# Stray media that wandered into the project root.
+*.mp4
+
+# Authored assets are NOT build artifacts and stay tracked - do not add icon.png or icon-source.png
+# here. icon.png is generated from icon-source.png, but the source is the only full-resolution master
+# of the artwork, so both are worth keeping.

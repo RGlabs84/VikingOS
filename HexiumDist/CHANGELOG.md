@@ -1,0 +1,48 @@
+# Changelog — VikingOS
+
+## [0.7.0] — First public beta
+
+Everything from `0.0.1` through `0.7.0` was built privately. This is the first release anyone else can install, so rather than list seven months of internal churn, here is what actually arrived.
+
+### 🪓 The layout engine
+- **Move, resize, scale and rotate any element on screen.** Press F10 and everything adjustable is outlined — vanilla panels, the pieces *inside* them, and other mods' panels too, discovered by walking the interface rather than working from a list of the dozen somebody thought of.
+- **Layouts are stored in resolution-independent units**, so a layout built at 4K comes back correct at 1080p, and as *differences* from where your other mods put things — VikingOS composes with them instead of overruling them. Reset returns an element to what *your* mods intended, not to vanilla.
+- **Resizing a grid re-flows it.** Valheim positions slots in code, once. Narrow the hotbar and it wraps onto a second row; the arrangement survives items and status effects coming and going, and modded bars re-flow too because the *shape* is detected, not the name.
+- **Stat bars widen without breaking.** A bar's width *is* the game's readout of your maximum, so the adjustment rides inside the game's own calculation — a wider health bar still grows with max health.
+- **Scale and rotate happen about the centre**, not Valheim's wandering pivots, and **rotated panels keep their text upright** at any depth.
+- **Snapping** to screen centre, screen edges and other panels, with a gold guide line. Alt suspends it.
+- **Layouts restore exactly** after a relog — an element must hold still before its home is trusted, so an intro animation can never smuggle a wrong position into your save.
+- **Select an element from the search list** and it is pinned in the world: outlined, haloed for a few seconds so you can find it, and draggable where it stands even when buried under other panels. Deselect with the button or a click on empty screen.
+
+### 😀 A phone's emoji library, built in
+- **~1,900 emojis embedded in the mod** under the shortcodes you know from Discord. **~150 are animated**, running on a GIF engine written for this mod, and an animated `:joy:` outranks its static twin the way a phone keyboard would.
+- **A picker and autocomplete** — a browsable grid, and suggestions that pop above the chat input as you type `:fi`.
+- Emojis render **in the floating text over people's heads**, and **wide emotes render wide** (up to 4:1) instead of being squeezed square.
+- **Server emotes:** admins drop PNGs and GIFs into a folder on the server and every player receives them, cached across sessions. **Oversized GIFs are shrunk by the server itself** — headless, no GPU — rather than refused. A console command picks up new files live.
+
+### 💬 One chat window
+- **The chat is restructured into an actual window:** drag the gold frame to move it, corner grip to resize (while typing — the input line stays glued inside the box), wheel over the control strip to scale. The VikingOS controls dock to the chat inside one shared frame. All of it saves with your layout.
+- **Shouts keep their capitals.** Vanilla's forced ALL-CAPS rewrite is removed at the display end, so you read what was typed — from everyone, vanilla players included.
+- **Always Shout** — every message goes out at Shout range, no `/s`. Server-owned on servers running VikingOS: the chat is the server's, the screen is yours.
+- **Drag an item onto the chat to share it.** The party gets a linked name; hovering it opens a card with the item's icon and real stats, localized in the reader's own language and computed on the reader's machine at the right quality, durability and world level. A **Share Item** box also opens beside your character panel whenever the inventory is open.
+- **A chat transcript on disk**, one file per day. On a server that is every message it relays — the closest thing Valheim has to a shout log.
+
+### ⬛ The look
+- **The inventory, container, crafting and item-info panels re-skin in black and gold** — whole panels, never a half-themed seam.
+- **An ornate gilt frame** — polished double rails, carved corners, palmette crests — around the chat window and around every panel of the inventory screen. It is built from the panel backgrounds themselves, so a frame is always exactly the size of the box it wraps, and it follows a panel that you move, resize or scale. Panels that visually touch share one frame; panels with a gap between them keep a frame each, rather than one frame drawn around open sky.
+- **None of it is a shipped image.** Every rail, flourish and crest is generated in code at runtime, so the metal is a colour rather than a texture pack — silver, bronze, verdigris, applied live.
+- **A clock and a carry-weight meter** on the HUD, both resizable, both remembering their place as a fraction of the screen.
+- **A master switch turns all of it off** while leaving the chat window, emoji, item sharing and the whole layout editor exactly as they are.
+
+### 🤝 Multiplayer
+- Chat behaviour is **server-owned**; everything about your screen is local and never touched by a server.
+- **A server switch turns the whole chat side off** for everyone connected — the one setting a server really needs, because chat is the only part of VikingOS that reaches other people.
+- **Versions must match.** A server running VikingOS requires every client to run the same version, and refuses clients without it.
+
+### 🧩 Compatibility
+- **KG Marketplace & Server NPCs** — both mods bring their own chat, so pick one: **server admins should set `EnableKGChat = false` on the server** to use VikingOS's. The marketplace, NPCs, quests and trading are unaffected either way. See the README.
+- **AzuExtendedPlayerInventory** — extended hotbars re-flow like vanilla ones, and the panel it builds over the crafting and character area is themed and framed with the rest.
+
+---
+
+> 🚧 **This is a beta.** It is tested before every release and it is genuinely usable, but it has not had a long soak across many machines and mod lists. Rough edges are expected, and bug reports genuinely shape what gets built next.

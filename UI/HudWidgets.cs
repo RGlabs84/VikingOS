@@ -1,0 +1,388 @@
+using System;
+using BepInEx.Configuration;
+using BepInEx.Logging;
+using SharedUI;
+using UnityEngine;
+
+namespace BarrkUI.UI
+{
+    // The VikingOS HUD widgets: a clock (your local time, server time, in-game day and time) and a live
+    // carry-weight meter - the "45/300" readout without opening the inventory. Both requested by name in
+    // SP test #2.
+    //
+    // IMGUI like every other VikingOS window, and positioned in SCREEN FRACTIONS rather than pixels -
+    // these are our own widgets, not vanilla elements, so they cannot ride layout.json, but storing
+    // "0.5 of the screen width" keeps them planted through a resolution change, which is the mod's whole
+    // creed about positions. Drag them anywhere while the cursor is free (inventory open, chat focused,
+    // or edit mode - any time the game shows a pointer), and drag the corner grip to resize.
+    //
+    // THE BOXES ARE MEASURED, NOT GUESSED. The first version sized them with GiltFrameTheme.S(), which
+    // scales by UITextScale only - and the tester runs UIFontSizeDelta = 6, a FLAT six points added after
+    // that scale. So the text grew and the box did not, and the in-game row ("Day 21 - 14:35" at 20pt in a
+    // 108px column) was cut off exactly as reported. Everything here is laid out from CalcSize on the
+    // styles actually being drawn with, so no combination of scale and delta can clip a row again.
+    //
+    // Both hide with the HUD (Ctrl+F3): a screenshot the player deliberately cleaned of interface should
+    // not keep our clock in the corner.
+    internal static class HudWidgets
+    {
+        private static readonly ManualLogSource Log = BepInEx.Logging.Logger.CreateLogSource("VikingOS.HudWidgets");
+
+        private const int ClockId = 1;
+        private const int WeightId = 2;
+
+        public const float MinScale = 0.5f;
+        public const float MaxScale = 3f;
+
+        // Which widget a drag or a resize currently owns: 0 = none, else the id above.
+        private static int _dragging;
+        private static int _resizing;
+
+        private static Vector2 _dragOffset;   // grab point relative to the widget's top-left
+
+        // The live top-left of whichever widget is mid-drag, in pixels, and the live scale of whichever is
+        // mid-resize. The CONFIG is only written on release: ConfigEntry.Value's setter saves the whole
+        // .cfg to disk every time, and a per-frame write during a drag is the exact bug this workspace
+        // found shipped in Fatty on 2026-08-04.
+        private static Vector2 _dragPos;
+        private static float _liveScale = 1f;
+        private static float _resizeStartScale;
+        private static float _resizeStartX;
+        private static float _resizeNaturalWidth;
+
+        // Eastern time resolved once - the server the tester plays on runs EST, hence the fixed zone. The
+        // Windows id first, the IANA id for any Mono/platform that indexes zones that way instead.
+        private static TimeZoneInfo _eastern;
+        private static bool _easternLookedUp;
+
+        public static void Draw()
+        {
+            try
+            {
+                if (!SessionState.PlayerReady) return;
+                if (Hud.instance == null || Hud.IsUserHidden()) return;
+
+                bool clockOn = Configuration.ConfigManager.hudClock != null && Configuration.ConfigManager.hudClock.Value;
+                bool weightOn = Configuration.ConfigManager.hudWeight != null && Configuration.ConfigManager.hudWeight.Value;
+                if (!clockOn && !weightOn) return;
+
+                GiltFrameTheme.EnsureBuilt(
+                    Configuration.ConfigManager.uiGoldColour.Value,
+                    Configuration.ConfigManager.uiTextScale.Value,
+                    Configuration.ConfigManager.uiFontSizeDelta.Value);
+
+                if (clockOn) DrawClock();
+                if (weightOn) DrawWeight();
+            }
+            catch (Exception ex)
+            {
+                Log.LogError($"{nameof(Draw)} failed (non-fatal, HUD widgets hidden this frame). Reason: {ex}");
+            }
+        }
+
+        // ---- the clock -------------------------------------------------------------------------------
+
+        private static readonly string[] ClockLabels = { "Local", "Server", "Game" };
+        private static readonly string[] ClockValues = new string[3];
+
+        private static void DrawClock()
+        {
+            float scale = ScaleOf(ClockId, Configuration.ConfigManager.hudClockScale);
+            GUIStyle key = KeyStyle(scale);
+            GUIStyle value = ValueStyle(scale);
+
+            ClockValues[0] = DateTime.Now.ToShortTimeString();
+            ClockValues[1] = EasternNow().ToString("HH:mm") + " EST";
+            ClockValues[2] = GameTimeText();
+
+            float pad = Px(8f, scale);
+            float gutter = Px(10f, scale);
+
+            float labelW = 0f;
+            float valueW = 0f;
+            float rowH = 0f;
+
+            for (int i = 0; i < 3; i++)
+            {
+                Vector2 l = key.CalcSize(new GUIContent(ClockLabels[i]));
+                Vector2 v = value.CalcSize(new GUIContent(ClockValues[i]));
+
+                labelW = Mathf.Max(labelW, l.x);
+                valueW = Mathf.Max(valueW, v.x);
+                rowH = Mathf.Max(rowH, Mathf.Max(l.y, v.y));
+            }
+
+            rowH += Px(3f, scale);
+
+            float w = pad * 2f + labelW + gutter + valueW;
+            float h = pad * 2f + rowH * 3f;
+
+            Rect r = WidgetRect(Configuration.ConfigManager.hudClockX, Configuration.ConfigManager.hudClockY, w, h);
+            HandleInput(ClockId, ref r,
+                Configuration.ConfigManager.hudClockX, Configuration.ConfigManager.hudClockY,
+                Configuration.ConfigManager.hudClockScale, w / Mathf.Max(0.01f, scale));
+
+            DrawShell(r, scale);
+
+            float x = r.x + pad;
+            float y = r.y + pad;
+
+            for (int i = 0; i < 3; i++)
+            {
+                GUI.Label(new Rect(x, y, labelW, rowH), ClockLabels[i], key);
+                GUI.Label(new Rect(x + labelW + gutter, y, valueW, rowH), ClockValues[i], value);
+                y += rowH;
+            }
+        }
+
+        // The day counter and the day fraction mapped onto a 24h clock face.
+        private static string GameTimeText()
+        {
+            if (EnvMan.instance == null) return "-";
+
+            float frac = Mathf.Clamp01(EnvMan.instance.GetDayFraction());
+            int minutes = Mathf.FloorToInt(frac * 24f * 60f);
+            return $"Day {EnvMan.instance.GetDay()} · {minutes / 60:00}:{minutes % 60:00}";
+        }
+
+        private static DateTime EasternNow()
+        {
+            if (!_easternLookedUp)
+            {
+                _easternLookedUp = true;
+                try { _eastern = TimeZoneInfo.FindSystemTimeZoneById("Eastern Standard Time"); }
+                catch
+                {
+                    try { _eastern = TimeZoneInfo.FindSystemTimeZoneById("America/New_York"); }
+                    catch { _eastern = null; }
+                }
+            }
+
+            return _eastern != null
+                ? TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, _eastern)
+                : DateTime.UtcNow.AddHours(-5);   // raw EST if the zone db has neither id
+        }
+
+        // ---- the weight meter ------------------------------------------------------------------------
+
+        private static void DrawWeight()
+        {
+            Player player = Player.m_localPlayer;
+            if (player == null) return;
+
+            float scale = ScaleOf(WeightId, Configuration.ConfigManager.hudWeightScale);
+            GUIStyle key = KeyStyle(scale);
+            GUIStyle value = ValueStyle(scale);
+
+            // Ceil on both, matching the inventory screen's own readout (UpdateInventoryWeight, 41578).
+            int current = Mathf.CeilToInt(player.GetInventory().GetTotalWeight());
+            int max = Mathf.CeilToInt(player.GetMaxCarryWeight());
+            bool over = current > max;
+
+            const string label = "Weight";
+            string plain = $"{current}/{max}";
+
+            float pad = Px(8f, scale);
+            float gutter = Px(10f, scale);
+            float barH = Px(7f, scale);
+
+            Vector2 l = key.CalcSize(new GUIContent(label));
+            Vector2 v = value.CalcSize(new GUIContent(plain));
+
+            float rowH = Mathf.Max(l.y, v.y);
+            float w = pad * 2f + l.x + gutter + v.x;
+            float h = pad * 2f + rowH + barH + Px(3f, scale);
+
+            Rect r = WidgetRect(Configuration.ConfigManager.hudWeightX, Configuration.ConfigManager.hudWeightY, w, h);
+            HandleInput(WeightId, ref r,
+                Configuration.ConfigManager.hudWeightX, Configuration.ConfigManager.hudWeightY,
+                Configuration.ConfigManager.hudWeightScale, w / Mathf.Max(0.01f, scale));
+
+            DrawShell(r, scale);
+
+            float x = r.x + pad;
+            float y = r.y + pad;
+            float inner = r.width - pad * 2f;
+
+            GUI.Label(new Rect(x, y, l.x, rowH), label, key);
+
+            // Same blink vanilla gives an overloaded inventory readout, so the two never disagree in style.
+            string text = over && Mathf.Sin(Time.time * 10f) > 0f ? $"<color=red>{current}</color>/{max}" : plain;
+            GUI.Label(new Rect(x + l.x + gutter, y, r.width - pad - (x + l.x + gutter - r.x), rowH), text, value);
+
+            y += rowH + Px(3f, scale);
+
+            var barRect = new Rect(x, y, inner, barH);
+            GiltFrameTheme.DrawInset(barRect);
+
+            float fill = max > 0 ? Mathf.Clamp01(current / (float)max) : 0f;
+            if (fill > 0f)
+            {
+                Color c = over ? new Color(0.85f, 0.25f, 0.20f, 0.95f) : GiltFrameTheme.Gold;
+                GiltFrameTheme.DrawFill(new Rect(barRect.x + 1f, barRect.y + 1f, (barRect.width - 2f) * fill, barRect.height - 2f), c);
+            }
+        }
+
+        // ---- styles ----------------------------------------------------------------------------------
+        //
+        // Clones of the theme's own Key/Value with the font size multiplied by the widget's scale, so
+        // resizing grows the TEXT and not just the box - and so CalcSize above measures the exact style
+        // the label is then drawn with. Rebuilt when the theme rebuilds (its style objects are replaced,
+        // never mutated, so a reference compare is a sound cache key) or when the scale changes.
+
+        private static GUIStyle _key, _keySource, _value, _valueSource;
+        private static float _keyScale = float.NaN, _valueScale = float.NaN;
+
+        private static GUIStyle KeyStyle(float scale)
+        {
+            if (_key != null && ReferenceEquals(_keySource, GiltFrameTheme.Key) && Mathf.Approximately(_keyScale, scale)) return _key;
+
+            _keySource = GiltFrameTheme.Key;
+            _keyScale = scale;
+            _key = Scaled(GiltFrameTheme.Key, scale);
+            return _key;
+        }
+
+        private static GUIStyle ValueStyle(float scale)
+        {
+            if (_value != null && ReferenceEquals(_valueSource, GiltFrameTheme.Value) && Mathf.Approximately(_valueScale, scale)) return _value;
+
+            _valueSource = GiltFrameTheme.Value;
+            _valueScale = scale;
+            _value = Scaled(GiltFrameTheme.Value, scale);
+            return _value;
+        }
+
+        private static GUIStyle Scaled(GUIStyle source, float scale)
+        {
+            return new GUIStyle(source)
+            {
+                fontSize = Mathf.Max(8, Mathf.RoundToInt(source.fontSize * scale)),
+                wordWrap = false,
+
+                // Overflow rather than Clip: the box is measured to fit, so this only ever matters when a
+                // value changes width between the measure and the draw - and a character spilling a pixel
+                // past the padding is a far better failure than the truncation this widget was reported for.
+                clipping = TextClipping.Overflow
+            };
+        }
+
+        // Metrics that hold text ride the widget scale as well as the theme's, for the same reason.
+        private static float Px(float v, float scale) => Mathf.Round(GiltFrameTheme.S(v) * scale);
+
+        // ---- shared shell / input --------------------------------------------------------------------
+
+        private static void DrawShell(Rect r, float scale)
+        {
+            GiltFrameTheme.DrawPanelFill(r);
+            GiltFrameTheme.DrawOutline(r, new Color(GiltFrameTheme.Gold.r, GiltFrameTheme.Gold.g, GiltFrameTheme.Gold.b, 0.55f), 1f);
+
+            // The grip only appears when the widget can actually be grabbed, so in ordinary play these are
+            // clean readouts with no controls painted on them.
+            if (!Cursor.visible) return;
+
+            Rect grip = GripRect(r, scale);
+            GiltFrameTheme.DrawFill(grip, new Color(1f, 0.85f, 0.4f, 0.45f));
+            GiltFrameTheme.DrawOutline(grip, new Color(0.15f, 0.11f, 0.06f, 0.9f), 1f);
+        }
+
+        private static Rect GripRect(Rect r, float scale)
+        {
+            float s = Mathf.Max(10f, Px(11f, scale));
+            return new Rect(r.xMax - s - 2f, r.yMax - s - 2f, s, s);
+        }
+
+        private static float ScaleOf(int id, ConfigEntry<float> entry)
+        {
+            if (_resizing == id) return _liveScale;
+            return entry == null ? 1f : Mathf.Clamp(entry.Value, MinScale, MaxScale);
+        }
+
+        // Position is the widget's top-left as a fraction of the screen, clamped so it can never be
+        // parked out of reach - the same reason the VikingOS menu clamps.
+        private static Rect WidgetRect(ConfigEntry<float> cx, ConfigEntry<float> cy, float w, float h)
+        {
+            float x = Mathf.Clamp01(cx.Value) * Screen.width;
+            float y = Mathf.Clamp01(cy.Value) * Screen.height;
+
+            x = Mathf.Clamp(x, 0f, Mathf.Max(0f, Screen.width - w));
+            y = Mathf.Clamp(y, 0f, Mathf.Max(0f, Screen.height - h));
+            return new Rect(x, y, w, h);
+        }
+
+        // Manual drag rather than GUI.Window: while the cursor is locked to the camera no mouse event
+        // ever lands here, so in ordinary play the widgets are inert; the moment the game shows a pointer
+        // (inventory, chat, edit mode) they can be grabbed anywhere on their face, or resized by the
+        // corner grip.
+        //
+        // `naturalWidth` is the widget's width at scale 1, which is what turns a horizontal drag into a
+        // scale: dragging the grip out by one natural width doubles the widget, whatever size it is now.
+        private static void HandleInput(int id, ref Rect r, ConfigEntry<float> cx, ConfigEntry<float> cy,
+            ConfigEntry<float> scaleEntry, float naturalWidth)
+        {
+            Event e = Event.current;
+            if (e == null) return;
+
+            // Mid-drag the widget follows the mouse, not the (not-yet-written) config.
+            if (_dragging == id)
+            {
+                r.x = _dragPos.x;
+                r.y = _dragPos.y;
+            }
+
+            switch (e.type)
+            {
+                case EventType.MouseDown when e.button == 0 && _dragging == 0 && _resizing == 0 && Cursor.visible && r.Contains(e.mousePosition):
+                {
+                    // The grip beats the body: it is drawn on top of it and is the smaller target.
+                    if (scaleEntry != null && GripRect(r, ScaleOf(id, scaleEntry)).Contains(e.mousePosition))
+                    {
+                        _resizing = id;
+                        _liveScale = Mathf.Clamp(scaleEntry.Value, MinScale, MaxScale);
+                        _resizeStartScale = _liveScale;
+                        _resizeStartX = e.mousePosition.x;
+                        _resizeNaturalWidth = Mathf.Max(1f, naturalWidth);
+                    }
+                    else
+                    {
+                        _dragging = id;
+                        _dragOffset = e.mousePosition - new Vector2(r.x, r.y);
+                        _dragPos = new Vector2(r.x, r.y);
+                    }
+
+                    e.Use();
+                    break;
+                }
+
+                case EventType.MouseDrag when _dragging == id:
+                    _dragPos = e.mousePosition - _dragOffset;
+                    _dragPos.x = Mathf.Clamp(_dragPos.x, 0f, Mathf.Max(0f, Screen.width - r.width));
+                    _dragPos.y = Mathf.Clamp(_dragPos.y, 0f, Mathf.Max(0f, Screen.height - r.height));
+                    r.x = _dragPos.x;
+                    r.y = _dragPos.y;
+                    e.Use();
+                    break;
+
+                case EventType.MouseDrag when _resizing == id:
+                    _liveScale = Mathf.Clamp(
+                        _resizeStartScale + (e.mousePosition.x - _resizeStartX) / _resizeNaturalWidth,
+                        MinScale, MaxScale);
+                    e.Use();
+                    break;
+
+                case EventType.MouseUp when _dragging == id:
+                    _dragging = 0;
+                    cx.Value = Mathf.Clamp01(_dragPos.x / Screen.width);
+                    cy.Value = Mathf.Clamp01(_dragPos.y / Screen.height);
+                    e.Use();
+                    break;
+
+                case EventType.MouseUp when _resizing == id:
+                    _resizing = 0;
+                    if (scaleEntry != null) scaleEntry.Value = _liveScale;
+                    e.Use();
+                    break;
+            }
+        }
+    }
+}
