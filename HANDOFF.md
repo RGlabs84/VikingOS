@@ -16,6 +16,7 @@ Read this first. Rewrite it at wrap-up.
 | Client | Gale profile `Barrk UI - Tester` → `BepInEx/plugins/VikingOS.dll` |
 | Server | `libs-Tools/DEDICATED-SERVER-TESTBED/profile-vikingos` — same build, same md5 |
 | Package | `HexiumDist/VikingOS_v0.7.0.zip`. Older zips deleted. |
+| Git | **[RGlabs84/VikingOS](https://github.com/RGlabs84/VikingOS) — PRIVATE.** Initial commit `6dee026`, tag `v0.7.0`, release `v0.7.0` with the zip attached. |
 | Thunderstore name | `VikingOS_BETA` (in `manifest.json`) — the package identity; renaming it would create a separate listing |
 | Test server | **stopped.** World `VikingDedi`, port 2486, password `barrktest` |
 
@@ -37,8 +38,13 @@ the 0.6.7 test passes still stand.
 
 ### The next thing
 
-**Uploading is the only step left, and it is the user's call — it has not been given.** Everything
-technical is done. If it is given, the artefact is `HexiumDist/VikingOS_v0.7.0.zip`, ready as-is.
+**Uploading to Hexium / Thunderstore is the only step left, and it is the user's call — it has not been
+given.** Everything technical is done and the artefact is `HexiumDist/VikingOS_v0.7.0.zip`, also attached
+to the private GitHub release, ready as-is.
+
+**Not tracked in git, deliberately:** build output and the release zip (both reproducible from source),
+and `compat-against/`, which holds decompiled source of the mods VikingOS coexists with — reference
+material that is not ours to redistribute, even privately. It stays on disk; it stays out of history.
 
 ---
 
