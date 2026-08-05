@@ -22,6 +22,21 @@ Every frame VikingOS draws is generated in code. No textures ship with this mod,
 >
 > Your layout lives in one small file you can delete at any time to start over, so nothing here is hard to undo. **Bug reports and suggestions are wanted** — [Discord](https://discord.com/invite/GTTCnGS6Ym) is the fastest way to reach me, and reports genuinely do shape what gets built next.
 
+> ## ⚠️ READ THIS FIRST — VikingOS can move **other mods'** interfaces
+>
+> VikingOS does not work from a list of Valheim's own panels. It **walks the interface and offers you everything it finds**, and that includes UI belonging to **every other mod you have installed**. That is the whole point of it — but it also means you can move, resize, scale or rotate a panel that another mod is actively managing, and **that mod was not written expecting you to.**
+>
+> **Moving another mod's element can cause unwanted behaviour.** Depending on the mod, you may see it snap back where it was, redraw in the wrong place, mis-position its own contents, stop responding to clicks where it looks like it should, or misbehave in ways neither mod can predict. There is no list of which mods are safe, because the answer depends on how each one was written.
+>
+> **This is not a bug in VikingOS and it is not a bug in the other mod.** It is what happens when two things arrange the same object.
+>
+> **Nothing is permanent.** Every change is reversible:
+> - **Right-click** an element in edit mode puts that one back.
+> - Your whole layout is one small file — delete it and everything returns to where your mods put it.
+> - VikingOS stores every change as a *difference* from where an element already was, so a reset returns it to what your other mods intended, not to vanilla.
+>
+> **So: rearrange freely, and if something starts behaving oddly, put that element back first.** If it still misbehaves afterwards, then it is worth reporting.
+
 <details>
 <summary>📜 <b>Contents</b></summary>
 
@@ -70,6 +85,8 @@ Press **F10**. Everything adjustable on screen gets an outline.
 | **Click empty screen** | let go of whatever is selected |
 
 VikingOS does not work from a list of the dozen panels somebody thought of. It **walks the interface and offers everything it finds** — which means the pieces *inside* panels are adjustable too, and panels added by **other mods** show up without VikingOS knowing they exist. When elements overlap, the smallest one under your cursor wins, so a thing nested inside another thing is still reachable.
+
+> ⚠️ **Moving another mod's UI can make that mod behave oddly** — it was not written expecting anything else to arrange it. Right-click puts an element back, and deleting your layout file undoes everything. See the full warning at the top of this page.
 
 <!-- SCREENSHOT SLOT — save as shot-editmode.png beside this README, then delete these comment markers:
 ![Edit mode: the whole HUD outlined, one panel selected with its corner grips and the search menu open](shot-editmode.png)
@@ -184,7 +201,7 @@ The frame is **generated at runtime, pixel by pixel** — every rail, flourish a
 *A start-to-finish guide to actually using the thing:*
 
 1. **Install BepInEx** for Valheim if you have not already, then install VikingOS through your mod manager (or drop the DLL into `BepInEx/plugins/`).
-2. **Launch once.** Everything works out of the box; nothing needs setting up first. **Running KG Marketplace & Server NPCs? Turn KG Chat off — see [🧩 Compatibility](#compatibility).**
+2. **Launch once.** Everything works out of the box; nothing needs setting up first. **Running KG Marketplace & Server NPCs? KG Chat must be off — see [🧩 Compatibility](#compatibility).**
 3. **Press F10.** The whole interface outlines. Drag a panel where you want it, grab its corner to resize, scroll to scale it, `[` and `]` to turn it. Right-click puts one thing back.
 4. **Find the buried stuff by name.** The menu's search box lists every element; click a row to pin it, and it stays outlined and reachable even under other panels. **Deselect**, or a click on empty screen, lets it go.
 5. **Press F10 again to leave.** Your layout is saved as you go and comes back exactly, at any resolution.
@@ -245,21 +262,21 @@ What that buys you: a guild's own emote set that everyone at the table has, with
 
 A server also gets **one master switch for the whole chat side**, because chat is the only part of VikingOS that reaches other people — everything else is a picture on one player's monitor. Turned off, everyone connected keeps Valheim's own chat.
 
-> 💬 **Server admins running KG Marketplace & Server NPCs: turn KG Chat off**, ideally before your first boot — the setting is server-side and starts out enabled. Full instructions in [🧩 Compatibility](#compatibility).
+> 🛑 **Server admins running KG Marketplace & Server NPCs: KG Chat must be off.** Set it before your first boot if you can — the setting is server-side and starts out enabled. Full instructions in [🧩 Compatibility](#compatibility).
 
 ---
 
 ## 🧩 Compatibility
 
-> ### 💬 Running KG Marketplace & Server NPCs? Turn KG Chat off.
+> ### 🛑 Running KG Marketplace & Server NPCs? **KG Chat must be off.**
 >
-> Both mods provide their own chat, so **pick one**. To use VikingOS's, switch KG Chat off:
+> This one is not a preference and not a soft recommendation. Both mods provide a complete chat, only one of them can be in place, and **VikingOS requires KG Chat to be switched off.** With it on, the VikingOS chat will not work — no emoji, no picker, no item sharing, no shout strip.
 >
-> **On a server:** set **`EnableKGChat = false`** in `BepInEx/config/Marketplace/MarketPlace.cfg` on the **server**, and restart it. That setting is server-side, so it needs doing there rather than on a client — ideally before the server's first boot, since it starts out enabled.
+> **On a server:** set **`EnableKGChat = false`** in `BepInEx/config/Marketplace/MarketPlace.cfg` on the **server**, and restart it. That setting is server-side, so it must be done there rather than on a client — and do it **before the server's first boot** if you can, because it starts out enabled.
 >
-> **As a player on someone else's server:** nothing to do. VikingOS handles it on your machine by default.
+> **As a player on someone else's server:** nothing to do. VikingOS switches it off on your machine by default.
 >
-> **The rest of KG Marketplace is unaffected** — the marketplace, the NPCs, the quests and trading all carry on exactly as they do now. It is only the chat that steps aside.
+> **The rest of KG Marketplace is completely unaffected** — the marketplace, the NPCs, the quests and trading all carry on exactly as they do now. It is only the chat.
 
 Checked against, and specifically built to coexist with:
 

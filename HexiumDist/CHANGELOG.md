@@ -40,9 +40,11 @@ Everything from `0.0.1` through `0.7.0` was built privately. This is the first r
 - **Versions must match.** A server running VikingOS requires every client to run the same version, and refuses clients without it.
 
 ### 🧩 Compatibility
-- **KG Marketplace & Server NPCs** — both mods bring their own chat, so pick one: **server admins should set `EnableKGChat = false` on the server** to use VikingOS's. The marketplace, NPCs, quests and trading are unaffected either way. See the README.
+- **KG Marketplace & Server NPCs** — **KG Chat must be off**; server admins set `EnableKGChat = false` on the server. The marketplace, NPCs, quests and trading are completely unaffected. See the README.
 - **AzuExtendedPlayerInventory** — extended hotbars re-flow like vanilla ones, and the panel it builds over the crafting and character area is themed and framed with the rest.
 
 ---
 
 > 🚧 **This is a beta.** It is tested before every release and it is genuinely usable, but it has not had a long soak across many machines and mod lists. Rough edges are expected, and bug reports genuinely shape what gets built next.
+>
+> ⚠️ **VikingOS can move other mods' UI, and doing so may cause unwanted behaviour** — those mods were not written expecting anything else to arrange them. Every change is reversible: right-click resets one element, deleting your layout file resets everything. Read the warning at the top of the README before you start rearranging.
