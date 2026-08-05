@@ -22,7 +22,13 @@ Every frame VikingOS draws is generated in code. No textures ship with this mod,
 >
 > Your layout lives in one small file you can delete at any time to start over, so nothing here is hard to undo. **Bug reports and suggestions are wanted** — [Discord](https://discord.com/invite/GTTCnGS6Ym) is the fastest way to reach me, and reports genuinely do shape what gets built next.
 
-> ## ⚠️ READ THIS FIRST — VikingOS can move **other mods'** interfaces
+> ## ⚠️ READ THIS FIRST
+>
+> ### 🛑 Running KG Marketplace & Server NPCs? KG Chat must be off.
+>
+> VikingOS's chat does not work with KG Chat enabled — so if you run the server, set **`EnableKGChat = false`** on the **server**, before your first boot if you can, because it starts out enabled. Playing on someone else's server, there is nothing to do. **The rest of KG Marketplace is completely unaffected.** Full instructions in [🧩 Compatibility](#compatibility).
+>
+> ### 🪓 VikingOS can move **other mods'** interfaces
 >
 > VikingOS does not work from a list of Valheim's own panels. It **walks the interface and offers you everything it finds**, and that includes UI belonging to **every other mod you have installed**. That is the whole point of it — but it also means you can move, resize, scale or rotate a panel that another mod is actively managing, and **that mod was not written expecting you to.**
 >
@@ -262,7 +268,7 @@ What that buys you: a guild's own emote set that everyone at the table has, with
 
 A server also gets **one master switch for the whole chat side**, because chat is the only part of VikingOS that reaches other people — everything else is a picture on one player's monitor. Turned off, everyone connected keeps Valheim's own chat.
 
-> 🛑 **Server admins running KG Marketplace & Server NPCs: KG Chat must be off.** Set it before your first boot if you can — the setting is server-side and starts out enabled. Full instructions in [🧩 Compatibility](#compatibility).
+
 
 ---
 
