@@ -66,10 +66,7 @@ namespace BarrkUI.UI
                 bool weightOn = Configuration.ConfigManager.hudWeight != null && Configuration.ConfigManager.hudWeight.Value;
                 if (!clockOn && !weightOn) return;
 
-                GiltFrameTheme.EnsureBuilt(
-                    Configuration.ConfigManager.uiGoldColour.Value,
-                    Configuration.ConfigManager.uiTextScale.Value,
-                    Configuration.ConfigManager.uiFontSizeDelta.Value);
+                Configuration.ConfigManager.ApplyTheme();
 
                 if (clockOn) DrawClock();
                 if (weightOn) DrawWeight();

@@ -145,10 +145,7 @@ namespace BarrkUI.UI
                 Rebuild();
                 if (_frames.Count == 0) return;
 
-                GiltFrameTheme.EnsureBuilt(
-                    Configuration.ConfigManager.uiGoldColour.Value,
-                    Configuration.ConfigManager.uiTextScale.Value,
-                    Configuration.ConfigManager.uiFontSizeDelta.Value);
+                Configuration.ConfigManager.ApplyTheme();
 
                 for (int i = 0; i < _frames.Count; i++)
                 {

@@ -67,14 +67,19 @@ namespace BarrkUI.ChatOverhaul
 
             List<KeyValuePair<string, long>> players = new List<KeyValuePair<string, long>>(WhisperRpc.OnlinePlayers());
 
-            float rowH = GiltFrameTheme.S(24f);
+            float rowH = GiltFrameTheme.S(34f);
             float pad = GiltFrameTheme.Band + 8f;
-            float headerH = GiltFrameTheme.S(22f);
+            float headerH = GiltFrameTheme.S(26f);
 
             int rows = Mathf.Clamp(players.Count, 1, MaxRows);
-            float listH = rows * (rowH + 2f) + 6f;
+            float listH = rows * (rowH + 3f) + 8f;
             float h = pad * 2f + headerH + GiltFrameTheme.S(6f) + listH;
-            float w = Mathf.Max(anchor.width, GiltFrameTheme.S(200f));
+
+            // WIDE ENOUGH FOR A NAME, not merely as wide as whatever opened it. It used to take the anchor's
+            // width, which is the 180-wide button column - so every name longer than about twelve characters
+            // was clipped in the one control whose entire job is telling you who is there. Now a floor of
+            // 320 and never wider than a third of the screen, so it stays a picker rather than a panel.
+            float w = Mathf.Clamp(anchor.width, GiltFrameTheme.S(320f), Mathf.Max(GiltFrameTheme.S(320f), Screen.width * 0.34f));
 
             // Above the strip when there is room, below when there is not - a chat window docked near the
             // top of the screen has no room above it, and a picker drawn off screen cannot be clicked.
@@ -91,7 +96,11 @@ namespace BarrkUI.ChatOverhaul
             float iy = _rect.y + pad;
             float iw = _rect.width - pad * 2f;
 
-            GiltFrameTheme.DrawShadowed(new Rect(ix, iy, iw, headerH), _title, GiltFrameTheme.Header);
+            // The count is on the header because the commonest question this control gets asked is not "who"
+            // but "is it even seeing anyone" - and a list that is short because the server is quiet looks
+            // exactly like a list that is short because it is broken.
+            string header = players.Count > 0 ? $"{_title}  ({players.Count})" : _title;
+            GiltFrameTheme.DrawShadowed(new Rect(ix, iy, iw, headerH), header, GiltFrameTheme.Header);
             iy += headerH + GiltFrameTheme.S(6f);
 
             if (players.Count == 0)

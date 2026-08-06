@@ -364,5 +364,77 @@ namespace BarrkUI.Trading
         public static List<TradeItem> ItemsOf(Deposit deposit) => deposit?.Items;
         public static string NameOf(Deposit deposit) => deposit?.PartyName ?? string.Empty;
         public static long PartyOf(Deposit deposit) => deposit?.Party ?? 0L;
+
+        // ---- test hooks --------------------------------------------------------------------------------
+        //
+        // EVERYTHING IN HERE EXISTS FOR vikingos_tradetest AND NOTHING ELSE CALLS IT. Deliberately one named
+        // nested class rather than a handful of loosened access modifiers, so "what is allowed to reach into
+        // escrow's internals, and why" has a single answer and a single grep.
+        //
+        // None of it reimplements escrow. There are exactly three things a self-test cannot reach through
+        // the ordinary path, and they are the three mutating hooks here:
+        //
+        //   - a record cannot be aged ninety seconds by a console command that waits ninety seconds;
+        //   - the sweep is rate-limited to once per five seconds and a test has to be able to run it now;
+        //   - the redelivery test needs the same edit the multiplayer sheet describes in words ("set that
+        //     record's collected back to false"), which on a live server is a text editor and a restart.
+        //
+        // The read-only members exist so the harness can ASSERT on escrow's state rather than infer it from
+        // what it hoped happened.
+        internal static class ForTesting
+        {
+            public static Deposit Find(long party)
+            {
+                EnsureLoaded();
+                return _deposits.TryGetValue(party, out Deposit deposit) ? deposit : null;
+            }
+
+            // A copy of the values, not the live dictionary: a caller iterating this must not be able to be
+            // broken by an escrow change, and must not be able to change escrow by writing to what it got.
+            public static List<Deposit> All()
+            {
+                EnsureLoaded();
+                return new List<Deposit>(_deposits.Values);
+            }
+
+            public static bool IsCollected(Deposit deposit) => deposit != null && deposit.Collected;
+            public static bool IsSent(Deposit deposit) => deposit != null && deposit.Sent;
+            public static long PartnerOf(Deposit deposit) => deposit?.Partner ?? 0L;
+            public static int ItemCountOf(Deposit deposit) => deposit?.Items?.Count ?? 0;
+
+            public static double AgeSeconds(Deposit deposit)
+            {
+                return deposit == null ? 0.0 : (DateTime.UtcNow - new DateTime(deposit.DepositedAtUtcTicks)).TotalSeconds;
+            }
+
+            public static void Backdate(Deposit deposit, double seconds)
+            {
+                if (deposit == null) return;
+
+                deposit.DepositedAtUtcTicks = DateTime.UtcNow.AddSeconds(-seconds).Ticks;
+                Save();
+            }
+
+            // Reopens a delivery the receiver has already applied and acknowledged, so escrow offers it
+            // again. Sent is cleared with it because the pair describes one thing - "this has not been
+            // handed over yet" - and leaving a Sent-but-uncollected record would be a state a real restart
+            // can produce but this test is not trying to produce.
+            public static void Uncollect(Deposit deposit)
+            {
+                if (deposit == null) return;
+
+                deposit.Collected = false;
+                deposit.Sent = false;
+                Save();
+            }
+
+            public static void ForceTick()
+            {
+                _nextTick = 0f;
+                Tick();
+            }
+
+            public static double UnmatchedTimeout => UnmatchedTimeoutSeconds;
+        }
     }
 }

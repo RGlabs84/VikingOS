@@ -72,6 +72,16 @@ namespace BarrkUI.Configuration
         public static ConfigEntry<Color> uiGoldColour;
         public static ConfigEntry<float> uiTextScale;
         public static ConfigEntry<int> uiFontSizeDelta;
+        public static ConfigEntry<int> uiHeadingSizeDelta;
+
+        // Where the chat control strip docks. Side is the original column; Top and Bottom are one
+        // horizontal row, which is what frees the width the column was spending on empty grey.
+        public enum ChatStripPlacement { Side, Top, Bottom }
+
+        public static ConfigEntry<ChatStripPlacement> chatStripPlacement;
+
+        // How deep LayoutDiscovery walks each UI root. See the bind for why this is the player's to set.
+        public static ConfigEntry<int> layoutDepth;
 
         // The server's master switch, and the only setting a server really needs: chat is the one part of
         // VikingOS that reaches other people, so the server decides whether it runs. Read once per session
@@ -175,7 +185,15 @@ namespace BarrkUI.Configuration
                 "The metal of the window frames. The deep shadow and bright highlight tones are derived from this one colour, so silver, bronze or verdigris is a single change. Applies live.");
             uiTextScale = BindLocal(config, "2 - UI Theme", "UITextScale", 1.05f,
                 "Scales all text in VikingOS windows, and the layout around it. 1 is the theme's designed size.");
-            uiFontSizeDelta = BindLocal(config, "2 - UI Theme", "UIFontSizeDelta", 6,
+            // The headings on their own. Shrinking the body text does not mean you wanted a window's gold
+            // title to stay a third of the panel, and until now there was no way to say so - every size in
+            // the theme moved as one block. Applies to the three gold heading styles only (window titles,
+            // sub-titles, and the small caps labels over the chat strip and the pickers); nothing else in
+            // the theme answers to it. 0 keeps the proportions the theme was designed at.
+            uiHeadingSizeDelta = BindLocal(config, "2 - UI Theme", "UIHeadingSizeDelta", 0,
+                "FLAT points added to HEADING text only - window titles, sub-titles and the small gold labels - on top of UIFontSizeDelta. Negative shrinks them. Use it when the body text is the size you want but the titles are not: 0 is the theme's designed proportion, -6 brings a window title down close to its body text. The title band resizes itself to match, so nothing clips.");
+
+            uiFontSizeDelta = BindLocal(config, "2 - UI Theme", "UIFontSizeDelta", 3,
                 "FLAT points added to every text size in VikingOS windows, applied after UITextScale. Fatty and TortalPortal share this theme and the same setting - match the number across mods for one consistent read. 0 = the theme's own base sizes.");
 
             killKgChat = BindLocal(config, "4 - Compatibility", "Disable KG Chat", true,
@@ -207,6 +225,14 @@ namespace BarrkUI.Configuration
             chatLog = BindLocal(config, "3 - Chat", "Chat Transcript", true,
                 "Writes every chat message this machine sees to config/VikingOS/Chats/chat-YYYY-MM-DD.log, one file per day. On a SERVER that is every message it relays, which is the closest thing Valheim has to a shout log. The same folder holds outbox.txt: anything written into that file is broadcast to every player as a shout and the file is then emptied, which is how a headless server can talk without a console.");
 
+            // WHERE THE CONTROL STRIP DOCKS. Side is what shipped: a 180-wide column beside the chat box,
+            // as tall as it, with the buttons stacked down it. That column is mostly empty on a tall chat
+            // box, and the empty part is dead screen - which is what Top and Bottom are for. Horizontal
+            // puts the buttons in one row across the full width and hands the width the column was using
+            // back to the chat log.
+            chatStripPlacement = BindLocal(config, "3 - Chat", "Chat Button Bar", ChatStripPlacement.Top,
+                "Where the VikingOS chat buttons sit. Top is one row above the chat box, which puts them next to the emoji picker and gives the chat log the full width. Bottom is the same row underneath. Side is the original column beside the chat box. Switching to or from Side widens or narrows the chat box once to match, which you can then adjust like any other layout change.");
+
             chatTextSize = BindLocalRanged(config, "3 - Chat", "Chat Text Size", 18f,
                 "Point size of the chat log and input text. Vanilla is 18, which reads small on a 1440p or 4K monitor. Applies live.", 12f, 40f);
             chatTextSize.SettingChanged += (_, __) => ChatOverhaul.ChatWindowFix.OnTextSizeChanged();
@@ -217,6 +243,20 @@ namespace BarrkUI.Configuration
             // hotkey entirely and drive edit mode from the 'vikingos_layout edit' console command instead.
             layoutEditorKey = BindLocal(config, "11 - Layout", "Edit Mode Key", new KeyboardShortcut(KeyCode.F10),
                 "Opens and closes layout edit mode, where you can drag any VikingOS-managed UI element to move it, scroll over it to resize it, and right-click it to reset it. Rebind freely - modifier combinations work, and None disables the hotkey in favour of the 'vikingos_layout edit' console command. Ignored while you are typing in chat, the console or a text field.");
+
+            // HOW DEEP THE ELEMENT LIST GOES. 2 is the shipped default because it is where the list stops
+            // being a list of PANELS and starts being a list of the glyphs and bar fills inside them - at 3
+            // and beyond the useful entries are buried under things nobody moves on purpose. But "nobody"
+            // is not "no one", the whole point of this mod is that the screen is the player's, and the only
+            // honest way to draw that line is to let the player draw it. Raise it and the search box is how
+            // you cope with the extra rows.
+            //
+            // Changing it re-runs discovery immediately - saved offsets are keyed by path, so an element
+            // that disappears when you LOWER this keeps its entry in layout.json and comes back untouched
+            // when you raise it again.
+            layoutDepth = BindLocalRangedInt(config, "11 - Layout", "Element Depth", 2,
+                "How far into each UI panel the layout editor looks for things you can move. 2 lists panels and their major parts, which is what most screens want. 3 and 4 reach individual labels, icons and bar fills - far more entries, and the search box becomes the way you find anything. Nothing is lost by lowering it again: positions you have already set are remembered by name and return when you raise it.", 1, 5);
+            layoutDepth.SettingChanged += (_, __) => Layout.LayoutEngine.RediscoverSoon();
 
             hudClock = BindLocal(config, "5 - HUD Widgets", "Clock", true,
                 "A small VikingOS clock on the HUD: your local time, server time (EST), and the in-game day and time of day. Drag it anywhere while the cursor is free (inventory, chat or edit mode). Hides with the HUD (Ctrl+F3).");
@@ -339,6 +379,23 @@ namespace BarrkUI.Configuration
             return entry;
         }
 
+        // THE ONE PLACE THAT KNOWS WHAT THE THEME TAKES. Every VikingOS window calls this at the top of its
+        // OnGUI instead of listing the theme's inputs itself.
+        //
+        // It was six copies of the same argument list across five files, which is precisely how a fourth
+        // knob gets added to four of them and quietly skipped in the other two - the window you did not
+        // update simply keeps rebuilding the shared style set with the old value, and the two fight for it
+        // every frame (see GiltFrameTheme's consumer-conflict warning, which is what that looks like from
+        // the inside).
+        public static void ApplyTheme()
+        {
+            SharedUI.GiltFrameTheme.EnsureBuilt(
+                uiGoldColour.Value,
+                uiTextScale.Value,
+                uiFontSizeDelta.Value,
+                uiHeadingSizeDelta.Value);
+        }
+
         // Local/unsynced entries - deliberately never registered with configSync. Used for per-client
         // preferences a server has no business overriding.
         private static ConfigEntry<T> BindLocal<T>(ConfigFile config, string section, string key, T defaultValue, string description)
@@ -349,6 +406,11 @@ namespace BarrkUI.Configuration
         private static ConfigEntry<float> BindLocalRanged(ConfigFile config, string section, string key, float defaultValue, string description, float min, float max)
         {
             return config.Bind(section, key, defaultValue, new ConfigDescription(description, new AcceptableValueRange<float>(min, max)));
+        }
+
+        private static ConfigEntry<int> BindLocalRangedInt(ConfigFile config, string section, string key, int defaultValue, string description, int min, int max)
+        {
+            return config.Bind(section, key, defaultValue, new ConfigDescription(description, new AcceptableValueRange<int>(min, max)));
         }
     }
 }

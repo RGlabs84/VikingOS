@@ -1,6 +1,27 @@
 # Changelog — VikingOS
 
-## [0.8.0] — Presets, whispers and trading
+## [0.8.2] — Closed Beta
+
+### 🩹 Fixes
+- **Panels could keep their black-and-gold trim after the theme was switched off.** Turning the look off restored every panel VikingOS remembered changing — but another mod can *copy* a panel background after it has been re-skinned, and a copy is a different thing wearing the same coat. Those were walked straight past. Switching the theme off now sweeps for anything still drawing a VikingOS panel and puts it back, recognising it by what is drawn rather than by what was remembered. Panels also get their original draw mode back, not just their original texture.
+- **F10 now works while you are typing in chat.** The chat box is the hardest thing on screen to arrange, because the game hides it a few seconds after the last message — so the one moment you can see it properly was exactly when the key was refused. Edit mode also **holds the chat box open** for as long as you are arranging. A letter key rebound to edit mode still stands down while you type, as it must.
+- **Chat buttons are no longer cut off.** The button row divides the width it actually has, and claims enough width for all five buttons even when the chat box is narrower than that — instead of drawing the last one or two past the edge of the window.
+- The player list is **bigger, and wide enough for a name**. It used to inherit the button column's width, so anything longer than about twelve characters was clipped in the one list whose whole job is showing names. It also says how many people it found.
+
+## [0.8.1] — Closed Beta
+
+### ✨ Added
+- **The chat buttons can sit in a row** across the top or bottom of the chat box instead of in a column beside it — which hands the column's width back to the chat log. The row is the new default.
+- **Heading text has its own size.** Window titles and the small gold labels used to move only with the body text, so making the text smaller left the titles looking twice the size they should. Now they adjust on their own.
+- **How deep the layout editor looks is yours to set.** The default lists panels and their major parts; turn it up to reach individual labels, icons and bar fills. Positions survive being turned back down.
+- **Far more of the interface is adjustable**: the dialogue and NPC panels, the top-left messages, subtitles, the tutorial and join-code overlays, the trader, the skills and text windows, the barber and the menus. Previously the editor only ever walked the HUD, the inventory and the chat box.
+- Body text is a little smaller by default.
+
+### 🩹 Fixes
+- **A traded item that you were wearing is now taken off first.** Trading away an equipped weapon or armour left you still holding something you no longer owned until you logged out.
+- **Trade payloads could not be read back without being sent.** Harmless in a real trade — the network layer papered over it — but it made the feature impossible to test, and anything that reads a payload without sending it got nothing.
+
+## [0.8.0] — Closed Beta
 
 ### 🪓 Layout presets
 - **Save a whole screen and load it back by name.** The layout menu (F10) has a preset row: type a name, **Save**, and everything about your arrangement is written to `config/VikingOS/presets/`. Use the ◀ ▶ arrows to walk what you have saved, and **Load** to put one on.
@@ -27,14 +48,14 @@
 
 > ⚠️ **Versions must match.** A server on `0.8.0` will not accept a client on `0.7.1`. Update the server and its players together.
 
-## [0.7.1] — Selective Beta
+## [0.7.1] — Closed Beta
 
 ### 🪓 The layout engine
 - **The Share Item box can be moved.** It was the one thing on screen you could not place: it docked itself beside your character panel and stayed there. Drag it by its title row and it stays where you put it, remembered as a fraction of the screen like the clock and the weight meter, so it holds through a resolution change. Leave it alone and it docks itself exactly as before.
 
 > ⚠️ **Versions must match.** A server on `0.7.1` will not accept a client on `0.7.0`. Update the server and its players together.
 
-## [0.7.0] — Selective Beta
+## [0.7.0] — Closed Beta
 
 Everything from `0.0.1` through `0.7.0` was built privately. This is the first release handed to anyone outside, so rather than list seven months of internal churn, here is what actually arrived.
 

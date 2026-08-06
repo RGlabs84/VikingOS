@@ -185,6 +185,22 @@ namespace BarrkUI.Trading
                 }
             }
 
+            // RETURNED READY TO READ, and this line is not defensive tidying - without it Read(Write(x))
+            // cannot work at all, because a ZPackage has ONE cursor for reading and writing and Write leaves
+            // it at the end of what it just wrote.
+            //
+            // It never showed up over the wire, which is exactly why it survived to be found by a self-test:
+            // ZPackage.Write(ZPackage) copies via GetArray() (70500), which is the whole buffer regardless of
+            // position, and the receiving side rebuilds the package with ReadPackage() (70750), whose
+            // constructor parks the cursor at 0. So the transport normalises what this forgot, and vanilla
+            // does the same thing for the same reason one line after ZRpc.Serialize (70943).
+            //
+            // Anything that reads a payload back WITHOUT sending it - a test, a log dump, a retry that keeps
+            // the package rather than the items - hits it immediately and reads nothing but the end of the
+            // buffer. Found by vikingos_tradetest on its first run, where every item in a 21-item inventory
+            // failed identically. (0.8.0.)
+            pkg.SetPos(0);
+
             return pkg;
         }
 

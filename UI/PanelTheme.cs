@@ -36,9 +36,26 @@ namespace BarrkUI.UI
             public Sprite Sprite;
             public Material Material;
             public Color Color;
+
+            // Swap() forces Sliced, so the draw MODE has to come back too. Left out until 0.8.2, which
+            // meant a panel whose vanilla sprite was drawn Simple came back wearing vanilla's texture
+            // stretched by nine-slice rules it was never authored for.
+            public Image.Type Type;
         }
 
         private static readonly Dictionary<Image, Original> _swapped = new Dictionary<Image, Original>();
+
+        // THE VANILLA DRESSING, REMEMBERED FOR THE WHOLE SESSION rather than for one Apply.
+        //
+        // _swapped is cleared by Restore, which is correct - it is a record of what is currently swapped.
+        // But it was also the only place a vanilla sprite was ever remembered, so the moment it cleared,
+        // the knowledge of what "off" is supposed to look like went with it. Anything still wearing our
+        // sprite afterwards could not be put back, because nothing left in the process knew what it had
+        // been. That is how a panel keeps its gold trim after the theme is switched off.
+        //
+        // Captured the first time a genuine woodpanel is seen and never cleared while the session lives.
+        private static Original _vanillaPanel;
+        private static Original _vanillaBadge;
 
         // The master gold switch AND this feature's own switch. Both default ON when unbound, which is the
         // state during the very first Awake if a bind ever moved after this class.
@@ -74,11 +91,18 @@ namespace BarrkUI.UI
         {
             try
             {
-                InventoryGui gui = InventoryGui.instance;
-                if (gui == null) return;
+                if (Wanted)
+                {
+                    InventoryGui gui = InventoryGui.instance;
+                    if (gui != null) Apply(gui);
+                    return;
+                }
 
-                if (Wanted) Apply(gui);
-                else Restore();
+                // Restore runs whether or not there is an InventoryGui. The old guard returned early on a
+                // null one and took the restore with it, so switching the theme off anywhere the panels were
+                // not currently instantiated left the ledger full and the swaps standing. SweepStrays is the
+                // part that needs a live gui, and it no-ops quietly without one.
+                Restore();
             }
             catch (Exception ex)
             {
@@ -115,8 +139,16 @@ namespace BarrkUI.UI
 
                     if (!_swapped.ContainsKey(image))
                     {
-                        _swapped[image] = new Original { Sprite = image.sprite, Material = image.material, Color = image.color };
+                        _swapped[image] = new Original
+                        {
+                            Sprite = image.sprite,
+                            Material = image.material,
+                            Color = image.color,
+                            Type = image.type
+                        };
                     }
+
+                    RememberVanilla(image, _swapped[image]);
 
                     float area = Area(image);
                     if (area > vanillaArea) { vanillaArea = area; vanilla = _swapped[image]; }
@@ -139,9 +171,22 @@ namespace BarrkUI.UI
                 {
                     if (!IsOurSprite(image) || _swapped.ContainsKey(image)) continue;
 
-                    _swapped[image] = vanilla != null
-                        ? new Original { Sprite = vanilla.Sprite, Material = vanilla.Material, Color = vanilla.Color }
-                        : new Original { Sprite = image.sprite, Material = image.material, Color = image.color };
+                    // NEVER RECORD OUR OWN SPRITE AS THE ORIGINAL, which is what the old fallback did when
+                    // this root had no woodpanel to derive one from: Restore then faithfully "restored" the
+                    // panel to VikingOS_Panel and it stayed gold forever, with the ledger insisting it had
+                    // been put back. Second cause of the same report. The session-wide vanilla is used
+                    // instead, and if even that is unknown the copy is left alone rather than adopted -
+                    // an un-themed panel is a cosmetic miss, a permanently gold one is a bug.
+                    Original restoreTo = vanilla ?? VanillaFor(image);
+                    if (restoreTo == null) continue;
+
+                    _swapped[image] = new Original
+                    {
+                        Sprite = restoreTo.Sprite,
+                        Material = restoreTo.Material,
+                        Color = restoreTo.Color,
+                        Type = restoreTo.Type
+                    };
 
                     Swap(image);
                     adopted++;
@@ -167,18 +212,108 @@ namespace BarrkUI.UI
             image.type = Image.Type.Sliced;
         }
 
+        // Keeps the biggest woodpanel ever seen as the panel original, and the smallest as the badge one -
+        // the same size split Swap uses to decide which sprite to apply, so a stray badge is put back as a
+        // badge rather than wearing a full panel's 16px border.
+        private static void RememberVanilla(Image image, Original original)
+        {
+            if (image == null || original?.Sprite == null) return;
+
+            Rect rect = image.rectTransform.rect;
+            bool badge = Mathf.Min(rect.width, rect.height) < 120f;
+
+            if (badge)
+            {
+                if (_vanillaBadge == null) _vanillaBadge = original;
+                return;
+            }
+
+            if (_vanillaPanel == null) _vanillaPanel = original;
+        }
+
+        private static Original VanillaFor(Image image)
+        {
+            if (image == null) return _vanillaPanel;
+
+            Rect rect = image.rectTransform.rect;
+            bool badge = Mathf.Min(rect.width, rect.height) < 120f;
+
+            return (badge ? _vanillaBadge : _vanillaPanel) ?? _vanillaPanel ?? _vanillaBadge;
+        }
+
+        private static void PutBack(Image image, Original original)
+        {
+            image.sprite = original.Sprite;
+            image.material = original.Material;
+            image.color = original.Color;
+            image.type = original.Type;
+        }
+
+        // OFF HAS TO MEAN OFF, and the ledger alone could never promise that.
+        //
+        // Restoring what we remember swapping is necessary and not sufficient: the standing rule is that a
+        // sprite is not an identity, and it cuts both ways. Another mod can COPY a themed Image at any
+        // moment - AzuExtendedPlayerInventory does exactly this to the crafting panel - and a copy made
+        // after our swap is wearing our sprite while being an Image no ledger has ever heard of. Restore
+        // walked past it and it kept its gold trim, which is the *"several items retain the gold gilted
+        // trim even when switched off"* report.
+        //
+        // So the ledger is replayed first, and then the roots are SWEPT for anything still drawing one of
+        // our sprites - recognised by what is drawn rather than by what we remember doing, which is the only
+        // test a copy cannot slip through. Strays go back to the session's remembered vanilla dressing.
         private static void Restore()
         {
             foreach (KeyValuePair<Image, Original> pair in _swapped)
             {
                 if (pair.Key == null) continue;   // Unity's destroyed-object null
 
-                pair.Key.sprite = pair.Value.Sprite;
-                pair.Key.material = pair.Value.Material;
-                pair.Key.color = pair.Value.Color;
+                PutBack(pair.Key, pair.Value);
             }
 
             _swapped.Clear();
+
+            int strays = SweepStrays();
+
+            Diagnostics.Health("Panel theme", true, strays == 0
+                ? "restored - no panel is still wearing a VikingOS sprite"
+                : $"restored, and {strays} stray copy/copies of our sprite were swept back to vanilla");
+        }
+
+        // Inactive included: a panel that is hidden right now is one the player will open later, and it
+        // would open still gilded.
+        private static int SweepStrays()
+        {
+            InventoryGui gui = InventoryGui.instance;
+            if (gui == null) return 0;
+
+            int strays = 0;
+
+            foreach (RectTransform root in Roots(gui))
+            {
+                if (root == null) continue;
+
+                foreach (Image image in root.GetComponentsInChildren<Image>(true))
+                {
+                    if (image == null || !IsOurSprite(image)) continue;
+
+                    Original vanilla = VanillaFor(image);
+
+                    if (vanilla == null)
+                    {
+                        // Nothing in this session ever saw what this panel looked like before we touched it.
+                        // Said out loud rather than left as a mystery gold rectangle.
+                        Diagnostics.Health("Panel theme", false,
+                            $"\"{image.name}\" is still wearing a VikingOS sprite and no vanilla original was ever " +
+                            $"recorded for it this session, so it cannot be put back. Reload the world to clear it.");
+                        continue;
+                    }
+
+                    PutBack(image, vanilla);
+                    strays++;
+                }
+            }
+
+            return strays;
         }
 
         private static IEnumerable<RectTransform> Roots(InventoryGui gui)

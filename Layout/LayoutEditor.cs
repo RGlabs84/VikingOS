@@ -206,14 +206,54 @@ namespace BarrkUI.Layout
         // clicking into the search box disables the key that closes the thing you are stuck in.
         // Reported exactly that way: "i entered edit mode and couldnt get out", "f10 let me in but not
         // out". Text focus anywhere ELSE - chat, the console, a sign - still stands the key down.
+        // OUR OWN MENU IS ANSWERED FIRST AND RETURNS OUTRIGHT, and it has to be an early return rather than
+        // a clause on the line below. `Chat.HasFocus()` is NOT vanilla's answer any more - SharedUI.UIFocus
+        // postfixes it to report true whenever ANY registered window holds text focus, which is the whole
+        // point of that patch and is what keeps keystrokes out of the game. This menu is one of those
+        // windows. So excluding ourselves from UIFocus.HasTextFocus and then asking Chat.HasFocus() on the
+        // very next line put the exclusion straight back: the 0.6.6 fix was applied to one gate and undone
+        // by the one after it.
+        //
+        // Reported as "if something is typed in the search ui box hitting f10 does nothing until you click
+        // outside the box" - clicking away worked because the MouseDown handler below drops the focus.
+        //
+        // If this menu's field holds the keyboard then the player is typing HERE, and the edit-mode key is
+        // the only way out of the mode that field lives in. Nothing else can be focused at the same time,
+        // and if it somehow were, letting the player out is the safer of the two failures. (0.8.0.)
         private static bool TypingSomewhere()
         {
-            if (UIFocus.HasTextFocus && !LayoutMenu.HasTextFocus) return true;
-            if (Chat.instance != null && Chat.instance.HasFocus()) return true;
-            if (Console.IsVisible()) return true;
-            if (TextInput.IsVisible()) return true;
-            if (Minimap.InTextInput()) return true;
+            if (LayoutMenu.HasTextFocus) return false;
+
+            // A KEY THAT TYPES NOTHING CANNOT DO TWO THINGS AT ONCE, so it has nothing to stand down for.
+            //
+            // This gate exists for one reason: a hotkey firing mid-sentence would insert its letter AND
+            // toggle the editor. That is a real problem for a letter and no problem at all for F10, which
+            // produces no character in any text field in the game.
+            //
+            // Refusing it anyway cost the player the case they most want: *"need to be able to hit f10 while
+            // in chat to keep chat open for adjustments"*. The chat box is the hardest thing in the game to
+            // lay out, because vanilla hides it on a ten-second timer - so the one moment you can see it
+            // properly is while you are typing in it, which was exactly when the key was refused.
+            //
+            // A rebound letter still stands down, because for a letter the original reason still holds.
+            if (!ProducesNoCharacter(ConfigManager.layoutEditorKey.Value.MainKey))
+            {
+                if (UIFocus.HasTextFocus) return true;
+                if (Chat.instance != null && Chat.instance.HasFocus()) return true;
+                if (Console.IsVisible()) return true;
+                if (TextInput.IsVisible()) return true;
+                if (Minimap.InTextInput()) return true;
+            }
+
             return false;
+        }
+
+        // Function keys, and nothing else. Deliberately a whitelist rather than "is it not a letter":
+        // punctuation, the numpad and the number row all type something, and a guess that lets one of them
+        // through puts the 0.6.5 keystroke leak back.
+        private static bool ProducesNoCharacter(KeyCode key)
+        {
+            return key >= KeyCode.F1 && key <= KeyCode.F15;
         }
 
         // Hover first, then the menu selection: the wheel is a POINTING gesture, so what is under the
@@ -302,7 +342,7 @@ namespace BarrkUI.Layout
         {
             if (!_active || !SessionState.PlayerReady) return;
 
-            GiltFrameTheme.EnsureBuilt(ConfigManager.uiGoldColour.Value, ConfigManager.uiTextScale.Value, ConfigManager.uiFontSizeDelta.Value);
+            ConfigManager.ApplyTheme();
 
             if (_handlesBuiltOnFrame != Time.frameCount) RebuildHandles();
 

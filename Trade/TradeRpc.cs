@@ -482,8 +482,23 @@ namespace BarrkUI.Trading
             }
 
             // Past this line the trade is happening. Items leave the inventory and go to the server.
+            //
+            // UNEQUIPPED FIRST, AND IN THIS ORDER, because an equipped item can be put on the table and
+            // Inventory.RemoveItem does not touch equipment state - it removes from a list. Leave it out and
+            // the player goes on wielding, wearing and swinging something they no longer own, because
+            // Humanoid still holds the reference in m_rightItem/m_leftItem/the armour slots. It is not a
+            // duplication (the inventory IS the save, so it is genuinely gone on next login) but it is a
+            // phantom for the rest of the session, and every equip-driven system is then reading a stale
+            // reference.
+            //
+            // These are exactly the two calls vanilla makes, in the order it makes them, immediately before
+            // an item leaves an inventory by being dropped - Humanoid.DropItem, decompile 13559. Both are
+            // safe on an item that was not equipped: UnequipItem returns early on !IsItemEquiped.
             foreach (ItemDrop.ItemData source in MyOfferSources)
             {
+                player.RemoveEquipAction(source);
+                player.UnequipItem(source, false);
+
                 inventory.RemoveItem(source);
             }
 
@@ -848,6 +863,28 @@ namespace BarrkUI.Trading
         {
             Status = text ?? string.Empty;
             Diagnostics.Trace(() => "trade: " + Status);
+        }
+
+        // ---- test hook ---------------------------------------------------------------------------------
+        //
+        // The ONE entry point vikingos_tradetest needs that the ordinary path cannot hand it, and it is
+        // deliberately the last line of Settle rather than anything of its own.
+        //
+        // Everything else the harness drives - the match, the delivery, the acknowledgement, the claim, the
+        // refund sweep - it reaches through the real RPCs, because in single player there is no second
+        // process to route to and none is needed: ZRoutedRpc hands a server-addressed call straight to
+        // HandleRoutedRPC in the same call stack when the target is itself (decompile 70934), and a listen
+        // server IS itself. So RPC_Deposit, TryMatch, Send, RPC_Deliver, TradeInbox and RPC_Ack all run for
+        // real, on real items, exactly as they would between two machines.
+        //
+        // Not exposed as "make RpcDeposit internal": the point is that the harness sends the same call
+        // Settle sends, not that it gets to compose its own.
+        internal static class ForTesting
+        {
+            public static void SendDeposit(long partner, string partyName, List<TradeItem> items)
+            {
+                ZRoutedRpc.instance.InvokeRoutedRPC(RpcDeposit, partner, partyName, TradeItem.Write(items));
+            }
         }
     }
 }

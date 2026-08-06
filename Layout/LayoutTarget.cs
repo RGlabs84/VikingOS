@@ -44,9 +44,12 @@ namespace BarrkUI.Layout
     internal static class LayoutDiscovery
     {
         // Depth 2 gives, for example, hudroot -> healthpanel -> Health/Food/foodicon. Depth 3 starts
-        // producing individual bar fills and text glyphs, which are not independently movable in any
-        // meaningful sense and would bury the useful entries.
-        private const int MaxDepth = 2;
+        // producing individual bar fills and text glyphs, which bury the useful entries - so 2 remains the
+        // DEFAULT, but it is no longer the ceiling. "Not independently movable in any meaningful sense" was
+        // this file deciding on the player's behalf what was worth moving, which is the one judgement a
+        // layout mod does not get to make. Element Depth in the config opens it up to 5.
+        private static int MaxDepth =>
+            Configuration.ConfigManager.layoutDepth != null ? Configuration.ConfigManager.layoutDepth.Value : 2;
 
         // Objects we must never offer, because moving them does something other than move a panel.
         private static readonly HashSet<string> Excluded = new HashSet<string>
@@ -101,13 +104,63 @@ namespace BarrkUI.Layout
             { "root", "Chat box" }
         };
 
+        // Every screen VikingOS lives under - IngameGui, the parent of HUD, Inventory_screen, Chat_box and
+        // a dozen others. Resolved through Hud.instance rather than by name from the scene root because it
+        // is the one handle guaranteed to exist whenever any of this is askable.
+        private static Transform IngameGui()
+        {
+            return Hud.instance != null && Hud.instance.transform.parent != null
+                ? Hud.instance.transform.parent
+                : null;
+        }
+
+        private static Transform InGui(string child)
+        {
+            Transform gui = IngameGui();
+            return gui != null ? gui.Find(child) : null;
+        }
+
         // Each root is a subtree we walk, with the category its elements are filed under. Resolved live,
         // because none of these singletons exist when the plugin loads.
+        //
+        // THE FIRST THREE ARE FROZEN, AND NOT FOR TIDINESS. An element's id is its PATH from its root, and
+        // layout.json and every saved preset are keyed by that id. Re-rooting HUD, Inventory or Chat - even
+        // onto a parent that contains them - rewrites every id under it and silently orphans every position
+        // the player has ever set. New screens are therefore ADDED as their own roots rather than folded in
+        // under a common ancestor.
+        //
+        // Everything below the line was previously unreachable: three hand-picked subtrees out of the ~65
+        // canvases this game puts on screen, so "move any UI element" quietly meant "any element of the
+        // three we thought of". A root that is not present in a given session simply resolves to null and
+        // is skipped, so listing a screen that only exists while a trader is open costs nothing.
         private static readonly (string Category, Func<Transform> Root)[] Roots =
         {
             ("HUD", () => Hud.instance != null ? Hud.instance.transform.Find("hudroot") : null),
             ("Inventory", () => InventoryGui.instance != null ? InventoryGui.instance.transform.Find("root") : null),
-            ("Chat", () => Chat.instance != null && Chat.instance.m_chatWindow != null ? Chat.instance.m_chatWindow : null)
+            ("Chat", () => Chat.instance != null && Chat.instance.m_chatWindow != null ? Chat.instance.m_chatWindow : null),
+
+            // ---- opened up in 0.8.0 ----
+
+            // The Chat COMPONENT's own canvas, which is a different object from the chat window: it carries
+            // the floating world-text box and both NPC dialogue panels. Asked for as "chat objects".
+            ("Dialogue", () => Chat.instance != null ? Chat.instance.transform : null),
+
+            // Everything that talks to you without being a panel.
+            ("Messages", () => InGui("TopLeftMessage")),
+            ("Messages", () => InGui("ClosedCaptions")),
+            ("Messages", () => InGui("Tutorial")),
+            ("Messages", () => InGui("JoinCodeOverlay")),
+
+            // Screens that only exist while something is open. Null the rest of the time, which Discover
+            // skips - so they appear in the list exactly when they are on screen and can be arranged.
+            ("Trader", () => StoreGui.instance != null ? StoreGui.instance.transform : null),
+            ("Skills", () => InGui("SkillsDialog")),
+            ("Texts", () => InGui("TextsDialog")),
+            ("Texts", () => InGui("TextViewer")),
+            ("Barber", () => InGui("BarberGui")),
+            ("Menus", () => InGui("Menu")),
+            ("Menus", () => InGui("UnifiedPopup")),
+            ("Menus", () => InGui("ConnectionPanel"))
         };
 
         private static readonly List<LayoutTarget> _found = new List<LayoutTarget>();

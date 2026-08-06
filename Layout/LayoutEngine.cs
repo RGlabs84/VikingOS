@@ -123,6 +123,18 @@ namespace BarrkUI.Layout
             LayoutStore.Load();
         }
 
+        // Forces the next frame to rebuild the element list from scratch. Used when something changes what
+        // discovery WOULD find rather than what it did find - Element Depth being the one case.
+        //
+        // Safe at any moment, including from a config callback mid-frame, because it only invalidates: the
+        // rebuild itself happens where it always has, inside EnsureDiscovered on the next pass. Positions
+        // survive it untouched - they live in LayoutStore keyed by path, and are re-attached to whatever
+        // discovery finds this time.
+        public static void RediscoverSoon()
+        {
+            _discoveredForScene = -1;
+        }
+
         // Discovery needs the in-world singletons, so it runs on the first live frame of each session
         // rather than at plugin load.
         private static void EnsureDiscovered()

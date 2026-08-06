@@ -1,24 +1,42 @@
 # HANDOFF — VikingOS
 
-**Last written 2026-08-06, at the end of the session that built 0.8.0.**
+**Last written 2026-08-06, at the end of the session that built 0.8.1 and 0.8.2.**
 Read this first. Rewrite it at wrap-up.
 
 ---
 
 ## Where things stand
 
-**v0.8.0 is built and deployed to the client. It is NOT tested, NOT packaged, NOT committed, NOT tagged,
-NOT released and the server is NOT wired to it. Three large features landed in one version and not one
-line of any of them has been run in game.**
+**v0.8.2 is built, packaged, deployed to the client and mirrored to the server. NONE of 0.8.1 or 0.8.2
+has been run in game** — the gilt sweep, the F10 change and the button-bar sizing are all unverified.
+
+**Of the three 0.8.0 features, TRADING's settlement path is tested and passing** — `vikingos_tradetest`,
+32 checks, which found and fixed one real bug on its first run. **Presets passed in game. Whisper has a
+harness (`vikingos_whispertest`) that has never been run**, and trading's negotiation half still needs a
+second client that does not exist.
 
 | | |
 |---|---|
-| Version | `0.8.0` — layout presets, private whisper, player-to-player trading |
-| DLL | `0.8.0.0`, md5 `8a18f9f491fac89c6fb26fced4964969` (client, dist and `bin/Release` identical) |
-| Client | Gale profile `Barrk UI - Tester` → `BepInEx/plugins/VikingOS.dll` — **on 0.8.0** |
-| Server | `libs-Tools/DEDICATED-SERVER-TESTBED/profile-vikingos` — **still on 0.7.0. Re-wire before any MP test or it will refuse the client — and trading CANNOT be tested until you do, because the escrow is server-side.** |
-| Package | `HexiumDist/VikingOS_v0.7.1.zip` is the newest zip and is now STALE. No 0.8.0 package has been built. |
-| Git | **[RGlabs84/VikingOS](https://github.com/RGlabs84/VikingOS) — PRIVATE.** Tags `v0.7.0` and `v0.7.1`, each with a release carrying its zip. **0.8.0 is committed to master but NOT tagged and NOT released — deliberately, because it is untested.** |
+| Version | `0.8.2` |
+| DLL | `0.8.2.0`, md5 `fc7b0cbb59c99765728c2e0944bd64e5` — **client, dist, server and `bin/Release` identical.** |
+| Client | Gale profile `Barrk UI - Tester` → `BepInEx/plugins/VikingOS.dll` — **on 0.8.2** |
+| Server | `profile-vikingos` — **STOPPED, wired to 0.8.2.** Mirrors **76 mods / 78 dlls** (the Gale profile has been switched almost fully on since the 21-mod wire earlier the same day — the script mirrors whatever is live the moment it runs). Last clean stop verified by artefact (db written 11:12:25, `.db.old` rotated, world byte-identical after). Doorstop points here. |
+| Package | **`HexiumDist/VikingOS_v0.8.2.zip`** (4.73 MB), forward-slash entries, dll 0.8.2.0. Older 0.8.x zips deleted so there is one truth on disk. |
+| Docs | README and CHANGELOG updated to 0.8.2. **Every CHANGELOG heading is now `— Closed Beta`**, by instruction; 0.7.x used to say "Selective Beta". |
+| Git | **[RGlabs84/VikingOS](https://github.com/RGlabs84/VikingOS) — PRIVATE.** Tags `v0.7.0` and `v0.7.1`. 0.8.1 and 0.8.2 committed to `master` and pushed. |
+
+### ⚠️ A text-encoding accident nearly shipped in 0.8.2 — read the standing rule
+
+Found in the diff while preparing the commit, not by testing. A PowerShell rewriting pass had re-encoded
+several files as CP1252, turning every non-ASCII character in them into mojibake: the `☺ Emoji`, `↩ Reply`
+and `⇄ Trade` buttons, the `…` truncation mark, `TRADE —`, `✔ Confirmed`, the `×` close button and the HUD
+clock's `·` separator, plus 38 lines of `CHANGELOG.md`. **It compiled clean with zero warnings**, and the
+0.8.2 DLL that had already been deployed, packaged and mirrored to the server contained all of it.
+
+Repaired at source, rebuilt (md5 `ff895f…` → `fc7b0c…`), re-verified by searching the built assembly's
+UTF-16 string heap for each correct codepoint and the absence of each corrupt one, then redeployed
+everywhere. See **"PowerShell 5.1 reads and writes CP1252"** in the standing rules for how to detect it
+and how not to cause it.
 | Thunderstore name | `VikingOS_BETA` (in `manifest.json`) — the package identity; renaming it would create a separate listing |
 | Test server | **stopped.** World `VikingDedi`, port 2486, password `barrktest` |
 
@@ -147,24 +165,248 @@ settlement path already runs end to end on one machine:
 Everything that can destroy or duplicate items is on that path. The only missing piece is the partner's
 deposit, which is one direct call to `TradeEscrow.Accept`.
 
-### The next thing: build `vikingos_tradetest`
+### ✅ THE HARNESS FOUND A BUG ON ITS FIRST RUN (2026-08-06) — `TradeItem.Write` left the cursor at the end
 
-**DECIDED THIS SESSION, and not yet built.** A solo self-test console command driving the REAL settlement
-path (not a reimplementation of it) against a synthetic partner, using real items out of your inventory:
+`roundtrip` failed **21 out of 21 items, all identically** — *"the payload could not be read back off the
+wire"* — and the `swap` that followed refused to start, with nothing moved. That is the harness working
+exactly as intended: a total, uniform failure is a broken mechanism, not an edge case.
 
-- `roundtrip` — `TradeItem.From → Write → Read → Rebuild` over every item you are carrying, comparing every
-  field including `m_customData`. Moves nothing, risks nothing, and catches the failure that matters most:
-  lossy serialisation silently eating another mod's per-item data.
-- `swap [n]` — deposit both sides, match, deliver, ack. Assert the right items left and arrived, that
-  `trades.json` ends empty and `trade-inbox.json` holds the delivery id.
-- `dupe [n]` — do a swap, then re-send the SAME delivery without collecting. Inventory must not change and
-  the trace must say "was already applied". **If items appear twice here, nothing else ships.**
-- `refund [n]` — deposit with no counterpart, backdate the record, force the sweep, claim.
-- `status` — dump escrow and inbox.
+**A ZPackage has ONE cursor for reading and writing.** `TradeItem.Write` filled the buffer and returned it
+with the cursor parked at the end, so `Read` started there and got nothing. One line, `pkg.SetPos(0)`
+before the return.
 
-Needs a couple of members opened up (`TradeRpc.DeliverIfMatched`, `TradeRpc.Send`, a `TradeEscrow.Find`
-and a clearly-labelled test-only backdate hook). Guard the whole command on `ZNet.instance.IsServer()` so
-it can never be run as a client against somebody else's server.
+**It could never have shown up over the wire, and that is the interesting part.**
+`ZPackage.Write(ZPackage)` copies via `GetArray()` (70500) — the whole buffer, whatever the position — and
+the receiver rebuilds it with `ReadPackage()` (70750), whose constructor parks the cursor at 0. Vanilla
+normalises it again itself one line after `ZRpc.Serialize` (70943). **So real trading was never broken by
+this**, and no amount of two-client testing would have found it. Only reading a payload back WITHOUT
+sending it does — a test, a log dump, a retry that keeps the package instead of the items. The codebase
+already knew the trap in two other places (`ChatRelay` brackets its read with `GetPos`/`SetPos`,
+`RPC_Deposit`'s refusal echo calls `SetPos(0)`); the writer was the one place it was missing.
+
+Re-run after the fix: **32 checks, zero failures** — see Test state.
+
+### 0.8.2 — the gilt that would not switch off, and two chat fixes (2026-08-06). UNTESTED.
+
+**⚠️ "SEVERAL ITEMS RETAIN THE GOLD GILTED TRIM EVEN WHEN SWITCHED OFF" — two causes, both fixed.**
+
+This is the 0.6.7 lesson arriving from the other direction. *A sprite is not an identity* was learned when
+another mod's COPY of a themed panel had to be recognised as one of ours. The same fact breaks the way
+back: `Restore()` replayed the swap ledger, and a copy made after our swap is an `Image` no ledger has ever
+heard of. It kept its gold.
+
+1. **`Restore` now SWEEPS.** After replaying the ledger it walks the panel roots for anything still drawing
+   a VikingOS sprite — recognised by what is drawn, which is the only test a copy cannot slip through — and
+   puts strays back. It reports the count, and says so loudly if it finds one it cannot restore.
+2. **The vanilla dressing is remembered for the SESSION, not for one `Apply`.** `_swapped` is cleared by
+   `Restore`, and it used to be the only place a vanilla sprite was ever kept — so the instant it cleared,
+   the knowledge of what "off" looks like went with it. `_vanillaPanel`/`_vanillaBadge` now outlive it.
+3. **`Apply`'s second pass no longer records OUR OWN sprite as the original.** When a root had a copy but
+   no woodpanel to derive an original from, the old fallback stored the copy's current sprite — which was
+   already ours — so `Restore` faithfully "restored" it to `VikingOS_Panel` and the ledger insisted it had
+   been put back. If no honest original is known the copy is now left alone: an unthemed panel is a
+   cosmetic miss, a permanently gold one is a bug.
+4. **`Image.type` is saved and restored.** `Swap` forces `Sliced`; nothing ever put the original draw mode
+   back, so a panel authored `Simple` came back wearing vanilla's texture under nine-slice rules.
+5. **`OnToggled` no longer drops the restore when there is no `InventoryGui`.** It returned early on a null
+   one and took `Restore()` with it, so switching the theme off away from the panels left every swap
+   standing.
+
+**F10 works while typing in chat**, *"need to be able to hit f10 while in chat to keep chat open for
+adjustments"*. The typing gate exists so a hotkey does not insert its letter AND toggle the editor — which
+is a real problem for a letter and **no problem at all for a key that types nothing**. `TypingSomewhere`
+now skips the whole gate for F1-F15 and keeps it for everything else, so a rebound letter still stands
+down. And **edit mode counts as "in use"**, which holds `Chat.m_hideTimer` at zero: vanilla hides the chat
+box ten seconds after the last message, so the moment you stopped typing to go and drag it, the thing you
+were dragging vanished.
+
+**Chat buttons are no longer cut off.** Two changes: the share width has no floor any more (clamping it UP
+does not create room, it just draws the last buttons past the edge), and **the bar is allowed to be wider
+than the chat box** — it claims what its contents need, clamped to the screen, and the shared frame wraps
+whichever is wider. `MinHorizontalStripWidth` is derived from the same arithmetic `DrawHorizontalStrip`
+divides by, so the two cannot drift apart and start clipping again.
+
+### 0.8.1 — why the version moved
+
+0.8.0 was committed to master. Everything since — the `SetPos` fix, the equipped-item unequip, the F10
+fix, a changed font default, three new settings, twelve new discovery roots, the horizontal chat bar, and
+two self-test harnesses — is materially different code. **Handing anyone a zip labelled 0.8.0 whose
+contents are not the committed 0.8.0 is how "works on my machine" starts**, so the version moved.
+
+Bumped in the three places that must agree or the mod lies about itself: `Plugin.PluginVersion`, the
+csproj `<Version>`, and `HexiumDist/manifest.json`. Remember `MinimumRequiredVersion = PluginVersion`, so
+this bump is a wall — client, server and package were all rebuilt and re-wired together, and the join code
+changed with them.
+
+### `vikingos_whispertest` — BUILT (2026-08-06), NOT YET RUN
+
+Whisper had no test path for the same reason trading had none, and the tester hit it exactly as predicted:
+*"cant test whisper can barely see it"*, then *"it said it was empty"*.
+
+**The empty player list was CORRECT.** `OnlinePlayers()` reads the peer list and drops you, so alone it
+has nothing to show. Not a bug - a true answer to a question that cannot be asked usefully by one person.
+
+Solved the same way trading was: a routed RPC addressed to your OWN uid is handed straight to the handler
+in process (70934), so **whispering yourself runs the whole path for real** — `Send` → `InvokeRoutedRPC` →
+`RPC_Whisper` → `Sanitise` → reply target captured → `Show`. Everything but the network hop.
+
+It asserts the whisper reached the RECEIVING handler, arrived attributed to the right uid, that the
+markup in `hello </color><size=200>BIG</size> world` was **stripped while the words survived** (that is
+the entire attack surface — a name or message with angle brackets is what reformats someone's chat
+window), that `/r` went live pointing at the right person, and that **nothing was written to the
+transcript**, checked on disk by file size because privacy is a claim about a file other people read.
+
+**Whispering yourself is still not a feature** and is not being made one — `OnlinePlayers` still excludes
+you, so neither the picker nor `/w` will ever offer it. The command addresses the uid directly and is the
+only thing that does. It cannot prove a whisper reaches the RIGHT player and only that player; that needs
+someone else.
+
+The PASS/FAIL reporter moved out of `TradeTest` into a shared `TestReport` — a tester should not have to
+learn two output formats for the two features that reach other players.
+
+### The minimal server rig (2026-08-06)
+
+`wire-vikingos-minimal.ps1` / `start-vikingos-minimal.ps1` — VikingOS and Server devcommands only, world
+`VikingMP` in `saves-vikingos-min`. Built for a two-person test where the other player should have to
+install one mod rather than twenty. **Currently NOT the wired rig** — the tester asked to match the app's
+active mods instead, so the full mirror is what is wired.
+
+**⚠️ It uses its own world, and that is not optional.** `VikingDedi` was generated by a server running
+Jotunn, KG Marketplace, Avalor and Njord. Valheim DROPS ZDOs whose prefabs it cannot resolve, so loading
+that world on a two-mod server would silently delete every modded object in it and save it back that way.
+
+**The client-side catch, if the minimal rig is ever used:** a client carrying Jotunn content mods the
+server lacks may be refused outright (`NetworkCompatibility` / `EveryoneMustHaveMod`), and items from
+absent mods cannot resolve. Both clients want the same short list or neither does.
+
+### 0.8.1 — customization opened up (2026-08-06), UNTESTED in game
+
+Instruction: *"the object is full customization so any more options to open up, open them"*.
+
+**Element Depth** (`11 - Layout`, default 2, range 1-5). `LayoutDiscovery.MaxDepth` was a `const 2` whose
+comment said depth 3 produces things "not independently movable in any meaningful sense" — which is this
+file deciding on the player's behalf what is worth moving, the one judgement a layout mod does not get to
+make. Now a config entry; changing it calls `LayoutEngine.RediscoverSoon()`. **Positions survive a change
+in either direction** — they live in `LayoutStore` keyed by path, so an element that vanishes when you
+lower it returns untouched when you raise it.
+
+**Twelve new discovery roots.** Discovery walked three hand-picked subtrees out of the ~65 canvases this
+game puts on screen, so "move any UI element" quietly meant "any element of the three we thought of".
+Added: **Dialogue** (`Chat.instance.transform` — a DIFFERENT object from `m_chatWindow`; it carries
+`DialogBox`, `NpcDialog` and `NpcDialogLarge`), **Messages** (TopLeftMessage, ClosedCaptions, Tutorial,
+JoinCodeOverlay), **Trader**, **Skills**, **Texts**, **Barber**, **Menus**. A root that does not exist in
+a given session resolves to null and is skipped, so a screen only listed while it is open costs nothing.
+
+> **⚠️ THE FIRST THREE ROOTS ARE FROZEN.** An element's id is its PATH from its root, and `layout.json`
+> and every preset are keyed by that id. Re-rooting HUD, Inventory or Chat — even onto a parent that
+> contains them — rewrites every id under it and silently orphans every position the player has ever set.
+> New screens are ADDED as their own roots, never folded in under a common ancestor.
+
+**UIHeadingSizeDelta** (`2 - UI Theme`, default 0). Every size in the theme moved as one block, so
+shrinking the body text left window titles looking a third of the panel and there was no way to say so.
+A second delta on the three gold heading styles only (`Title`, `SubTitle`, `Header`) via a new
+`HeadingPt()`. The title BAND sizes itself off whichever delta asks for more room, so nothing clips.
+Added to `GiltFrameTheme` as an optional 4th parameter defaulting to 0 — no other project currently
+compiles that file, and a consumer that never passes it is byte-identical to before.
+
+**UIFontSizeDelta default 6 → 3**, by instruction.
+
+**The chat button bar is horizontal and on top** (`Chat Button Bar`, `3 - Chat`: Top / Bottom / Side).
+*"i dont like how the buttons are laid out"* — and the buttons turned out to be unreachable by the thing
+that was supposed to reach them.
+
+> **The chat GameObjects were never the problem.** `root` (depth 0), `bkg` / `Text` / `ChatInput`
+> (depth 1), `Text Area` (depth 2) — all already listed at the default depth. **But the buttons are not
+> GameObjects at all.** They are IMGUI, drawn in a hardcoded order in `ChatOverhaulWindow`, and
+> `LayoutDiscovery` walks RectTransforms and skips anything named `VikingOS*`. **No Element Depth value
+> will ever expose them.** IMGUI chrome needs its own arrangement feature, every time.
+
+One row, equal shares rather than measured widths — the labels change as you use them ("Shout: ON", the
+reply target, "Trading: *partner*") and a row that resizes to its text is a row whose buttons move under
+the cursor. Flips to the bottom when the chat box is too near the top to fit, the same fits-or-flips rule
+Side uses for left/right. Drops the title and the move hint: there is no vertical room and not spending
+any is the point.
+
+**A three-dot grip at the left end**, because the Side column's title row doubles as a fat drag handle and
+a bar of edge-to-edge buttons has none — leaving only a few pixels of band ring to grab the window by.
+Same gesture the share box got in 0.7.1.
+
+**The chat box stretches into the reclaimed width**, once per transition, through the ordinary
+`LayoutEngine.Resize` channel so it lands in layout.json as a normal change the player can adjust or reset.
+Guarded by `_widthSyncedFor` so re-entering a world cannot stack widens on top of one already saved.
+
+**The player list is bigger** — rows 24→34px, and the width no longer inherits its anchor. It was taking
+the 180-wide button column's width, so **every name past about twelve characters was clipped in the one
+control whose whole job is showing names.** Floor of 320, capped at a third of the screen. The header
+carries a count, because "is it even seeing anyone" is the question a short list actually raises.
+
+**`ConfigManager.ApplyTheme()` is now the only caller of `EnsureBuilt`.** It was six copies of the same
+argument list across five files, which is exactly how a fourth knob reaches four of them and is skipped in
+the other two — and the window you missed then rebuilds the shared style set with the old value every
+frame, which is what `GiltFrameTheme`'s consumer-conflict warning looks like from the inside.
+
+### Two more fixes applied after that pass (2026-08-06), both UNTESTED in game
+
+**An equipped item could be traded away without being unequipped.** `AddToOffer` accepts one and `Settle`
+called `inventory.RemoveItem(source)` straight off — but `RemoveItem` only removes from a list, so
+`Humanoid` went on holding the reference in `m_rightItem`/`m_leftItem`/the armour slots and the player
+kept wielding and wearing something they no longer owned for the rest of the session. Not a duplication
+(the inventory IS the save, so it is genuinely gone on next login), but a phantom, and every equip-driven
+system was reading a stale reference. `Settle` now makes the same two calls vanilla makes in the same
+order immediately before an item leaves an inventory by being dropped — `RemoveEquipAction` then
+`UnequipItem(item, false)`, `Humanoid.DropItem` decompile 13559. Both are safe on an unequipped item.
+**`vikingos_tradetest` cannot cover this: it deliberately skips equipped items**, so trading a worn
+helmet is a manual check.
+
+**`ItemShareRpc.WritePayload` got the same `SetPos(0)` ending as `TradeItem.Write`.** It was never broken
+— its only caller hands it straight to `InvokeRoutedRPC`, and the sender seeds its own cache from
+`BuildEntry` rather than by re-reading the payload — so this closes a latent trap rather than a live bug,
+and it is provably inert for every current caller. **Item sharing is tested and passing, so if a share
+ever misbehaves after this, look here first.**
+
+### `vikingos_tradetest` — BUILT, DEPLOYED AND PASSING (2026-08-06)
+
+`Trade/TradeTest.cs`. A solo self-test driving the REAL settlement path — not a reimplementation of it —
+against a synthetic partner, using real items out of your own inventory. **Run it before anything else.**
+
+```
+vikingos_tradetest roundtrip     every carried item: From -> Write -> Read -> Rebuild, field by field
+vikingos_tradetest swap [n]      a whole trade, both halves, escrow to inbox to ack
+vikingos_tradetest dupe [n]      a swap, then the same delivery re-sent. NOTHING MAY ARRIVE TWICE.
+vikingos_tradetest refund [n]    a deposit nobody counters, aged past 90s, swept and claimed
+vikingos_tradetest status        what escrow and the ledger hold right now
+vikingos_tradetest claim         recovery: ask the server for anything held for you
+```
+
+**Why it works solo:** single player is a listen server, so `InvokeRoutedRPC(RpcDeposit, ...)` is handled
+IN PROCESS by `HandleRoutedRPC` (decompile 70934) and the whole path — `RPC_Deposit` → `TradeEscrow` →
+`trades.json` → `RPC_Deliver` → `TradeInbox` → `RPC_Ack` → `RPC_Claim` — runs for real in one call stack.
+Every assertion can therefore be made immediately after the command returns.
+
+**Exactly two things the harness does on the partner's behalf,** and both are single calls into the real
+code rather than substitutes for it: the partner's DEPOSIT is `TradeEscrow.Accept` (what `RPC_Deposit`
+does once it has read the payload) and the partner's ACK is `TradeEscrow.Collect` (the entire body of
+`RPC_Ack`). Nothing else is stood in for.
+
+**THE ORACLE IS YOUR OWN INVENTORY.** The synthetic partner offers back a wire-round-tripped copy of what
+you put up, so a passing swap ends with your pack byte-identical to how it started. Anything the wire, the
+disk or the rebuild quietly loses shows up as a field-level difference in your own items, with no table of
+expected values to get wrong. Both files are checked **on disk**, not in memory — surviving the process
+dying is the entire reason either of them exists.
+
+Two clearly-labelled `ForTesting` classes were added (`TradeEscrow.ForTesting`, `TradeRpc.ForTesting`)
+rather than loosening a scatter of access modifiers, so "what can reach into escrow's internals" has one
+grep. Only three of the hooks mutate anything, and each exists because a self-test cannot reach it
+otherwise: backdate (you cannot wait 90s inside a console command), force-tick (the sweep is rate-limited
+to once per 5s), and un-collect (the hand-edit the MP sheet describes in words).
+
+**Safety, because this runs on the tester's real gear.** Guarded on `ZNet.instance.IsServer()` so it can
+never run as a client against somebody else's server; refuses to start while a real trade is open or while
+escrow is holding anything. If a deposit is refused and the items are demonstrably not back, it reports the
+failure and then puts them back by hand. A `swap` that fails part way discards the synthetic deposit — the
+one deposit in this system that may be discarded, because its items are copies and nothing anywhere is
+short of them. Nothing else is ever dropped: a real deposit is somebody's property and is refunded through
+the sweep.
 
 **What it will NOT prove:** the negotiation wire, offers crossing between two clients, confirmations
 clearing each other, and a real heartbeat over a real connection. Those need a second client and there
@@ -178,7 +420,8 @@ in-client ghost partner.
 trading flagged in the README and CHANGELOG as not yet tested by two real players. The first genuine
 two-player trade will happen on someone else's gear, and that is understood and accepted.
 
-Order: build the harness, run it, run the SP sheet (steps 10 and 11 cover presets and whisper), re-wire
+Order: ~~build the harness~~ ✅, ~~run it~~ ✅ (32 checks, one bug found and fixed), run the SP sheet
+(steps 10 and 11 cover presets and whisper — **neither has ever been run**), re-wire
 the server (it is on 0.7.0 and will refuse a 0.8.0 client), then package, tag and consider an upload —
 uploading remains the user's call, which has not been given for 0.7.1 either. The
 artefact is `HexiumDist/VikingOS_v0.7.1.zip`, built with forward-slash entry paths (`Compress-Archive`
@@ -237,6 +480,56 @@ merely proving the server offered its version.
 
 ## Test state
 
+### ✅ PRESETS PASSED (2026-08-06, on 0.8.0). Tester: *"presets work great"*.
+
+SP sheet step 10. **Whisper is still untested** — *"cant test whisper can barely see it"*, which is what the
+heading-size knob below came out of, not a whisper fault.
+
+### ⚠️ THE F10 TRAP CAME BACK IN A NARROWER FORM, AND IS FIXED (2026-08-06)
+
+*"if something is typed in the search ui box hitting f10 does nothing until you click outside the box"* —
+the 0.6.6 bug, in a new disguise, and it had been shipping since then.
+
+`TypingSomewhere()` excluded our own menu from the `UIFocus.HasTextFocus` test on one line and then asked
+`Chat.instance.HasFocus()` on the next. **That is not vanilla's answer any more**: `SharedUI.UIFocus`
+postfixes `Chat.HasFocus()` to return true whenever ANY registered window holds text focus, which is the
+whole point of that patch — and the layout menu is one of those windows. So the exclusion was undone by
+the line after it. Clicking away worked because the MouseDown handler drops the focus.
+
+Now an early `if (LayoutMenu.HasTextFocus) return false;` before any of the other tests. **The lesson
+worth keeping: once you patch a vanilla predicate, you can no longer use it to ask vanilla's question.**
+
+### ✅ THE TRADE SELF-TEST PASSED (2026-08-06, on 0.8.0). 32 checks, zero failures.
+
+Run after the `SetPos` fix below. **This is the first time any line of the trade code has been executed.**
+
+| | |
+|---|---|
+| `roundtrip` | 21 of 21 items, 0 skipped, no field mismatch; the 21-item framing pass came back intact |
+| `swap 2` | Hammer + Torch. 10 checks. Inventory byte-identical afterwards |
+| `dupe 2` | Ashen Cape + Blighted Iron Scale Mail. 13 checks, **NOTHING ARRIVED A SECOND TIME** |
+| `refund 2` | Blighted Iron Helmet + Hammer. 7 checks. Sweep re-addressed, claim returned, inventory identical |
+| `status` | escrow holding nothing, 3 deliveries remembered |
+
+**The ledger is the headline.** The dupe pass reopened a delivery already applied, re-claimed it through
+the real `RPC_Claim` path, and the inventory did not move — then `trade-inbox.json` still held **3** ids,
+not 4, so the redelivery was recognised rather than recorded twice. That is the single defence standing
+between at-least-once delivery and an item duplication bug, and it works.
+
+Modded gear was deliberately in the sample (Ashen Cape, two Blighted pieces) because those are the items
+most likely to be carrying another mod's `m_customData`, and the round trip preserved every field.
+
+**Two log-reading notes, so neither is mistaken for a defect later:**
+
+- The refund logs `escrow released` **before** `sent 2 item(s)`. That is the listen server being
+  synchronous: `Send` invokes the RPC, which delivers, acks and closes escrow entirely inside that call,
+  and only then reaches its own log line. **Over a real network the order reverses.**
+- Delivery sequence numbers climb 1, 3, 5 — each swap makes two deposits, so the counter is consumed in
+  pairs. Not a gap.
+
+**Still not proven by any of this, and it needs a second client:** the negotiation wire, offers crossing
+between two machines, confirmations clearing each other, and a real heartbeat over a real connection.
+
 ### ✅ THE MOVABLE SHARE BOX PASSED (2026-08-06, on 0.7.1). Tester: *"its tested and works fine"*.
 
 The one behaviour change in 0.7.1, so 0.7.1 is now fully covered: this plus the 0.6.7 pass below.
@@ -278,6 +571,11 @@ KG Marketplace trades with KG Chat dead · a share between two clients showing i
 
 ## Open items / risks
 
+- **`TradeEscrow.Count` does not force the load.** It reads `_deposits.Count` without calling
+  `EnsureLoaded()`, so on a session where nothing has touched escrow yet it answers 0 no matter what
+  `trades.json` holds — which is exactly what `vikingos_debug`'s "escrow held here" line prints. Harmless on
+  a server (`Tick` loads within 5s of boot) and cosmetic on a client. `TradeTest.Ready` works around it by
+  counting `ForTesting.All()` instead. One-word fix if it is ever worth making the debug line honest.
 - **`MinCoverage` (0.72) is the one judgement call left in the frame.** Too low and a bridged merge slips
   through (a frame around open sky); too high and two panels genuinely side by side refuse to combine and
   their rails collide. Reference points: two similar-height panels with a gap come out ~0.8 (must merge);
@@ -324,12 +622,31 @@ restart, a normal logoff — each produce a duplicate. (`TradeInbox`, 0.8.0.)
 character is server-side and a rollback costs an admin, downtime and every other player's progress. Design
 so the bad outcome does not happen, rather than so it can be corrected. (0.8.0.)
 
+**A ZPackage has one cursor, and a writer must hand it back ready to read.** `Write` leaves it at the end
+of what it wrote, so `Read(Write(x))` reads nothing — while the SAME payload works perfectly over the wire,
+because `ZPackage.Write(ZPackage)` copies the whole buffer via `GetArray()` and the receiver rebuilds it at
+position 0. A payload that only ever gets sent will therefore hide this forever. End every writer with
+`SetPos(0)`. (`TradeItem.Write`, 0.8.0, found by `vikingos_tradetest` on its first run.)
+
 **A preset is a complete screen, not a patch.** Loading one resets every element it does not name.
 Anything else and switching between two presets gives you the union of both, and neither is reproducible.
 
-**A sprite is not an identity.** Another mod can COPY a themed Image, and the copy is missing from every
-ledger we keep while looking exactly like ours — that is the whole of the 0.6.7 crafting bug. Anything
-that recognises our own work must recognise it by what is *drawn*, not only by what we remember doing.
+**A sprite is not an identity, and that cuts BOTH ways.** Another mod can COPY a themed Image, and the copy
+is missing from every ledger we keep while looking exactly like ours — that is the whole of the 0.6.7
+crafting bug. Anything that recognises our own work must recognise it by what is *drawn*, not only by what
+we remember doing. **Undoing our work needs the same test**: a ledger can only put back what it remembers
+changing, so any "switch it off" path has to SWEEP for what is actually drawn or it leaves copies behind
+wearing our look. (0.8.2, and it took the same bug twice to learn the second half.)
+
+**Never let a "restore" record its own output as the original.** If the only thing available to restore to
+is the value we just wrote, the honest answer is to decline the adoption, not to store it — a ledger that
+says it put something back while putting our own sprite back is worse than one that admits it cannot.
+(0.8.2.)
+
+**A keystroke gate is about the KEY, not the situation.** "Stand down while the player is typing" exists so
+one keypress cannot both type a letter and fire a shortcut. A function key types nothing, so it has nothing
+to stand down for — and refusing it anyway costs the player the case they most want, because the UI you
+most need to arrange is the one that is only on screen while you are typing in it. (0.8.2.)
 
 **Never take a Valheim panel's RectTransform as its visible extent.** `m_player` is a 570x287 rect around
 an inventory half again as tall. Measure what is actually *drawn* — the background Image, via
@@ -365,6 +682,21 @@ test and is not broken. Full writeup in `libs-Tools/VALHEIM-DEDICATED-SERVER-FAC
 
 **The GUID is `wubarrk.VikingOS` and it does not change.** If it ever must,
 `ModPaths.MigrateLegacyNames` is the pattern to copy.
+
+**PowerShell 5.1 reads and writes CP1252 unless told otherwise — never let it touch a source file.**
+It reads a `.ps1` with no BOM as ANSI, so a script containing `☺` is corrupted *before it runs*; and
+`Set-Content`/`Out-File`/`>` will happily rewrite a UTF-8 file as CP1252-with-BOM. One rewriting pass
+turned `☺ Emoji`, `↩ Reply`, `⇄ Trade`, `✔ Confirmed`, `×` and the HUD clock's `·` into mojibake in
+`ChatOverhaulWindow.cs`, `TradeWindow.cs`, `HudWidgets.cs` and 38 lines of `CHANGELOG.md` — it compiled
+clean and would have shipped. Keep scripts pure ASCII (spell awkward characters as `[char]0x263A`), read
+and write project files only through `[System.IO.File]::ReadAllBytes`/`WriteAllBytes` with an explicit
+`UTF8Encoding($false)`, and prefer the editing tools over any shell rewrite. **Detect it structurally,
+not by eye**: mojibake is text that survives a CP1252 encode followed by a UTF-8 decode, where genuine
+UTF-8 throws — and *both* codecs must use exception fallbacks, because a lenient CP1252 encoder maps `✦`
+to `?` and reports every clean file as corrupt. Verify the fix reached the DLL, not just the source: .NET
+literals sit in the `#US` heap as UTF-16, so searching the built assembly for the correct codepoint and
+the absence of the corrupt one is a real end-to-end check. (2026-08-06, caught only because the mojibake
+happened to land in a diff being read before a commit.)
 
 ---
 
@@ -549,6 +881,23 @@ matches.
     history says so, and an ordinary chat message still sends. Check the Whisper button opens a list that
     says "nobody else is on this server", and that clicking the chat strip's new buttons does NOT close the
     chat window (the 0.6.1 defect — every new control had to be added to `OverOwnChrome`).
+12. **⚠️ THE TRADE SELF-TEST (0.8.0) — DO THIS ONE FIRST, before anything else on this sheet.** In a
+    single-player world, carrying a few pieces of *gear* (not stacks — see the note the command prints, and
+    nothing equipped), run in order and stop at the first FAIL:
+
+    ```
+    vikingos_debug on
+    vikingos_tradetest roundtrip
+    vikingos_tradetest swap 2
+    vikingos_tradetest dupe 2
+    vikingos_tradetest refund 2
+    vikingos_tradetest status
+    ```
+
+    Every line is printed to the console **and** to `LogOutput.log`, so the log is what to keep. Each run
+    ends `---- N check(s) passed, none failed.` **A single FAIL on `dupe` means the receiver's ledger is not
+    working and trading does not ship** — that is the whole reason the command exists. `status` at the end
+    must show escrow holding nothing.
 
 ### MP (both ends on the same version — it will not connect otherwise)
 
@@ -562,8 +911,9 @@ matches.
 
 - **⚠️ TRADING (0.8.0, wholly untested, and the one that can destroy items).** Two clients, both 0.8.0,
   server wired to 0.8.0. **THERE IS NO SECOND CLIENT — see the test problem above. This sheet is written
-  for the day there is one; until then `vikingos_tradetest` covers steps 4, 7, 8 and 9 solo and nothing
-  covers 1, 2, 3, 5 or 6.** Work through these in order and stop at the first failure:
+  for the day there is one; until then `vikingos_tradetest` covers steps 4, 7, 8 and 9 solo (`swap`, `dupe`
+  and `refund` respectively) and nothing covers 1, 2, 3, 5 or 6.** Work through these in order and stop at
+  the first failure:
   1. `/trade <name>` and the Trade button both raise a prompt on the other client. Decline works.
   2. Accept → both get the window. Drag items onto your half; they appear on the partner's right-hand
      column. Remove one with ×.

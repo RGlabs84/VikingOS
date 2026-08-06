@@ -72,10 +72,7 @@ namespace BarrkUI.Trading
                 return;
             }
 
-            GiltFrameTheme.EnsureBuilt(
-                ConfigManager.uiGoldColour.Value,
-                ConfigManager.uiTextScale.Value,
-                ConfigManager.uiFontSizeDelta.Value);
+            Configuration.ConfigManager.ApplyTheme();
 
             // A trade cannot be conducted with the mouse locked to the camera, and unlike the chat strip
             // this window is never incidental - it is only ever on screen because somebody asked for it.

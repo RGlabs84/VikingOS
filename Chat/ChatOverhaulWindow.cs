@@ -51,6 +51,17 @@ namespace BarrkUI.ChatOverhaul
         private static bool _addonKnown;
         private static Rect _frameRect;
 
+        // The three-dot drag handle at the left of the horizontal bar. Only meaningful while that placement
+        // is drawing; TryStartFrameMove ignores it otherwise.
+        private static Rect _stripGrip;
+        private static bool _stripGripKnown;
+
+        // Which placement family the chat box's width has already been adjusted for - horizontal (true) or
+        // the side column (false). Null until the first placement is seen in this process, which is what
+        // stops a world entry re-applying a widen that is already saved in layout.json. Deliberately NOT
+        // cleared by ResetSession: the width it tracks lives in layout.json, which outlives the session.
+        private static bool? _widthSyncedFor;
+
         // The second drop zone: a small share box docked to the character panel, drawn whenever the
         // inventory is open. The tester could not reach the chat-docked one at all - "i could not have the
         // chat and the inv open at the same time" - because vanilla hides the chat box on its own timer
@@ -302,7 +313,13 @@ namespace BarrkUI.ChatOverhaul
                 // PlayerPicker counts as "in use" for the same reason the emoji picker does: it is anchored
                 // to the strip, so a strip that vanished while it was open would take it with it - and the
                 // click that opened it is itself what defocuses the chat input.
-                bool inUse = adjusting || ChromeBusy || EmojiPicker.BrowseOpen || PlayerPicker.IsOpen;
+                // LAYOUT EDIT MODE COUNTS AS IN USE, and this is the other half of letting F10 through while
+                // chat is focused. The chat box is the hardest thing in the game to lay out precisely
+                // because vanilla hides it on a ten-second timer that only INCOMING messages reset - so the
+                // moment you stopped typing to go and drag it, the thing you were dragging disappeared.
+                // While the editor is open the timer is held down and the box stays put. (0.8.2.)
+                bool inUse = adjusting || ChromeBusy || EmojiPicker.BrowseOpen || PlayerPicker.IsOpen
+                             || Layout.LayoutEditor.Active;
 
                 // Only ASK for the cursor while chat is focused or the window is in use (releasing the
                 // request mid-drag would hand the mouse back to the camera). When the inventory is open
@@ -323,10 +340,7 @@ namespace BarrkUI.ChatOverhaul
                     Chat.instance.m_hideTimer = 0f;
                 }
 
-                GiltFrameTheme.EnsureBuilt(
-                    Configuration.ConfigManager.uiGoldColour.Value,
-                    Configuration.ConfigManager.uiTextScale.Value,
-                    Configuration.ConfigManager.uiFontSizeDelta.Value);
+                Configuration.ConfigManager.ApplyTheme();
 
                 // The inventory share box is independent of every chat gate: it belongs to the inventory
                 // screen, opens with it, and is the drop zone that works when there is no chat box up.
@@ -427,21 +441,78 @@ namespace BarrkUI.ChatOverhaul
 
         // ---- the docked strip -------------------------------------------------------------------------
 
+        // The column width the Side placement uses, and therefore exactly the width the chat box gets back
+        // when the strip stops standing beside it. One constant because the placement code and the one-shot
+        // chat widen have to agree about it or the box ends up a few pixels wrong every time you toggle.
+        private static float SideStripWidth => GiltFrameTheme.S(180f);
+        private const float StripGap = 6f;
+
+        private static Configuration.ConfigManager.ChatStripPlacement Placement =>
+            Configuration.ConfigManager.chatStripPlacement != null
+                ? Configuration.ConfigManager.chatStripPlacement.Value
+                : Configuration.ConfigManager.ChatStripPlacement.Top;
+
+        private static bool Horizontal => Placement != Configuration.ConfigManager.ChatStripPlacement.Side;
+
+        // One row of buttons plus the padding above and below it. No title and no legend, deliberately:
+        // both exist in the Side column because it has height to spare, and a horizontal bar's whole
+        // purpose is to not spend any.
+        private static float HorizontalStripHeight => GiltFrameTheme.S(28f) + GiltFrameTheme.S(14f);
+
+        // What the five controls and the grip need to be drawn whole, in the SAME arithmetic
+        // DrawHorizontalStrip divides by - pad on both sides, the grip, five gaps, and 4.75 shares of a
+        // legible button. Derived rather than a magic number so the two cannot drift apart and start
+        // clipping again.
+        private static float MinHorizontalStripWidth =>
+            GiltFrameTheme.S(7f) * 2f + GiltFrameTheme.S(14f) + GiltFrameTheme.S(4f) * 5f + GiltFrameTheme.S(82f) * 4.75f;
+
         private static void DrawDocked(bool chatFocused)
         {
-            float addonW = GiltFrameTheme.S(180f);
-            float gap = 6f;
+            float addonW = SideStripWidth;
+            float gap = StripGap;
 
             // The chat box's live screen rect, from the same layout target the engine and the resize grip
             // use. When the chat box is hidden (vanilla's ten-second timer) the strip stays where it last
             // was, so a drag or a button press already in progress does not lose its window mid-gesture.
             if (ChatWindowFix.TryGetChatGuiRect(out Rect chat))
             {
-                bool fitsRight = chat.xMax + gap + addonW + GiltFrameTheme.Band + 4f <= Screen.width;
+                SyncChatWidthToPlacement();
 
-                _addonRect = fitsRight
-                    ? new Rect(chat.xMax + gap, chat.y, addonW, chat.height)
-                    : new Rect(chat.x - gap - addonW, chat.y, addonW, chat.height);
+                if (Horizontal)
+                {
+                    float barH = HorizontalStripHeight;
+
+                    // THE BAR IS ALLOWED TO BE WIDER THAN THE CHAT BOX. It used to take the chat box's width
+                    // and divide it, which means a narrow chat box does not produce narrow buttons, it
+                    // produces buttons drawn past the edge - *"buttons are cut off"*. The bar now claims the
+                    // width its own contents need and the shared frame wraps whichever is wider, so the
+                    // buttons are always whole and the chat box keeps whatever width the player gave it.
+                    float barW = Mathf.Min(Mathf.Max(chat.width, MinHorizontalStripWidth), Screen.width - GiltFrameTheme.Band * 2f - 8f);
+
+                    // Kept on screen: a bar wider than its chat box grows to the right, and a chat box near
+                    // the right edge would push it off. Pulled back rather than clipped.
+                    float barX = Mathf.Min(chat.x, Screen.width - GiltFrameTheme.Band - 4f - barW);
+                    barX = Mathf.Max(GiltFrameTheme.Band + 4f, barX);
+
+                    // Top unless there is no room above, which a chat box parked near the top of the screen
+                    // will not have. Same fits-or-flips rule the Side placement uses for left/right, and for
+                    // the same reason: a strip drawn off screen cannot be clicked.
+                    bool wantTop = Placement == Configuration.ConfigManager.ChatStripPlacement.Top;
+                    bool fitsAbove = chat.y - gap - barH - GiltFrameTheme.Band - 4f >= 0f;
+
+                    _addonRect = (wantTop && fitsAbove)
+                        ? new Rect(barX, chat.y - gap - barH, barW, barH)
+                        : new Rect(barX, chat.yMax + gap, barW, barH);
+                }
+                else
+                {
+                    bool fitsRight = chat.xMax + gap + addonW + GiltFrameTheme.Band + 4f <= Screen.width;
+
+                    _addonRect = fitsRight
+                        ? new Rect(chat.xMax + gap, chat.y, addonW, chat.height)
+                        : new Rect(chat.x - gap - addonW, chat.y, addonW, chat.height);
+                }
+
                 _addonKnown = true;
 
                 // ONE border around chat and controls together, drawn OUTSIDE both so the frame's band
@@ -470,6 +541,13 @@ namespace BarrkUI.ChatOverhaul
             // transparent so the log text keeps reading against the world, exactly as vanilla drew it.
             GiltFrameTheme.DrawPanelFill(_addonRect);
             GiltFrameTheme.DrawOutline(_addonRect, new Color(0f, 0f, 0f, 0.35f), 1f);
+
+            if (Horizontal)
+            {
+                DrawHorizontalStrip();
+                PlayerPicker.Draw(_addonRect);
+                return;
+            }
 
             float x = _addonRect.x + GiltFrameTheme.S(8f);
             float w = _addonRect.width - GiltFrameTheme.S(16f);
@@ -510,6 +588,140 @@ namespace BarrkUI.ChatOverhaul
 
             // Drawn after the strip so it sits over it, and anchored to the strip's own rect.
             PlayerPicker.Draw(_addonRect);
+        }
+
+        // ---- the horizontal bar -------------------------------------------------------------------------
+
+        // The same five controls as the column, in one row across the full width of the chat box.
+        //
+        // Equal shares rather than measured widths: the labels change as you use them ("Shout: ON", the
+        // reply target's name, "Trading: <partner>"), and a row whose buttons resize as their text changes
+        // is a row whose buttons move under the cursor. Fixed shares stay still.
+        //
+        // The grip on the left is not decoration. In the Side column the title row doubles as a fat drag
+        // handle; a bar that is buttons edge to edge has no such spare space, and the gold band ring around
+        // the frame is only a few pixels wide. Three dots, the same gesture the share box got in 0.7.1.
+        private static void DrawHorizontalStrip()
+        {
+            float pad = GiltFrameTheme.S(7f);
+            float gap = GiltFrameTheme.S(4f);
+            float gripW = GiltFrameTheme.S(14f);
+            float h = GiltFrameTheme.S(28f);
+
+            float y = _addonRect.y + pad;
+            float x = _addonRect.x + pad;
+
+            DrawStripGrip(new Rect(x, y, gripW, h));
+            x += gripW + gap;
+
+            // Reply rides at three quarters of a share: it is the narrowest label of the five and sits
+            // beside the Whisper button that fills it.
+            const float shares = 4.75f;
+            float available = _addonRect.xMax - pad - x;
+
+            // NO FLOOR ON THE SHARE, and that is the whole fix for *"buttons are cut off"*.
+            //
+            // This used to clamp the share up to a legibility minimum, which does not create the room it
+            // asks for - it just draws the last button or two past the right-hand edge of the bar and off
+            // the window. A button you cannot see is worse than a narrow one, and a narrow one is honest
+            // about the space it has. The bar now divides exactly what it owns, and the chat box's own
+            // width is the thing to widen if the labels are too tight.
+            float unit = Mathf.Max(1f, (available - gap * 4f) / shares);
+
+            DrawShoutToggle(new Rect(x, y, unit, h));
+            x += unit + gap;
+
+            bool open = EmojiPicker.BrowseOpen;
+            if (GUI.Button(new Rect(x, y, unit, h), open ? "☺ Emoji: shown" : "☺ Emoji",
+                open ? GiltFrameTheme.Primary : GiltFrameTheme.Button))
+            {
+                EmojiPicker.ToggleBrowse();
+            }
+            x += unit + gap;
+
+            if (GUI.Button(new Rect(x, y, unit, h), "Whisper", GiltFrameTheme.Button))
+            {
+                PlayerPicker.Toggle("WHISPER TO", (name, uid) => PrefillInput($"/w {name} "));
+            }
+            x += unit + gap;
+
+            // Named target and the disabled state, both exactly as the column draws them - "Reply" alone
+            // asks the player to remember who last whispered them, which is the thing the button is for.
+            bool canReply = WhisperRpc.CanReply;
+            GUI.enabled = canReply;
+            if (GUI.Button(new Rect(x, y, unit * 0.75f, h),
+                canReply ? "↩ " + Shorten(WhisperRpc.LastFromName, 9) : "↩ Reply", GiltFrameTheme.Button))
+            {
+                PrefillInput("/r ");
+            }
+            GUI.enabled = true;
+            x += unit * 0.75f + gap;
+
+            bool trading = Trading.TradeRpc.Busy;
+            if (GUI.Button(new Rect(x, y, unit, h),
+                trading ? "⇄ " + Shorten(Trading.TradeRpc.PartnerName, 10) : "⇄ Trade",
+                trading ? GiltFrameTheme.Primary : GiltFrameTheme.Button))
+            {
+                if (trading) Trading.TradeWindow.BringToFront();
+                else PlayerPicker.Toggle("TRADE WITH", (name, uid) => Trading.TradeRpc.Invite(name, uid));
+            }
+        }
+
+        // Three gold dots, and the rect they occupy is registered as a drag handle by TryStartFrameMove.
+        private static void DrawStripGrip(Rect r)
+        {
+            _stripGrip = r;
+            _stripGripKnown = true;
+
+            float d = Mathf.Max(2f, GiltFrameTheme.S(3f));
+            float cx = r.center.x - d * 0.5f;
+            float cy = r.center.y - d * 2.5f;
+
+            var c = new Color(GiltFrameTheme.Gold.r, GiltFrameTheme.Gold.g, GiltFrameTheme.Gold.b, 0.75f);
+            for (int i = 0; i < 3; i++)
+            {
+                GiltFrameTheme.DrawFill(new Rect(cx, cy + i * d * 2f, d, d), c);
+            }
+        }
+
+        // ---- keeping the chat box the right width -------------------------------------------------------
+
+        // The Side column stands BESIDE the chat box, so the window as a whole is chat + 180. Move the
+        // buttons to a horizontal bar and that 180 becomes dead screen unless the chat box takes it back;
+        // move them back and the box has to give it up again or the window grows every time you toggle.
+        //
+        // Applied ONCE per transition, through the ordinary Resize channel, so it lands in layout.json as
+        // a normal layout change the player can adjust or reset like any other. Not a permanent override:
+        // widen or narrow the box afterwards and nothing here argues with it.
+        //
+        // Grows RIGHTWARD (offset compensated by half the delta against a centred pivot), because the
+        // column is on the right whenever there is room for it there, which is the overwhelming case.
+        private static void SyncChatWidthToPlacement()
+        {
+            bool horizontal = Horizontal;
+
+            if (_widthSyncedFor.HasValue && _widthSyncedFor.Value == horizontal) return;
+
+            // First sight of any placement in this session is recorded WITHOUT resizing. Otherwise every
+            // world entry would re-apply the widen on top of the one already saved in layout.json.
+            if (!_widthSyncedFor.HasValue)
+            {
+                _widthSyncedFor = horizontal;
+                return;
+            }
+
+            if (!ChatWindowFix.TryGetChatHandles(out LayoutTarget target, out Vector2 unitsPerPixel)) return;
+
+            _widthSyncedFor = horizontal;
+
+            float pixels = SideStripWidth + StripGap;
+            float units = pixels * unitsPerPixel.x * (horizontal ? 1f : -1f);
+
+            LayoutEngine.Resize(target, new Vector2(units, 0f), new Vector2(units * 0.5f, 0f));
+            LayoutEngine.Commit();
+
+            Diagnostics.Trace(() => $"chat strip is now {(horizontal ? "horizontal" : "a side column")}; " +
+                                    $"chat box width adjusted by {units:F0} canvas units.");
         }
 
         // Whisper opens the list of who is online; Reply needs no list, because the person it answers is
@@ -599,11 +811,16 @@ namespace BarrkUI.ChatOverhaul
 
             Vector2 m = e.mousePosition;
 
-            var titleRow = new Rect(_addonRect.x + GiltFrameTheme.S(8f), _addonRect.y + GiltFrameTheme.S(8f),
-                _addonRect.width - GiltFrameTheme.S(16f), GiltFrameTheme.S(22f));
+            // The column's title row, or - when the strip is a horizontal bar with no title row to spare -
+            // the three-dot grip at its left end. Without one of the two, a bar of edge-to-edge buttons
+            // leaves only the few pixels of band ring to grab the window by.
+            Rect handle = Horizontal
+                ? (_stripGripKnown ? _stripGrip : new Rect(0f, 0f, 0f, 0f))
+                : new Rect(_addonRect.x + GiltFrameTheme.S(8f), _addonRect.y + GiltFrameTheme.S(8f),
+                    _addonRect.width - GiltFrameTheme.S(16f), GiltFrameTheme.S(22f));
 
             bool onBand = frame.Contains(m) && !chatRect.Contains(m) && !_addonRect.Contains(m);
-            if (!onBand && !titleRow.Contains(m)) return;
+            if (!onBand && !(handle.width > 0f && handle.Contains(m))) return;
 
             _movingChat = true;
             _moveLastMouse = m;
@@ -934,10 +1151,7 @@ namespace BarrkUI.ChatOverhaul
         // that is precisely when it is needed.
         private static void DrawDebugOverlay(bool chatFocused)
         {
-            GiltFrameTheme.EnsureBuilt(
-                Configuration.ConfigManager.uiGoldColour.Value,
-                Configuration.ConfigManager.uiTextScale.Value,
-                Configuration.ConfigManager.uiFontSizeDelta.Value);
+            Configuration.ConfigManager.ApplyTheme();
 
             InventoryGui gui = InventoryGui.instance;
             bool dragging = gui != null && gui.m_dragGo != null && gui.m_dragItem != null;

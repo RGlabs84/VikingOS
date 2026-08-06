@@ -95,6 +95,8 @@ Press **F10**. Everything adjustable on screen gets an outline.
 
 VikingOS does not work from a list of the dozen panels somebody thought of. It **walks the interface and offers everything it finds** — which means the pieces *inside* panels are adjustable too, and panels added by **other mods** show up without VikingOS knowing they exist. When elements overlap, the smallest one under your cursor wins, so a thing nested inside another thing is still reachable.
 
+It walks the HUD, the inventory, the chat box, the dialogue and message panels, the trader, the skills and text windows, the barber and the menus — and **how deep it goes is yours to set.** The default lists panels and their major parts, which is what most screens want; turn it up and it reaches individual labels, icons and bar fills. Far more rows, so the search box becomes how you find anything — and nothing is lost by turning it back down, because positions you have already set are remembered by name and return when you raise it again.
+
 > ⚠️ **Moving another mod's UI can make that mod behave oddly** — it was not written expecting anything else to arrange it. Right-click puts an element back, and deleting your layout file undoes everything. See the full warning at the top of this page.
 
 <!-- SCREENSHOT SLOT — save as shot-editmode.png beside this README, then delete these comment markers:
@@ -106,6 +108,8 @@ Search for an element by name and click the row: it is **pinned** — outlined, 
 Want a **vertical health bar with upright numbers**? Turn the panel 90° — the numbers stay readable by themselves.
 
 > 🔑 F10 is rebindable, and `vikingos_layout edit` opens the same thing from the console. `vikingos_layout` on its own lists everything you have changed.
+
+> 💬 **F10 works while you are typing in chat**, which is the one time the chat box is reliably on screen — vanilla hides it a few seconds after the last message. Edit mode holds it open for as long as you are arranging, so the thing you are dragging stops disappearing out from under you. (If you rebind edit mode to a *letter*, it stands down while you type, as it must.)
 
 ### 📐 Layouts That Survive A New Monitor
 Valheim's interface is driven by a scaler that works out to `min(width/1920, height/1080)`. Because of that `min`, the screen measured in interface units is **exactly 1920×1080 at any 16:9 resolution** — 1080p, 1440p and 4K are the same coordinate space. VikingOS stores your changes in those units, so a layout built at 4K comes back correct at 1080p, and corner-anchored things stay in their corners when the aspect ratio changes.
@@ -157,7 +161,8 @@ The vanilla chat is a pile of hardcoded rectangles wearing a window costume — 
 - **Corner grip to resize** — available while typing, the one moment your cursor is already free. The input line stays glued inside the box.
 - **Mouse wheel over the control strip to scale the whole window.**
 - **The log's text size is yours** — vanilla's 18-point text was written for smaller monitors. Applies live.
-- The VikingOS controls **dock to the chat box** — right side when there is room, left when chat hugs the screen edge — inside **one shared frame**, so chat and controls read as a single window.
+- The VikingOS controls **dock to the chat box** — as a row across the top, a row underneath, or the original column beside it. The row is the default: it puts the buttons next to the emoji picker and hands the whole width back to the chat log instead of spending it on an empty grey column. Switch between them whenever you like; the chat box takes back or gives up the column's width to match.
+- Wherever they dock, the controls sit inside **one shared frame** with the log, so chat and buttons read as a single window. In the row, the **three gold dots** on the left are the handle.
 
 All of it saves with your layout and restores exactly.
 

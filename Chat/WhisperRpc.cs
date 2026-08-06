@@ -215,6 +215,12 @@ namespace BarrkUI.ChatOverhaul
                 _lastFromId = sender;
                 _lastFromName = string.IsNullOrEmpty(safeName) ? "someone" : safeName;
 
+                // What actually survived the sanitiser, kept only so vikingos_whispertest can assert on the
+                // received end rather than on what it hoped was received. Costs one reference.
+                ForTesting.LastReceivedText = safeText;
+                ForTesting.LastReceivedFrom = sender;
+                ForTesting.ReceivedCount++;
+
                 Show($"[{_lastFromName} → you]", safeText);
 
                 Diagnostics.Trace(() => $"whisper <- {_lastFromName} ({sender:x}): {safeText.Length} chars.");
@@ -284,6 +290,34 @@ namespace BarrkUI.ChatOverhaul
             }
 
             return bestLength >= 0;
+        }
+
+        // ---- test hooks --------------------------------------------------------------------------------
+        //
+        // For vikingos_whispertest and nothing else. Read-only observation of what the RECEIVING half
+        // actually got, which is the only way a self-test can tell "the whisper arrived intact" from "the
+        // whisper was sent and we assume the rest".
+        //
+        // Whispering yourself is deliberately not a feature and is not being made one - OnlinePlayers still
+        // excludes you, so neither the picker nor /w will ever offer it. The harness addresses its own uid
+        // directly, which works because a routed RPC aimed at yourself is handled in process (70934).
+        internal static class ForTesting
+        {
+            public static string LastReceivedText = string.Empty;
+            public static long LastReceivedFrom;
+            public static int ReceivedCount;
+
+            public static void Forget()
+            {
+                LastReceivedText = string.Empty;
+                LastReceivedFrom = 0L;
+                ReceivedCount = 0;
+            }
+
+            // Lets the harness verify that a reply targets what actually whispered us, without having to
+            // reach into private state to find out.
+            public static long ReplyTargetId => _lastFromId;
+            public static string ReplyTargetName => _lastFromName;
         }
 
         // The peer list as name -> routing uid. m_characterID.UserID is what vanilla itself addresses a

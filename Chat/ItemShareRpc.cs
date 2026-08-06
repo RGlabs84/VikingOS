@@ -221,6 +221,21 @@ namespace BarrkUI.ChatOverhaul
             pkg.Write(variant);
             pkg.Write(durability);
             pkg.Write(crafterName ?? string.Empty);
+
+            // Returned ready to read. A ZPackage has ONE cursor, so Write leaves it at the end of what it
+            // just wrote and Read(Write(x)) reads nothing at all.
+            //
+            // This payload is not currently broken by that, and the reason is worth stating so nobody
+            // "simplifies" it away: its only caller hands it straight to InvokeRoutedRPC, whose transport
+            // copies the whole buffer via GetArray() regardless of position and rebuilds it at 0 on the far
+            // side - and the sender seeds its own cache from BuildEntry rather than by re-reading this.
+            // So the bug is latent here, not live.
+            //
+            // It went live in TradeItem.Write, where a self-test read a payload back without sending it and
+            // every item in a 21-item inventory failed identically. Same one-line ending, applied here so
+            // the next thing that reads a payload back does not have to rediscover it. (0.8.0.)
+            pkg.SetPos(0);
+
             return pkg;
         }
 

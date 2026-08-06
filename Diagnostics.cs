@@ -235,8 +235,46 @@ namespace BarrkUI
                         }
                     });
 
+                // The trade self-test. Its own command rather than a flag on vikingos_debug because it is
+                // the only one of these that MOVES anything, and a thing that moves items should have to be
+                // typed on purpose. The body lives in Trade/TradeTest.cs; only the registration is here, so
+                // "where are the console commands registered" keeps one answer.
+                new Terminal.ConsoleCommand("vikingos_tradetest",
+                    "[roundtrip|swap|dupe|refund|status|claim] - VikingOS:drive the real trade settlement path solo",
+                    delegate (Terminal.ConsoleEventArgs args)
+                    {
+                        try
+                        {
+                            Trading.TradeTest.Run(args);
+                        }
+                        catch (Exception ex)
+                        {
+                            args.Context.AddString("vikingos_tradetest failed: " + ex.Message);
+                            Log.LogError(ex.ToString());
+                        }
+                    });
+
+                // The whisper half of the same problem trading had: client-to-client, one tester, nobody to
+                // talk to. Whispers yourself, which the picker and /w will never offer.
+                new Terminal.ConsoleCommand("vikingos_whispertest",
+                    "VikingOS: whisper yourself and check the whole path - sanitiser, reply target, privacy",
+                    delegate (Terminal.ConsoleEventArgs args)
+                    {
+                        try
+                        {
+                            ChatOverhaul.WhisperTest.Run(args);
+                        }
+                        catch (Exception ex)
+                        {
+                            args.Context.AddString("vikingos_whispertest failed: " + ex.Message);
+                            Log.LogError(ex.ToString());
+                        }
+                    });
+
                 _commandRegistered = true;
-                Health("Console command", true, "'vikingos_debug', 'vikingos_dumpui' and 'vikingos_layout' registered");
+                Health("Console command", true,
+                    "'vikingos_debug', 'vikingos_dumpui', 'vikingos_layout', 'vikingos_tradetest' and " +
+                    "'vikingos_whispertest' registered");
             }
             catch (Exception ex)
             {
