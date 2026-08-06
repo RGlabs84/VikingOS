@@ -49,12 +49,15 @@ Every frame VikingOS draws is generated in code. No textures ship with this mod,
 - [⚔️ Features](#features)
   - [🪓 Rearrange Anything](#rearrange-anything)
   - [📐 Layouts That Survive A New Monitor](#layouts-that-survive-a-new-monitor)
+  - [🗂️ Saved Screens](#saved-screens)
   - [🧲 Snapping, Re-Flow, And The Details](#snapping-re-flow-and-the-details)
   - [😀 An Emoji Library Like A Phone's](#an-emoji-library-like-a-phones)
   - [🏰 Server Emotes](#server-emotes)
   - [💬 One Chat Window](#one-chat-window)
   - [🔠 Chat That Keeps Your Capitals](#chat-that-keeps-your-capitals)
   - [📣 Always Shout](#always-shout)
+  - [🤫 Whispers, And A Reply Button](#whispers-and-a-reply-button)
+  - [⇄ Trading, Without Trusting Anyone](#trading-without-trusting-anyone)
   - [🎒 Share What You Found](#share-what-you-found)
   - [📜 A Log Of Everything Said](#a-log-of-everything-said)
   - [⬛ The Inventory In Black And Gold](#the-inventory-in-black-and-gold)
@@ -111,6 +114,15 @@ It also stores each change as a **difference from where the element already was*
 
 Your layout is one small file. It contains only what you actually changed. Delete it to start fresh, or send it to a friend. And it restores **exactly** — an element must hold still before its home position is trusted, so an intro animation can never smuggle a slightly-wrong "home" into your save.
 
+### 🗂️ Saved Screens
+One arrangement is rarely enough. A layout tuned for building is the wrong one for a boss fight, and the one you use on the big monitor is not the one you want on the laptop.
+
+Type a name into the preset row at the top of the menu and press **Save**. That is a saved screen — panels, your clock and weight meter, the share box, the trade window, the metal colour, the text sizes. The ◀ ▶ arrows walk through what you have saved; **Load** puts one on.
+
+A preset is a *complete* screen rather than a patch: loading one puts back anything it does not mention, so two presets always give you two results instead of the sum of everything you have ever tried. Your current layout is copied aside before a load, so a mis-click costs a file rename.
+
+They are ordinary files in `config/VikingOS/presets/`, in the same format as your layout itself — so you can send one to a friend, or drop a layout you were given straight into the folder.
+
 ### 🧲 Snapping, Re-Flow, And The Details
 The parts that make the engine feel like a desktop instead of a debug tool:
 
@@ -162,6 +174,28 @@ VikingOS removes that rewrite and nothing else. Shout still carries the same dis
 A toggle on the chat panel. While it is on, **every message you send goes out at Shout range** — no `/s` in front of it, no typing a paragraph into the void because you were still in Normal. It overrides the channel prefix rather than working around it, so the two can never disagree.
 
 On a server running VikingOS this is a **server-owned rule** — the chat is the server's; the screen is yours.
+
+### 🤫 Whispers, And A Reply Button
+Valheim already has a thing called whisper, and it is not what anyone means by the word: it is a *volume*, short-range and overheard by whoever happens to be standing near you. There is no "to", and so there is nothing to reply to.
+
+`/w <player> <message>` reaches **exactly one person**, anywhere on the map. `/msg` and `/tell` do the same. `/r` answers whoever whispered you last.
+
+The chat panel has both as buttons. **Whisper** hands you a list of who is online and fills the name in spelled correctly, which matters more than it sounds when the name has spaces in it. **Reply** shows *whose* name it will answer, so you are not trying to remember.
+
+Whispers stay out of the server's chat log.
+
+### ⇄ Trading, Without Trusting Anyone
+Ask somebody to trade with the **Trade** button or `/trade`. You both get a window with two columns, and you fill your side the same way you share an item: **drag it out of your inventory and drop it on your half of the table.**
+
+Then you both confirm. If either of you changes the offer afterwards, **both confirmations are torn up** and you each confirm again — so the deal you agree to is always the one you were looking at.
+
+What happens next is the part worth explaining. Valheim keeps your inventory on *your* computer, which means a straight swap has a moment in the middle where an item has left one pack and not yet arrived in the other. A disconnect in that moment is how people lose gear. So VikingOS does not do that: **the server takes both sides, and only then hands each of you the other's.** The item is in exactly one place at every instant, and that place is never a connection that just dropped.
+
+If somebody disconnects mid-trade, nothing is destroyed. A swap that went through is waiting for you the next time you log in. A trade the other player walked away from comes back to you.
+
+Items arrive whole — quality, durability, the name of whoever crafted them, and any data other mods have attached to them.
+
+> ⚔️ **Trading needs VikingOS on the server**, because holding both sides safely is the server's job and there is no honest way to do it without one. Whispers and layouts do not care.
 
 ### 🎒 Share What You Found
 Pick an item up in your inventory and **drop it on the Share Item box** — it opens beside your character panel whenever the inventory is open, and you can **drag it by its title row** to wherever you would rather have it. The party gets a line with the item's icon and its name — and hovering that name opens a framed card with the item's icon and its **real stats** in **your language**: the same tooltip you would see in your own inventory, at the right quality, durability and world level.

@@ -167,11 +167,14 @@ namespace BarrkUI.ChatOverhaul
 
                 bool visible = PanelVisible();
                 Vector2 releasedAt = GuiMousePosition();
-                bool overZone = OverAnyDropZone(releasedAt);
+                DropAction action = ActionFor(releasedAt);
+                bool overZone = action != DropAction.None;
 
-                if (visible && _lastDraggedItem != null && overZone)
+                // The trade zone does not need the chat panel to be visible - the trade window is its own
+                // window and is on screen because somebody opened it.
+                if (_lastDraggedItem != null && (visible || action == DropAction.Trade) && overZone)
                 {
-                    ShareItem(_lastDraggedItem);
+                    Deliver(action, _lastDraggedItem);
                 }
                 else
                 {
@@ -219,19 +222,40 @@ namespace BarrkUI.ChatOverhaul
         {
             if (!SessionState.IsLive) return false;
             if (gui == null || gui.m_dragGo == null || gui.m_dragItem == null) return false;
-            if (!PanelVisible()) return false;
-            if (!OverAnyDropZone(GuiMousePosition())) return false;
+
+            DropAction action = ActionFor(GuiMousePosition());
+            if (action == DropAction.None) return false;
+            if (action == DropAction.Share && !PanelVisible()) return false;
 
             ItemDrop.ItemData item = gui.m_dragItem;
 
-            // Clear the drag BEFORE sharing: SetupDragItem(null,..) is vanilla's own drag-cancel
+            // Clear the drag BEFORE acting: SetupDragItem(null,..) is vanilla's own drag-cancel
             // (it destroys the carried icon and leaves the item in whichever inventory it lives in).
             gui.SetupDragItem(null, null, 1);
             _suppressReleaseShare = true;
 
-            Diagnostics.Trace(() => $"drop zone claimed the release: sharing {item.m_shared?.m_name ?? "?"} and returning it to the inventory.");
-            ShareItem(item);
+            Diagnostics.Trace(() => $"drop zone claimed the release: {action} {item.m_shared?.m_name ?? "?"}.");
+            Deliver(action, item);
             return true;
+        }
+
+        // Both release paths - the Update-side drag-ended transition and the OnDropOutside intercept - land
+        // here, so "what does dropping an item somewhere do" has exactly one definition.
+        private static void Deliver(DropAction action, ItemDrop.ItemData item)
+        {
+            switch (action)
+            {
+                case DropAction.Share:
+                    ShareItem(item);
+                    break;
+
+                case DropAction.Trade:
+                    // The item is NOT removed from the inventory here. Putting something on the table is a
+                    // statement of intent; it does not leave your hands until both sides confirm and the
+                    // server takes it - see TradeRpc.Settle.
+                    Trading.TradeRpc.AddToOffer(item);
+                    break;
+            }
         }
 
         // The share message goes out on VikingOS's own RPC, which carries the item data and the chat line
@@ -275,7 +299,10 @@ namespace BarrkUI.ChatOverhaul
                 // consumed - the button still receives the click it is being pressed with.
                 TrackChromeClick(chatFocused);
 
-                bool inUse = adjusting || ChromeBusy || EmojiPicker.BrowseOpen;
+                // PlayerPicker counts as "in use" for the same reason the emoji picker does: it is anchored
+                // to the strip, so a strip that vanished while it was open would take it with it - and the
+                // click that opened it is itself what defocuses the chat input.
+                bool inUse = adjusting || ChromeBusy || EmojiPicker.BrowseOpen || PlayerPicker.IsOpen;
 
                 // Only ASK for the cursor while chat is focused or the window is in use (releasing the
                 // request mid-drag would hand the mouse back to the camera). When the inventory is open
@@ -310,8 +337,9 @@ namespace BarrkUI.ChatOverhaul
                 // parked at wherever chat last was is just clutter over the inventory.
                 if (!chatFocused && !inUse)
                 {
-                    // Nothing left holding the picker open, and no window for it to anchor to.
+                    // Nothing left holding the pickers open, and no window for them to anchor to.
                     EmojiPicker.CloseBrowse();
+                    PlayerPicker.Close();
 
                     if (Diagnostics.OverlayEnabled) DrawDebugOverlay(chatFocused);
                     return;
@@ -345,6 +373,7 @@ namespace BarrkUI.ChatOverhaul
             _chromePressed = false;
             _chromeGraceUntil = 0f;
             EmojiPicker.CloseBrowse();
+            PlayerPicker.Close();
         }
 
         // ---- clicks on our own chrome -----------------------------------------------------------------
@@ -377,13 +406,23 @@ namespace BarrkUI.ChatOverhaul
             if (_chromePressedWasFocused) ChatWindowFix.RefocusInput();
         }
 
+        // Everything VikingOS draws that a click can land on. The standing rule: anything new drawn inside
+        // or beside the chat window MUST be added here, or Chat.Update's blanket "any left mouse down while
+        // focused defocuses the input" (decompile 34306-34311) closes the window the new control lives in.
+        // That is the bug that made the emoji button close its own picker before 0.6.1.
         private static bool OverOwnChrome(Vector2 mouse)
         {
             if (_addonKnown && _addonRect.Contains(mouse)) return true;
             if (_invShareKnown && _invShareRect.Contains(mouse)) return true;
 
             Rect picker = EmojiPicker.PanelRect;
-            return picker.width > 0f && picker.Contains(mouse);
+            if (picker.width > 0f && picker.Contains(mouse)) return true;
+
+            Rect players = PlayerPicker.PanelRect;
+            if (players.width > 0f && players.Contains(mouse)) return true;
+
+            Rect trade = Trading.TradeWindow.PanelRect;
+            return trade.width > 0f && trade.Contains(mouse);
         }
 
         // ---- the docked strip -------------------------------------------------------------------------
@@ -450,11 +489,102 @@ namespace BarrkUI.ChatOverhaul
             }
             y += toggleH + GiltFrameTheme.S(6f);
 
-            // No drop zone here since 0.6.2, by request: the share box that opens with the inventory is
-            // the one that can actually be reached with an item in hand, so the chat strip keeps only the
-            // things you use while TYPING - shout and emoji - and stops being a second place to look.
+            // ---- the rest of the strip -------------------------------------------------------------
+            //
+            // The strip is as tall as the chat box it docks to, and below the two original controls all of
+            // that was empty grey. These are the things you reach for while the chat window is already
+            // open and the cursor is already free, which is the same test shout and emoji passed.
+            //
+            // No drop zone here, still, and for the reason 0.6.2 removed the last one: the share box that
+            // opens with the inventory is the one you can actually reach with an item in hand. These are
+            // all click targets, not drop targets.
+            y = DrawWhisperButtons(x, y, w, toggleH);
+            y = DrawTradeButton(x, y, w, toggleH);
+
             _hintHeight = GiltFrameTheme.Note.CalcHeight(new GUIContent(MoveHint), w);
-            GUI.Label(new Rect(x, y, w, _hintHeight), MoveHint, GiltFrameTheme.Note);
+
+            // Pinned to the BOTTOM of the strip rather than following the buttons. It is a legend, not a
+            // control, and a legend that drifts up and down as buttons appear reads as another button.
+            float hintY = Mathf.Max(y, _addonRect.yMax - GiltFrameTheme.S(8f) - _hintHeight);
+            GUI.Label(new Rect(x, hintY, w, _hintHeight), MoveHint, GiltFrameTheme.Note);
+
+            // Drawn after the strip so it sits over it, and anchored to the strip's own rect.
+            PlayerPicker.Draw(_addonRect);
+        }
+
+        // Whisper opens the list of who is online; Reply needs no list, because the person it answers is
+        // already decided. So they are one row of two, sized to what each actually needs.
+        private static float DrawWhisperButtons(float x, float y, float w, float h)
+        {
+            float gap = GiltFrameTheme.S(4f);
+            float whisperW = (w - gap) * 0.55f;
+
+            if (GUI.Button(new Rect(x, y, whisperW, h), "Whisper", GiltFrameTheme.Button))
+            {
+                PlayerPicker.Toggle("WHISPER TO", (name, uid) => PrefillInput($"/w {name} "));
+            }
+
+            // The reply target is named on the button. "Reply" alone asks the player to remember who last
+            // whispered them, which is exactly the thing the button exists to save them doing.
+            bool canReply = WhisperRpc.CanReply;
+            string label = canReply ? "↩ " + Shorten(WhisperRpc.LastFromName, 9) : "↩ Reply";
+
+            GUI.enabled = canReply;
+            if (GUI.Button(new Rect(x + whisperW + gap, y, w - whisperW - gap, h), label, GiltFrameTheme.Button))
+            {
+                PrefillInput("/r ");
+            }
+            GUI.enabled = true;
+
+            return y + h + GiltFrameTheme.S(6f);
+        }
+
+        private static float DrawTradeButton(float x, float y, float w, float h)
+        {
+            bool trading = Trading.TradeRpc.Busy;
+
+            // While a trade is live the button stops being "start one" and becomes the way back to a window
+            // that may be buried under the inventory - which is where it will be, since trading means
+            // dragging items out of it.
+            string label = trading ? "⇄ Trading: " + Shorten(Trading.TradeRpc.PartnerName, 10) : "⇄ Trade";
+
+            if (GUI.Button(new Rect(x, y, w, h), label, trading ? GiltFrameTheme.Primary : GiltFrameTheme.Button))
+            {
+                if (trading)
+                {
+                    // Bring it back to the middle of the screen rather than doing nothing when it is already
+                    // open somewhere the player cannot see.
+                    Trading.TradeWindow.BringToFront();
+                }
+                else
+                {
+                    PlayerPicker.Toggle("TRADE WITH", (name, uid) => Trading.TradeRpc.Invite(name, uid));
+                }
+            }
+
+            return y + h + GiltFrameTheme.S(6f);
+        }
+
+        // Types the command for the player and hands the keyboard back, caret at the end. The whole value of
+        // the button over typing "/w " is that it also fills in a name spelled exactly right.
+        private static void PrefillInput(string prefix)
+        {
+            Chat chat = Chat.instance;
+            if (chat?.m_input == null) return;
+
+            chat.m_input.text = prefix;
+            chat.m_input.caretPosition = prefix.Length;
+            chat.m_hideTimer = 0f;
+
+            ChatWindowFix.RefocusInput();
+        }
+
+        // The strip is a fixed ~180 units wide and player names are not. Clipped with an ellipsis rather
+        // than left to be cut off mid-glyph by the theme's TextClipping.Clip.
+        private static string Shorten(string value, int max)
+        {
+            if (string.IsNullOrEmpty(value)) return string.Empty;
+            return value.Length <= max ? value : value.Substring(0, max - 1) + "…";
         }
 
         // ---- moving and scaling the whole window ------------------------------------------------------
@@ -767,12 +897,34 @@ namespace BarrkUI.ChatOverhaul
             return true;
         }
 
-        // The one drop zone: the box that opens with the inventory. Read from Update() as well as from
-        // OnGUI, so it is the rect measured during the draw pass rather than recomputed here - IMGUI style
+        // The drop zones, and what releasing over each one MEANS. Read from Update() as well as from OnGUI,
+        // so both are the rects measured during the draw pass rather than recomputed here - IMGUI style
         // metrics are not reliably available outside OnGUI.
+        //
+        // There were two of these once before (the chat strip carried one until 0.6.2) and collapsing to a
+        // single rect was the fix. This is not that mistake returning: those two were the SAME action in two
+        // places, which is what made one of them redundant. These are different actions - share it with the
+        // room, or put it on the table in front of one person - and the trade zone only exists at all while
+        // a trade window is open.
+        private enum DropAction { None, Share, Trade }
+
+        private static DropAction ActionFor(Vector2 mouse)
+        {
+            // The trade window is tested FIRST and wins any overlap. It is transient, it was deliberately
+            // opened, and it is the more specific intent - a share is always available, a trade is not.
+            if (Trading.TradeWindow.DropZoneKnown && Trading.TradeWindow.DropZone.Contains(mouse))
+            {
+                return DropAction.Trade;
+            }
+
+            if (_invShareKnown && _invDropZone.Contains(mouse)) return DropAction.Share;
+
+            return DropAction.None;
+        }
+
         private static bool OverAnyDropZone(Vector2 mouse)
         {
-            return _invShareKnown && _invDropZone.Contains(mouse);
+            return ActionFor(mouse) != DropAction.None;
         }
 
         // ---- debug overlay ----------------------------------------------------------------------------

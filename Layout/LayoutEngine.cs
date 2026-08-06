@@ -703,6 +703,44 @@ namespace BarrkUI.Layout
             LayoutStore.SaveIfDirty();
         }
 
+        // Adopts a whole saved layout at once - what loading a preset actually does.
+        //
+        // Every element the preset does NOT name is RESET rather than left alone, and that is the important
+        // half. A preset is a complete description of a screen, not a patch: if loading one merely layered
+        // its entries on top of whatever was already there, switching between two presets would accumulate
+        // the union of both and neither would ever be reproducible. Reset also puts the baseline back
+        // explicitly, which is what makes an element the new preset is silent about actually MOVE.
+        //
+        // Values arrive from a file a player may have hand-edited or been sent, so they go through the same
+        // clamps discovery applies to layout.json rather than being trusted.
+        public static void ApplyAll(IDictionary<string, LayoutStore.Adjustment> values)
+        {
+            LayoutStore.Backup();
+
+            foreach (Entry entry in _entries)
+            {
+                if (values != null && values.TryGetValue(entry.Target.Id, out LayoutStore.Adjustment adjustment) && adjustment != null)
+                {
+                    entry.Offset = ClampOffset(new Vector2(adjustment.X, adjustment.Y));
+                    entry.Scale = Mathf.Clamp(adjustment.Scale, MinScale, MaxScale);
+                    entry.Rotation = NormaliseAngle(adjustment.Rotation);
+                    entry.Size = ClampOffset(new Vector2(adjustment.Width, adjustment.Height));
+
+                    // The per-channel applied flags stay as they are: LateUpdate writes the new values on
+                    // the next pass, and clearing them here would only skip one frame of that.
+                    continue;
+                }
+
+                Reset(entry.Target);
+            }
+
+            // The store is replaced from the PRESET rather than from the entries, so ids the preset carries
+            // for elements not present in this session - a panel belonging to a mod that is switched off, or
+            // one whose screen has not been opened yet - survive instead of being dropped on the first save.
+            LayoutStore.ReplaceAll(values);
+            LayoutStore.SaveIfDirty();
+        }
+
         // Called at the end of an interaction - a finished drag, a scroll that has stopped, closing edit
         // mode. Everything in between stays in memory, so a half-finished drag never reaches the disk.
         public static void Commit()

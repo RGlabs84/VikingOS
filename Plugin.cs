@@ -20,7 +20,7 @@ namespace BarrkUI
         // server on either side of that change do not recognise each other at all.
         public const string PluginGUID = "wubarrk.VikingOS";
         public const string PluginName = "VikingOS";
-        public const string PluginVersion = "0.7.1";
+        public const string PluginVersion = "0.8.0";
 
         private readonly Harmony _harmony = new Harmony(PluginGUID);
 
@@ -35,6 +35,12 @@ namespace BarrkUI
             typeof(ChatOverhaul.ChatMessagePatch),
             typeof(ChatOverhaul.AlwaysShoutPatch),
             typeof(ChatOverhaul.ItemShareRpc.RegisterPatch),
+
+            // Trading is the one feature whose SERVER half does real work: it holds both sides' goods in
+            // escrow while the swap happens (see Trade/TradeEscrow.cs). Its RPCs hang off ZNet.Awake rather
+            // than Chat.Awake precisely so a dedicated server, which never instantiates Chat, still gets
+            // them.
+            typeof(Trading.TradeRpc.RegisterPatch),
 
             // The chat transcript hooks ZRoutedRpc, which exists on both halves - and the SERVER is the
             // half that matters, since it is the only machine every message passes through.
@@ -54,6 +60,14 @@ namespace BarrkUI
             typeof(ChatOverhaul.EmoteRenderer.ChatHookPatch),
             typeof(ChatOverhaul.ChatWindowFix),
             typeof(ChatOverhaul.ChatOverhaulWindow.DropOutsidePatch),
+
+            // Whisper is client-to-client end to end - the server only routes it, and needs no handler -
+            // so unlike the trade RPCs this hangs off Chat.Awake and is client-only.
+            typeof(ChatOverhaul.WhisperRpc.RegisterPatch),
+
+            // Reads what the player typed, which on a headless process is nothing at all.
+            typeof(ChatOverhaul.ChatCommands.InputTextPatch),
+
             typeof(UI.PanelTheme)
         };
 
@@ -129,6 +143,12 @@ namespace BarrkUI
             // job that has to run on the half of this mod with no screen at all.
             ChatOverhaul.ChatRelay.Pump();
 
+            // ALSO before the UI gate, and for the same reason: the escrow sweep runs on whichever machine
+            // is the authority, and on a dedicated server that machine has no screen. TradeRpc.Tick is
+            // deliberately the single entry point for both halves - it runs the server's sweep and then
+            // returns immediately on anything that is not in a live trade.
+            Trading.TradeRpc.Tick();
+
             if (!RunMode.HasUI) return;
 
             // The server's chat switch gates the chat half and nothing else - the layout engine is not
@@ -160,6 +180,12 @@ namespace BarrkUI
             UI.HudWidgets.Draw();
 
             if (ChatOverhaul.ChatFeatures.Enabled) ChatOverhaul.ChatOverhaulWindow.Draw();
+
+            // After the chat window, so a trade window dragged over the chat strip is the one on top - it
+            // is a modal-ish thing you opened deliberately, and the strip is ambient. Not gated on the chat
+            // switch: a server that has turned VikingOS chat off has not thereby turned off trading, which
+            // is neither a chat feature nor drawn inside the chat window.
+            Trading.TradeWindow.Draw();
 
             // Last, so the edit overlay and its legend draw on top of VikingOS's own windows as well as the
             // game's - the whole point of it is to sit above everything it can move.

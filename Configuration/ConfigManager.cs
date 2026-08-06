@@ -138,6 +138,12 @@ namespace BarrkUI.Configuration
         public static ConfigEntry<float> shareBoxX;
         public static ConfigEntry<float> shareBoxY;
 
+        // The trade window. Pixels rather than fractions, following the VikingOS menu: it is a window that
+        // opens on demand and is dragged by its title bar, not a HUD widget that lives on screen - and it
+        // clamps itself back on screen at every size, so a resolution change cannot strand it.
+        public static ConfigEntry<float> tradeWindowX;
+        public static ConfigEntry<float> tradeWindowY;
+
         // Layout edit mode. Local: a keybind is as personal as it gets, and the layout it edits is itself
         // never synced (see the "11 - Layout: *" sections, bound by LayoutEngine.Init).
         public static ConfigEntry<KeyboardShortcut> layoutEditorKey;
@@ -238,6 +244,11 @@ namespace BarrkUI.Configuration
             shareBoxY = BindLocal(config, "10 - Window Positions", "Share Item Box Y", -1f,
                 "Where the Share Item box sits, as a fraction of screen height. Below zero means 'not placed yet' - see Share Item Box X.");
 
+            tradeWindowX = BindLocal(config, "10 - Window Positions", "Trade Window X", 320f,
+                "Where the trade window opens. Drag it by its title bar to move it - this just remembers where you left it.");
+            tradeWindowY = BindLocal(config, "10 - Window Positions", "Trade Window Y", 180f,
+                "Where the trade window opens. Drag it by its title bar to move it - this just remembers where you left it.");
+
             layoutMenuX = BindLocal(config, "10 - Window Positions", "Layout Menu X", 24f,
                 "Drag the VikingOS menu by its title bar to move it - this just remembers where you left it.");
             layoutMenuY = BindLocal(config, "10 - Window Positions", "Layout Menu Y", 24f,
@@ -261,6 +272,39 @@ namespace BarrkUI.Configuration
                 "Verbose per-message and per-action logging to the BepInEx console: item shares sent and received, link resolution and why anything was rejected, drag detection, and panel visibility. Off by default because it is noisy. Toggle it live with the 'vikingos_debug' console command, which also prints a status summary.");
             debugOverlay = BindLocal(config, "99 - Debug", "Debug Overlay", false,
                 "Draws a compact live state readout in the chat panel: visibility gates, drag state, cached share count. Independent of Debug Logging - useful when the question is 'why is nothing happening' rather than 'what happened'.");
+        }
+
+        // ---- what a layout preset carries besides layout.json -----------------------------------------
+        //
+        // layout.json is only HALF a screen. It owns every vanilla element the engine moves, but VikingOS's
+        // own widgets are not vanilla elements and cannot ride it - the clock, the weight meter and the share
+        // box store screen FRACTIONS here instead, and the theme's text metrics decide how big every VikingOS
+        // window draws. A preset that restored only layout.json would move the panels and leave those exactly
+        // where they were, which reads as a preset that half worked.
+        //
+        // DELIBERATELY EXCLUDED, and the exclusions are the interesting part:
+        //   - Anything server-owned (Always Shout, Share Emotes, Enable VikingOS Chat). A preset that fought
+        //     the server over a chat rule would be a bug report, not a feature. Chat is the server's.
+        //   - Behaviour rather than appearance (Snap While Dragging, Re-Flow Grids, the edit-mode key). These
+        //     are how the tool works, not what the screen looks like; nobody wants their keybind changed by
+        //     loading a layout.
+        //   - Disable KG Chat, which decides which chat implementation exists at all.
+        //
+        // Serialised through ConfigEntryBase.GetSerializedValue rather than by hand, so Color and float alike
+        // round-trip in BepInEx's own spelling and a preset file stays diffable against the .cfg.
+        public static ConfigEntryBase[] PresetEntries()
+        {
+            return new ConfigEntryBase[]
+            {
+                hudClock, hudWeight,
+                hudClockX, hudClockY, hudWeightX, hudWeightY,
+                hudClockScale, hudWeightScale,
+                shareBoxX, shareBoxY,
+                layoutMenuX, layoutMenuY,
+                tradeWindowX, tradeWindowY,
+                uiGoldColour, uiTextScale, uiFontSizeDelta,
+                chatTextSize
+            };
         }
 
         // Server-owned: synced AND hidden from the in-game config screen.

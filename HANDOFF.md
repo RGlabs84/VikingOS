@@ -1,25 +1,64 @@
 # HANDOFF — VikingOS
 
-**Last written 2026-08-05, at the end of the session that produced 0.7.1.**
+**Last written 2026-08-06, at the end of the session that built 0.8.0.**
 Read this first. Rewrite it at wrap-up.
 
 ---
 
 ## Where things stand
 
-**v0.7.1 is built, deployed to the client, packaged, TESTED, committed, tagged and released to the private
-GitHub repo. It has NOT been uploaded to Hexium / Thunderstore, and the server is NOT wired to it.**
+**v0.8.0 is built and deployed to the client. It is NOT tested, NOT packaged, NOT committed, NOT tagged,
+NOT released and the server is NOT wired to it. Three large features landed in one version and not one
+line of any of them has been run in game.**
 
 | | |
 |---|---|
-| Version | `0.7.1` — one fix on top of 0.7.0, the first release handed to anyone outside. |
-| DLL | `0.7.1.0`, md5 `97464125e8872e9bc3abe61fb9f15329` (client, dist and `bin/Release` identical) |
-| Client | Gale profile `Barrk UI - Tester` → `BepInEx/plugins/VikingOS.dll` — **on 0.7.1** |
-| Server | `libs-Tools/DEDICATED-SERVER-TESTBED/profile-vikingos` — **still on 0.7.0. Re-wire before any MP test or it will refuse the client.** |
-| Package | `HexiumDist/VikingOS_v0.7.1.zip`. The 0.7.0 zip is deleted — it survives on the GitHub release. |
-| Git | **[RGlabs84/VikingOS](https://github.com/RGlabs84/VikingOS) — PRIVATE.** Tags `v0.7.0` and `v0.7.1`, each with a release carrying its zip. |
+| Version | `0.8.0` — layout presets, private whisper, player-to-player trading |
+| DLL | `0.8.0.0`, md5 `3cf496a25126f5ee7cb9b4dc2c305e01` (client, dist and `bin/Release` identical) |
+| Client | Gale profile `Barrk UI - Tester` → `BepInEx/plugins/VikingOS.dll` — **on 0.8.0** |
+| Server | `libs-Tools/DEDICATED-SERVER-TESTBED/profile-vikingos` — **still on 0.7.0. Re-wire before any MP test or it will refuse the client — and trading CANNOT be tested until you do, because the escrow is server-side.** |
+| Package | `HexiumDist/VikingOS_v0.7.1.zip` is the newest zip and is now STALE. No 0.8.0 package has been built. |
+| Git | **[RGlabs84/VikingOS](https://github.com/RGlabs84/VikingOS) — PRIVATE.** Tags `v0.7.0` and `v0.7.1`, each with a release carrying its zip. **0.8.0 is committed to master but NOT tagged and NOT released — deliberately, because it is untested.** |
 | Thunderstore name | `VikingOS_BETA` (in `manifest.json`) — the package identity; renaming it would create a separate listing |
 | Test server | **stopped.** World `VikingDedi`, port 2486, password `barrktest` |
+
+### 0.8.0 — what was added, and where the risk is
+
+Three features, asked for together and shipped as one version bump. **Trading is the one that can lose a
+player's gear if it is wrong**, and it is the one with no single-player test path at all.
+
+**Layout presets** (`Layout/LayoutPresets.cs`). Named screens in `config/VikingOS/presets/*.json`. The file
+embeds `LayoutStore.Adjustment` verbatim, so a preset IS a `layout.json` plus a `settings` block — the two
+can never drift into different dialects, and either file works as the other. `LayoutEngine.ApplyAll` RESETS
+every element the preset does not name, because a preset is a complete screen and not a patch; anything
+else makes switching between two presets accumulate their union. `ConfigManager.PresetEntries()` names the
+handful of local .cfg entries that ride along (HUD widget positions, share box, trade window, gold colour,
+text metrics) and its comment says what is deliberately excluded and why.
+
+**Private whisper** (`Chat/WhisperRpc.cs`). `/w`, `/msg`, `/tell`, `/r`. Vanilla's `Talker.Type.Whisper` is
+proximity, not privacy, so this is a new RPC on the ItemShareRpc pattern. Needs no
+"they might not have the mod" fallback — `ModRequired = true` guarantees every peer is on this exact build.
+Not written to the transcript, deliberately.
+
+**Trading** (`Trade/`). Four files. Negotiation is peer to peer; SETTLEMENT goes through a server-side
+escrow that holds both sides' goods, persisted to `config/VikingOS/trades.json` on every change.
+
+**⚠️ THE THING TO UNDERSTAND BEFORE TOUCHING `Trade/`:** an item must exist in exactly one place at every
+instant. Client removes it → server holds it → other client receives it → server lets go. Escrow releases
+ONLY on an explicit ack from the receiving client, which is sent only after the items are demonstrably in
+an inventory. Every failure path was designed around "what if this process dies on the next line". If you
+change the ack path, re-derive the duplication argument from scratch — a delivery that is acked against
+the wrong escrow record is paid out again on the next claim, which is an item duplication bug. That exact
+mistake was written and caught during this session (the ack used to infer its target from the local
+`PartnerId`, which is zero after a reconnect).
+
+`ChatCommands.cs` was split out of WhisperRpc because `/trade` must survive the server's chat switch while
+`/w` must not: trading is an inventory feature, whisper is chat.
+
+**Two bugs were found and fixed by self-review after the build was already green** — a clean compile proved
+nothing here. `HasRoomFor` used `CanAddItem`, which counts empty slots into its own answer, so several
+incoming items could each claim the same slot; it is now deliberately pessimistic. And `TradeWindow` left
+`DropZoneKnown` true across phases that draw no drop zone, so a stale rect went on claiming released items.
 
 ### 0.7.1 — the share box can be moved
 
@@ -60,8 +99,13 @@ first behaviour change since 0.6.7, and it touches only the share box's placemen
 
 ### The next thing
 
-**Uploading to Hexium / Thunderstore is the only step left on 0.7.1, and it is the user's call — it has
-not been given.** The next *work* is the 0.8 feature set, scoped below. The
+**TEST 0.8.0.** Nothing else should happen first — not a package, not a tag, not an upload. The SP sheet
+below has been extended with steps 10 and 11 for presets and whisper; **trading needs two clients and a
+wired server and cannot be checked any other way**, so the MP sheet is where it lives.
+
+Order: re-wire the server (it is on 0.7.0 and will refuse a 0.8.0 client), run SP, then MP. Only then
+package, commit a tag and consider an upload — and uploading remains the user's call, which has not been
+given for 0.7.1 either. The
 artefact is `HexiumDist/VikingOS_v0.7.1.zip`, built with forward-slash entry paths (`Compress-Archive`
 writes BACKSLASHES on Windows PowerShell 5.1, which Thunderstore will not read — use
 `ZipFile.CreateEntryFromFile` with the entry name spelled out, as this one was).
@@ -189,6 +233,15 @@ KG Marketplace trades with KG Chat dead · a share between two clients showing i
 Shared code lives in `libs-Tools` via `<Compile Include>`, never copied. Chat rules are the server's, the
 screen is the player's. KG Chat dies, KG Marketplace lives. Whole panels or nothing. Only UI *elements*
 are sync candidates, never window positions. Config writes never happen per-frame during a drag.
+
+**An item must exist in exactly one place at every instant.** Valheim has no server-authoritative
+inventory, so there is no atomic swap to be had and every design that pretends otherwise has a window in
+which a disconnect destroys gear. Escrow releases only against an explicit acknowledgement from the
+receiving client, sent only after the goods are demonstrably in an inventory, and naming the escrow record
+with an id that came off the WIRE rather than one inferred from local state. (0.8.0.)
+
+**A preset is a complete screen, not a patch.** Loading one resets every element it does not name.
+Anything else and switching between two presets gives you the union of both, and neither is reproducible.
 
 **A sprite is not an identity.** Another mod can COPY a themed Image, and the copy is missing from every
 ledger we keep while looking exactly like ours — that is the whole of the 0.6.7 crafting bug. Anything
@@ -401,6 +454,17 @@ matches.
 8. Theme master switch off: stock-looking Valheim, chat/emoji/sharing/layout editor all still working.
 9. Watch: frame time with the inventory open (PanelFrame rescans the panel tree 4× a second), first-share
    hitch.
+10. **Presets (0.8.0, untested).** Move three things. F10 → type a name → **Save**. Move them somewhere
+    else, then **Load** — all three return AND the clock/weight/share box return with them. Now save a
+    SECOND preset with only one thing moved, load it, and check the other two went back to default: a
+    preset is a complete screen, so anything it does not name must reset. Check `config/VikingOS/presets/`
+    holds readable JSON and that `layout.backup.json` was written by the load. Then ◀ ▶ through the list,
+    and **Delete**.
+11. **Whisper commands (0.8.0, untested).** Solo, `/w` and `/r` have nobody to talk to, so what SP can
+    prove is only that they do not break chat: `/w` with no name prints the usage line, `/r` with no
+    history says so, and an ordinary chat message still sends. Check the Whisper button opens a list that
+    says "nobody else is on this server", and that clicking the chat strip's new buttons does NOT close the
+    chat window (the 0.6.1 defect — every new control had to be added to `OverOwnChrome`).
 
 ### MP (both ends on the same version — it will not connect otherwise)
 
@@ -408,6 +472,27 @@ matches.
 - Set `Enable VikingOS Chat = false` in the **server's** `wubarrk.VikingOS.cfg`, **restart the server**,
   rejoin: `chat : off (server switched it off)`, no VikingOS strip, no emoji picker, no share box, a share
   link arrives as plain text, Always Shout does nothing. Set it back, restart, rejoin: everything returns.
+- **Whisper (0.8.0, untested).** `/w <name> hi` arrives on the other client only, in violet, and does NOT
+  appear in anyone else's window or in `Chats/chat-*.log`. `/r` answers it. The Reply button shows the
+  right name. A name with a space in it resolves (longest match wins).
+
+- **⚠️ TRADING (0.8.0, wholly untested, and the one that can destroy items).** Two clients, both 0.8.0,
+  server wired to 0.8.0. Work through these in order and stop at the first failure:
+  1. `/trade <name>` and the Trade button both raise a prompt on the other client. Decline works.
+  2. Accept → both get the window. Drag items onto your half; they appear on the partner's right-hand
+     column. Remove one with ×.
+  3. Confirm on one side, then have the OTHER side change their offer — **both confirmations must clear.**
+  4. Both confirm → items swap. Check quality, durability and crafter name survive, and that a stack
+     arrives as the right count.
+  5. **Full inventory:** the trade must be refused before anything leaves either pack, not half-completed.
+  6. **The disconnect tests, which are the whole reason the escrow exists.** Alt-F4 one client between the
+     two confirmations and the deposit — the other side must not be left short. Then alt-F4 one client
+     immediately AFTER both confirm, and log back in: the goods must arrive on login. Inspect
+     `config/VikingOS/trades.json` on the server between each step; it should hold the pending records and
+     be EMPTY once both sides have acknowledged.
+  7. Start a trade and have one player simply walk away without confirming: after 90s the depositor's
+     goods are returned via the same claim path (log line on the server, items on next login).
+
 - Then the carried-over list: server `emotes/` sync, oversized-GIF transcode, `vikingos_emotereload`
   admin/non-admin, cached emotes on rejoin, KG Marketplace trades with KG Chat dead, a share between two
   clients showing icon+card on the receiver.

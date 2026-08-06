@@ -24,7 +24,26 @@ namespace BarrkUI.Layout
         // what let the 0.6.0 rename move them without silently breaking the edit-mode key guard.
         private const string ControlPrefix = "VikingOS.";
         private const string SearchFieldName = ControlPrefix + "LayoutSearch";
+        private const string PresetFieldName = ControlPrefix + "PresetName";
         private const int MaxRows = 160;      // filtered rows drawn before we ask for a narrower search
+
+        // ---- presets ---------------------------------------------------------------------------------
+        //
+        // One text field doing two jobs: it is the name a Save writes to, and it is what the ◀ ▶ arrows
+        // write into as they walk the saved list. So picking an existing preset and then editing the name
+        // is "save a copy", with no separate mode and no second field.
+        //
+        // IMGUI has no dropdown, and building one means an overlay that has to out-draw the list beneath it
+        // and swallow clicks that miss - a fair amount of machinery for a control that is usually cycling
+        // between two or three entries. The arrows are the honest version.
+        private static string _presetName = string.Empty;
+        private static int _presetIndex = -1;
+
+        // The outcome of the last Save/Load/Delete. These operations touch the disk and can fail for real
+        // reasons - a name with a slash in it, a read-only folder - and a button that silently does nothing
+        // is indistinguishable from one that is broken.
+        private static string _presetMessage;
+        private static float _presetMessageUntil;
 
         private static Vector2 _scroll;
         private static string _search = string.Empty;
@@ -86,6 +105,11 @@ namespace BarrkUI.Layout
             _changedOnly = false;
             _scroll = Vector2.zero;
             _fieldText.Clear();
+
+            // Re-read the folder rather than trusting the cached list: the player may have dropped a preset
+            // in by hand, or copied one from somebody else, since the last time the menu was open.
+            LayoutPresets.Refresh();
+            _presetMessage = null;
         }
 
         // True while one of this menu's text fields holds the keyboard. The editor's own single-key
@@ -289,6 +313,9 @@ namespace BarrkUI.Layout
 
             y += rowH + gap;
 
+            // ---- preset row --------------------------------------------------------------------------
+            y = DrawPresetRow(new Rect(body.x, y, body.width, rowH), rowH, gap);
+
             // ---- element list ------------------------------------------------------------------------
             //
             // The notice is measured and its height reserved BEFORE the list is sized, rather than being
@@ -316,6 +343,131 @@ namespace BarrkUI.Layout
             GiltFrameTheme.DrawShadowed(GiltFrameTheme.FooterLine(win),
                 $"Drag to move  ·  gold corners resize  ·  red borders move a whole panel  ·  click empty space to deselect  ·  {ConfigManager.layoutEditorKey.Value} closes",
                 GiltFrameTheme.Footer);
+        }
+
+        // Returns the y the next section starts at, because the row is one line tall or two depending on
+        // whether there is a message to show, and the list below has to be sized around whichever it is.
+        private static float DrawPresetRow(Rect area, float rowH, float gap)
+        {
+            float y = area.y;
+
+            float labelW = GiltFrameTheme.S(56f);
+            float arrowW = GiltFrameTheme.S(26f);
+            float buttonW = GiltFrameTheme.S(64f);
+            float small = GiltFrameTheme.S(4f);
+
+            GUI.Label(new Rect(area.x, y, labelW, rowH), "Preset", GiltFrameTheme.Header);
+
+            float x = area.x + labelW;
+
+            // The arrows walk the saved list. Disabled with nothing saved, rather than hidden, so the
+            // control keeps its shape and the row does not reflow the first time a preset is written.
+            IReadOnlyList<string> names = LayoutPresets.Names;
+
+            GUI.enabled = names.Count > 0;
+
+            if (GUI.Button(new Rect(x, y, arrowW, rowH), "◀", GiltFrameTheme.Button)) CyclePreset(-1);
+            x += arrowW + small;
+
+            float fieldW = area.xMax - x - arrowW - small - (buttonW + small) * 3f;
+
+            GUI.enabled = true;
+
+            GUI.SetNextControlName(PresetFieldName);
+            string typed = GUI.TextField(new Rect(x, y, fieldW, rowH), _presetName ?? string.Empty, 48, GiltFrameTheme.Field);
+
+            // Typing breaks the link to the cycler's position: the name in the box is no longer "the preset
+            // the arrows are pointing at", so the next ◀ or ▶ starts from the top rather than from wherever
+            // the arrows happened to be before the edit.
+            if (typed != _presetName)
+            {
+                _presetName = typed;
+                _presetIndex = -1;
+            }
+
+            x += fieldW + small;
+
+            GUI.enabled = names.Count > 0;
+            if (GUI.Button(new Rect(x, y, arrowW, rowH), "▶", GiltFrameTheme.Button)) CyclePreset(1);
+            x += arrowW + small;
+            GUI.enabled = true;
+
+            bool named = !string.IsNullOrWhiteSpace(_presetName);
+            bool exists = named && LayoutPresets.Exists(_presetName);
+
+            // Save doubles as overwrite, and says so rather than refusing - the name is right there in the
+            // box, and a player who typed an existing name meant that one.
+            GUI.enabled = named;
+            if (GUI.Button(new Rect(x, y, buttonW, rowH), exists ? "Update" : "Save", GiltFrameTheme.Button))
+            {
+                Say(LayoutPresets.Save(_presetName, out string saved), saved);
+            }
+            x += buttonW + small;
+
+            // Load is the destructive one - it resets every element the preset does not name - so it is
+            // Primary-styled to read as the deliberate action, and LayoutStore.Backup() underneath it makes
+            // an accidental click undoable by renaming one file. Same bargain as "Reset all".
+            GUI.enabled = exists;
+            if (GUI.Button(new Rect(x, y, buttonW, rowH), "Load", GiltFrameTheme.Primary))
+            {
+                Say(LayoutPresets.Load(_presetName, out string loaded), loaded);
+
+                // The details pane's number boxes are holding the OUTGOING layout's values as text.
+                _fieldText.Clear();
+            }
+            x += buttonW + small;
+
+            if (GUI.Button(new Rect(x, y, buttonW, rowH), "Delete", GiltFrameTheme.Button))
+            {
+                Say(LayoutPresets.Delete(_presetName, out string deleted), deleted);
+                _presetIndex = -1;
+            }
+
+            GUI.enabled = true;
+
+            y += rowH + gap;
+
+            // The message line, while it lasts.
+            if (_presetMessage != null && Time.unscaledTime < _presetMessageUntil)
+            {
+                float h = GiltFrameTheme.Note.CalcHeight(new GUIContent(_presetMessage), area.width);
+                GUI.Label(new Rect(area.x, y, area.width, h), _presetMessage, GiltFrameTheme.Note);
+                y += h + gap;
+            }
+
+            return y;
+        }
+
+        // Walks the saved list and writes the name into the field. Wraps at both ends, and starts from the
+        // top when the field holds something the list does not - which is the state after any typing.
+        private static void CyclePreset(int direction)
+        {
+            IReadOnlyList<string> names = LayoutPresets.Names;
+            if (names.Count == 0) return;
+
+            if (_presetIndex < 0 || _presetIndex >= names.Count)
+            {
+                _presetIndex = direction > 0 ? 0 : names.Count - 1;
+            }
+            else
+            {
+                _presetIndex = (_presetIndex + direction + names.Count) % names.Count;
+            }
+
+            _presetName = names[_presetIndex];
+
+            // Cycling is a pointing gesture, not typing - hand the keyboard back so the next arrow press
+            // is not swallowed by the text field the player never asked to be in.
+            GUI.FocusControl(null);
+        }
+
+        private static void Say(bool ok, string message)
+        {
+            _presetMessage = message;
+
+            // A failure is worth reading twice; a success is a receipt. Both clear themselves, because a
+            // stale line about a preset saved five minutes ago is worse than no line at all.
+            _presetMessageUntil = Time.unscaledTime + (ok ? 5f : 10f);
         }
 
         private static float DetailsHeight(float rowH, float gap)

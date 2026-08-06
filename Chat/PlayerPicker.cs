@@ -1,0 +1,126 @@
+using System;
+using System.Collections.Generic;
+using SharedUI;
+using UnityEngine;
+
+namespace BarrkUI.ChatOverhaul
+{
+    // "Which player?" - asked by the Whisper button and by the Trade button, so it is one control rather
+    // than two that drift.
+    //
+    // WHY A PICKER AND NOT JUST TYPING A NAME. Valheim player names contain spaces and are chosen by their
+    // owners, which means they contain whatever their owners felt like typing. Asking someone to spell one
+    // exactly, from memory, before anything happens is how a feature gets used once. The typed form still
+    // exists (/w works, and always will), but the button hands over a list of who is actually there.
+    //
+    // ANCHORED, NEVER FREE-FLOATING. It opens against the chat strip's rect, above or below depending on
+    // which way there is room, for the same reason the emoji picker does: it belongs to the window that
+    // opened it, and a second draggable panel is a second thing to tidy up.
+    internal static class PlayerPicker
+    {
+        private const int MaxRows = 12;
+
+        private static bool _open;
+        private static string _title = string.Empty;
+        private static Action<string, long> _onPick;
+        private static Vector2 _scroll;
+        private static Rect _rect;
+
+        // Read by ChatOverhaulWindow.OverOwnChrome. A click that lands here must be recognised as landing on
+        // VikingOS chrome, or Chat.Update's "any left mouse down defocuses the input" (34306-34311) closes
+        // the chat window this picker is anchored to - the same defect that made the emoji button close its
+        // own window before 0.6.1.
+        public static Rect PanelRect => _open ? _rect : new Rect(0f, 0f, 0f, 0f);
+        public static bool IsOpen => _open;
+
+        public static void Open(string title, Action<string, long> onPick)
+        {
+            _open = true;
+            _title = title ?? string.Empty;
+            _onPick = onPick;
+            _scroll = Vector2.zero;
+        }
+
+        public static void Close()
+        {
+            _open = false;
+            _onPick = null;
+            _rect = new Rect(0f, 0f, 0f, 0f);
+        }
+
+        // Toggling with a DIFFERENT title reopens rather than closing: pressing Trade while the Whisper list
+        // is up means "now show me the trade list", not "put that away".
+        public static void Toggle(string title, Action<string, long> onPick)
+        {
+            if (_open && string.Equals(_title, title, StringComparison.Ordinal))
+            {
+                Close();
+                return;
+            }
+
+            Open(title, onPick);
+        }
+
+        public static void Draw(Rect anchor)
+        {
+            if (!_open) return;
+
+            List<KeyValuePair<string, long>> players = new List<KeyValuePair<string, long>>(WhisperRpc.OnlinePlayers());
+
+            float rowH = GiltFrameTheme.S(24f);
+            float pad = GiltFrameTheme.Band + 8f;
+            float headerH = GiltFrameTheme.S(22f);
+
+            int rows = Mathf.Clamp(players.Count, 1, MaxRows);
+            float listH = rows * (rowH + 2f) + 6f;
+            float h = pad * 2f + headerH + GiltFrameTheme.S(6f) + listH;
+            float w = Mathf.Max(anchor.width, GiltFrameTheme.S(200f));
+
+            // Above the strip when there is room, below when there is not - a chat window docked near the
+            // top of the screen has no room above it, and a picker drawn off screen cannot be clicked.
+            float y = anchor.y - h - GiltFrameTheme.S(6f);
+            if (y < 0f) y = anchor.yMax + GiltFrameTheme.S(6f);
+
+            float x = Mathf.Clamp(anchor.x, 0f, Mathf.Max(0f, Screen.width - w));
+            _rect = new Rect(x, Mathf.Clamp(y, 0f, Mathf.Max(0f, Screen.height - h)), w, h);
+
+            GiltFrameTheme.DrawPanelFill(_rect);
+            GiltFrameTheme.DrawFrame(_rect);
+
+            float ix = _rect.x + pad;
+            float iy = _rect.y + pad;
+            float iw = _rect.width - pad * 2f;
+
+            GiltFrameTheme.DrawShadowed(new Rect(ix, iy, iw, headerH), _title, GiltFrameTheme.Header);
+            iy += headerH + GiltFrameTheme.S(6f);
+
+            if (players.Count == 0)
+            {
+                // The single-player case is not an error and should not read as one. It is also the case a
+                // solo tester hits first, so it says what would make the list appear.
+                GUI.Label(new Rect(ix, iy, iw, listH), "Nobody else is on this server right now.", GiltFrameTheme.Note);
+                return;
+            }
+
+            GUILayout.BeginArea(new Rect(ix, iy, iw, listH));
+            _scroll = GUILayout.BeginScrollView(_scroll);
+
+            for (int i = 0; i < players.Count; i++)
+            {
+                if (!GUILayout.Button(players[i].Key, GiltFrameTheme.Row, GUILayout.Height(rowH))) continue;
+
+                // Captured before the callback runs: the callback may reopen this picker with a different
+                // list, and reading the loop variable afterwards would then be reading someone else's row.
+                KeyValuePair<string, long> picked = players[i];
+                Action<string, long> handler = _onPick;
+
+                Close();
+                handler?.Invoke(picked.Key, picked.Value);
+                break;
+            }
+
+            GUILayout.EndScrollView();
+            GUILayout.EndArea();
+        }
+    }
+}

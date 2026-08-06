@@ -154,6 +154,12 @@ namespace BarrkUI
                         args.Context.AddString("  session   : " + SessionState.Describe());
                         args.Context.AddString("  chat      : " + ChatOverhaul.ChatFeatures.Describe());
                         args.Context.AddString($"  shares    : {ChatOverhaul.ItemShareCache.Count} cached this session");
+                        args.Context.AddString($"  whisper   : " + (ChatOverhaul.WhisperRpc.CanReply
+                            ? "/r replies to " + ChatOverhaul.WhisperRpc.LastFromName
+                            : "nobody has whispered you yet"));
+                        args.Context.AddString($"  trade     : {Trading.TradeRpc.State}" +
+                            (Trading.TradeRpc.Busy ? $" with {Trading.TradeRpc.PartnerName}" : string.Empty) +
+                            $"   escrow held here: {Trading.TradeEscrow.Count}");
                     });
 
                 // Layout state is verbose enough to deserve its own command rather than another dozen lines

@@ -34,8 +34,12 @@ namespace BarrkUI.Layout
 
         // Serialised shape. Kept deliberately small and flat - a layout file is something a player might
         // reasonably hand-edit or paste to someone else.
+        //
+        // PUBLIC because a preset file embeds this exact block (see LayoutPresets). One type, one on-disk
+        // spelling of an element's adjustment: a preset and the live layout can never drift into two
+        // dialects of the same format, and a preset file remains a valid layout.json by construction.
         [Serializable]
-        private sealed class Adjustment
+        public sealed class Adjustment
         {
             [JsonProperty("x")] public float X;
             [JsonProperty("y")] public float Y;
@@ -63,6 +67,54 @@ namespace BarrkUI.Layout
         private static bool _dirty;
 
         public static string FilePath => ModPaths.InConfigDir("layout.json");
+
+        // ---- whole-layout copy in and out, for presets ------------------------------------------------------
+
+        // A deep copy, deliberately. A preset holding live Adjustment references would keep mutating as the
+        // player carried on dragging, so "save this preset" would quietly mean "keep saving it".
+        public static Dictionary<string, Adjustment> ExportAll()
+        {
+            var copy = new Dictionary<string, Adjustment>(_data.Elements.Count);
+
+            foreach (KeyValuePair<string, Adjustment> pair in _data.Elements)
+            {
+                if (pair.Value == null) continue;
+
+                copy[pair.Key] = new Adjustment
+                {
+                    X = pair.Value.X,
+                    Y = pair.Value.Y,
+                    Scale = pair.Value.Scale,
+                    Rotation = pair.Value.Rotation,
+                    Width = pair.Value.Width,
+                    Height = pair.Value.Height
+                };
+            }
+
+            return copy;
+        }
+
+        // Wholesale replacement, used when a preset is loaded. Goes through Set rather than assigning the
+        // dictionary, so the "an element at its defaults is REMOVED rather than written as zeroes" rule holds
+        // for preset content too - otherwise a hand-edited preset full of explicit zeroes would pin every
+        // element it names against a future version's new default.
+        public static void ReplaceAll(IDictionary<string, Adjustment> values)
+        {
+            Clear();
+
+            if (values == null) return;
+
+            foreach (KeyValuePair<string, Adjustment> pair in values)
+            {
+                if (pair.Value == null) continue;
+
+                Set(pair.Key,
+                    new Vector2(pair.Value.X, pair.Value.Y),
+                    pair.Value.Scale,
+                    pair.Value.Rotation,
+                    new Vector2(pair.Value.Width, pair.Value.Height));
+            }
+        }
 
         // ---- reading -------------------------------------------------------------------------------------
 

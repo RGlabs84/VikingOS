@@ -89,6 +89,12 @@ namespace BarrkUI
                     // config callback on connect, so this is the first point at which "did we actually keep
                     // the vanilla chat window" has a real answer.
                     Compat.KgChatOverride.VerifyOutcome();
+
+                    // Anything the server is still holding for us - a trade we disconnected in the middle
+                    // of, or one that timed out and was refunded - is asked for here. It has to be AFTER
+                    // the player exists, because the answer arrives as items that need an inventory to go
+                    // into, and this is the first frame there is one.
+                    Trading.TradeRpc.ClaimPending();
                 }
                 catch (Exception ex)
                 {
@@ -142,6 +148,17 @@ namespace BarrkUI
 
                 // The chat switch is the NEXT server's to set, and the next server may be a different one.
                 ChatOverhaul.ChatFeatures.ResetSession();
+
+                // The reply target is one player on one server; carrying it across would aim /r at a uid
+                // that now belongs to somebody else entirely.
+                ChatOverhaul.WhisperRpc.ResetSession();
+
+                // A trade in progress cannot survive leaving the world, and must not appear to. Note what
+                // this does NOT do: it does not cancel anything on the server. Items already deposited stay
+                // in escrow and are claimed on the next join - that is the whole point of putting them
+                // there, and clearing local state is exactly what a disconnect looks like from here.
+                Trading.TradeRpc.ResetSession();
+                Trading.TradeWindow.ResetSession();
 
                 // Critical: a cursor request left standing outlives the window that made it, and UIFocus
                 // replaces GameCamera.UpdateMouseCapture for as long as ANY request is registered - so a

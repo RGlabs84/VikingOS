@@ -1,5 +1,30 @@
 # Changelog — VikingOS
 
+## [0.8.0] — Presets, whispers and trading
+
+### 🪓 Layout presets
+- **Save a whole screen and load it back by name.** The layout menu (F10) has a preset row: type a name, **Save**, and everything about your arrangement is written to `config/VikingOS/presets/`. Use the ◀ ▶ arrows to walk what you have saved, and **Load** to put one on.
+- **A preset is a complete screen, not a patch.** Loading one resets every element it does not mention, so switching between two presets always gives you the same result rather than the two of them piled on top of each other.
+- A preset carries more than panel positions: your clock and weight meter, the share box, the trade window, the metal colour and the text sizes all travel with it. What it deliberately does **not** carry: anything the server owns, your keybind, and the layout behaviour switches.
+- **Undoable.** Loading a preset copies your current layout to `layout.backup.json` first, exactly as "Reset all" does. An accidental click costs a file rename.
+- Preset files are ordinary `layout.json` files with one extra block, so you can hand one to somebody else — or drop your `layout.json` into the presets folder and it just works.
+
+### 💬 Whispers, and a reply that knows who
+- **Real private messages.** `/w <player> <message>` reaches exactly one person, wherever they are on the map. Valheim's own whisper is a *volume* — short-range and overheard by anyone standing near — so this is a new thing rather than a louder one. `/msg` and `/tell` do the same.
+- **`/r` replies to whoever whispered you last**, and the chat strip's reply button shows their name so you do not have to remember it.
+- **A Whisper button** on the chat strip opens a list of who is online and fills the name in for you, spelled right.
+- Whispers are **not** written to the server's chat transcript.
+
+### ⇄ Player-to-player trading
+- **A proper trade window.** `/trade`, or the Trade button on the chat strip, asks somebody to trade. Both of you get a two-column window: **drag items from your inventory onto your side** to offer them, exactly the way item sharing already works.
+- **Both sides confirm, and any change tears up both confirmations.** If they add or remove something after you have confirmed, you confirm again — so what you agreed to is always what you saw.
+- **The server holds both sides while the swap happens.** Items go from your inventory to the server to their inventory, existing in exactly one place at every instant. If either of you disconnects mid-trade, nothing is destroyed: a swap that completed is delivered when you next log in, and a trade the other player abandoned is returned to you.
+- Items keep everything — quality, durability, who crafted them, and any data other mods have attached.
+
+> ⚠️ **Trading needs the server to be running VikingOS.** The escrow is the server's job, and there is no safe way to do it without one. Whispers and presets work regardless.
+
+> ⚠️ **Versions must match.** A server on `0.8.0` will not accept a client on `0.7.1`. Update the server and its players together.
+
 ## [0.7.1] — Selective Beta
 
 ### 🪓 The layout engine
