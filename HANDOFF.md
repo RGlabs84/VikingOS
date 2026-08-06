@@ -126,13 +126,61 @@ first behaviour change since 0.6.7, and it touches only the share box's placemen
 
 ### The next thing
 
-**TEST 0.8.0.** Nothing else should happen first — not a package, not a tag, not an upload. The SP sheet
-below has been extended with steps 10 and 11 for presets and whisper; **trading needs two clients and a
-wired server and cannot be checked any other way**, so the MP sheet is where it lives.
+### ⚠️ THE TEST PROBLEM — read before planning any 0.8.0 testing
 
-Order: re-wire the server (it is on 0.7.0 and will refuse a 0.8.0 client), run SP, then MP. Only then
-package, commit a tag and consider an upload — and uploading remains the user's call, which has not been
-given for 0.7.1 either. The
+**There is one player. There has never been a second client.** Every "MP pass" in this file was one player
+plus a script writing to the server's outbox, and that trick does not stretch to cover trading.
+
+The outbox works because chat is a BROADCAST rpc — the server injects a message and every client renders
+it. It fakes a *message*. A trade needs a *peer*: an entry in `GetPlayerList()` (which `PartnerInPeerList`
+scans), a uid to route to, an `Inventory` to remove from and add to, and a client running the trade state
+machine. A dedicated server has no `Player`, no `Inventory`, and `RunMode.HasUI` is false. **It cannot be
+the other half of a trade.** The whole MP trade sheet below assumes a second client that does not exist.
+
+**But the dangerous half is testable solo, and this is the load-bearing fact:** single player is already a
+listen server. `ZNet.instance.IsServer()` is true, `ZRoutedRpc` exists, and `GetServerPeerID()` returns
+your own id — so `InvokeRoutedRPC(RpcDeposit, ...)` is handled IN PROCESS by `HandleRoutedRPC`. The entire
+settlement path already runs end to end on one machine:
+
+> inventory → `RPC_Deposit` → `TradeEscrow` → `trades.json` → `RPC_Deliver` → `TradeInbox` → `RPC_Ack`
+
+Everything that can destroy or duplicate items is on that path. The only missing piece is the partner's
+deposit, which is one direct call to `TradeEscrow.Accept`.
+
+### The next thing: build `vikingos_tradetest`
+
+**DECIDED THIS SESSION, and not yet built.** A solo self-test console command driving the REAL settlement
+path (not a reimplementation of it) against a synthetic partner, using real items out of your inventory:
+
+- `roundtrip` — `TradeItem.From → Write → Read → Rebuild` over every item you are carrying, comparing every
+  field including `m_customData`. Moves nothing, risks nothing, and catches the failure that matters most:
+  lossy serialisation silently eating another mod's per-item data.
+- `swap [n]` — deposit both sides, match, deliver, ack. Assert the right items left and arrived, that
+  `trades.json` ends empty and `trade-inbox.json` holds the delivery id.
+- `dupe [n]` — do a swap, then re-send the SAME delivery without collecting. Inventory must not change and
+  the trace must say "was already applied". **If items appear twice here, nothing else ships.**
+- `refund [n]` — deposit with no counterpart, backdate the record, force the sweep, claim.
+- `status` — dump escrow and inbox.
+
+Needs a couple of members opened up (`TradeRpc.DeliverIfMatched`, `TradeRpc.Send`, a `TradeEscrow.Find`
+and a clearly-labelled test-only backdate hook). Guard the whole command on `ZNet.instance.IsServer()` so
+it can never be run as a client against somebody else's server.
+
+**What it will NOT prove:** the negotiation wire, offers crossing between two clients, confirmations
+clearing each other, and a real heartbeat over a real connection. Those need a second client and there
+isn't one. Options if that is ever wanted: a second game instance via `steam_appid.txt` (892970) beside a
+copied `valheim.exe`, launched directly to bypass Steam's single-instance lock — unverified here — or an
+in-client ghost partner.
+
+### Ship stance for 0.8.0 — DECIDED
+
+**Test solo with the harness above, fix what it finds, then ship all three features as beta**, with
+trading flagged in the README and CHANGELOG as not yet tested by two real players. The first genuine
+two-player trade will happen on someone else's gear, and that is understood and accepted.
+
+Order: build the harness, run it, run the SP sheet (steps 10 and 11 cover presets and whisper), re-wire
+the server (it is on 0.7.0 and will refuse a 0.8.0 client), then package, tag and consider an upload —
+uploading remains the user's call, which has not been given for 0.7.1 either. The
 artefact is `HexiumDist/VikingOS_v0.7.1.zip`, built with forward-slash entry paths (`Compress-Archive`
 writes BACKSLASHES on Windows PowerShell 5.1, which Thunderstore will not read — use
 `ZipFile.CreateEntryFromFile` with the entry name spelled out, as this one was).
@@ -513,7 +561,9 @@ matches.
   right name. A name with a space in it resolves (longest match wins).
 
 - **⚠️ TRADING (0.8.0, wholly untested, and the one that can destroy items).** Two clients, both 0.8.0,
-  server wired to 0.8.0. Work through these in order and stop at the first failure:
+  server wired to 0.8.0. **THERE IS NO SECOND CLIENT — see the test problem above. This sheet is written
+  for the day there is one; until then `vikingos_tradetest` covers steps 4, 7, 8 and 9 solo and nothing
+  covers 1, 2, 3, 5 or 6.** Work through these in order and stop at the first failure:
   1. `/trade <name>` and the Trade button both raise a prompt on the other client. Decline works.
   2. Accept → both get the window. Drag items onto your half; they appear on the partner's right-hand
      column. Remove one with ×.
