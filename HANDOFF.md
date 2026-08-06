@@ -23,7 +23,9 @@ second client that does not exist.
 | Server | `profile-vikingos` — **STOPPED, wired to 0.8.2.** Mirrors **76 mods / 78 dlls** (the Gale profile has been switched almost fully on since the 21-mod wire earlier the same day — the script mirrors whatever is live the moment it runs). Last clean stop verified by artefact (db written 11:12:25, `.db.old` rotated, world byte-identical after). Doorstop points here. |
 | Package | **`HexiumDist/VikingOS_v0.8.2.zip`** (4.73 MB), forward-slash entries, dll 0.8.2.0. Older 0.8.x zips deleted so there is one truth on disk. |
 | Docs | README and CHANGELOG updated to 0.8.2. **Every CHANGELOG heading is now `— Closed Beta`**, by instruction; 0.7.x used to say "Selective Beta". |
-| Git | **[RGlabs84/VikingOS](https://github.com/RGlabs84/VikingOS) — PRIVATE.** Tags `v0.7.0` and `v0.7.1`. 0.8.1 and 0.8.2 committed to `master` and pushed. |
+| Git | **[RGlabs84/VikingOS](https://github.com/RGlabs84/VikingOS) — PRIVATE.** Tags `v0.7.0` and `v0.7.1`. **0.8.1 and 0.8.2 are committed and pushed** — `efdfaca` on `master`, working tree clean. Not tagged. |
+| Thunderstore name | `VikingOS_BETA` (in `manifest.json`) — the package identity; renaming it would create a separate listing |
+| Test server | **stopped.** World `VikingDedi`, port 2486, password `barrktest` |
 
 ### ⚠️ A text-encoding accident nearly shipped in 0.8.2 — read the standing rule
 
@@ -36,9 +38,12 @@ clock's `·` separator, plus 38 lines of `CHANGELOG.md`. **It compiled clean wit
 Repaired at source, rebuilt (md5 `ff895f…` → `fc7b0c…`), re-verified by searching the built assembly's
 UTF-16 string heap for each correct codepoint and the absence of each corrupt one, then redeployed
 everywhere. See **"PowerShell 5.1 reads and writes CP1252"** in the standing rules for how to detect it
-and how not to cause it.
-| Thunderstore name | `VikingOS_BETA` (in `manifest.json`) — the package identity; renaming it would create a separate listing |
-| Test server | **stopped.** World `VikingDedi`, port 2486, password `barrktest` |
+and how not to cause it, and **`libs-Tools/TEXT-ENCODING-FACTS.md`** for the cross-project version with a
+ready-made scanner.
+
+**The blast radius beyond this repo is UNKNOWN.** Two files in `libs-Tools` are confirmed damaged already —
+`IMPLEMENTATIONS/SharedInfrastructure.md` and `VALHEIM-DEDICATED-SERVER-FACTS.md` — and the other project
+folders have never been swept. Worth one scanner run at the start of any session that touches them.
 
 ### 0.8.0 — what was added, and where the risk is
 
@@ -143,6 +148,30 @@ first behaviour change since 0.6.7, and it touches only the share box's placemen
   internal churn is gone; nobody outside has seen any of it.
 
 ### The next thing
+
+**1. Run 0.8.1 and 0.8.2 in game. Nothing in either has been seen working.** Four things to look at, all
+quick:
+- Turn the **Gold Theme off** and confirm the crafting/character panel goes fully vanilla. That is the
+  0.8.2 gilt fix, and the crafting panel is the one AzuEPI copies — the exact case that broke.
+- Press **F10 while typing in chat**. It should open, and the chat box should stay on screen for as long
+  as edit mode is up rather than vanishing after ~10s.
+- Check the **chat button row** at a narrow chat width — all five buttons present, none clipped.
+- Glance at the **eight repaired labels** (`☺ Emoji`, `↩ Reply`, `⇄ Trade`, the `…` truncation, the trade
+  window's `TRADE —` title, `✔ Confirmed`, the `×` close button, the HUD clock's `·`). If any shows as
+  `â˜º`-style mojibake, the encoding repair did not take.
+
+**2. Run `vikingos_whispertest`.** Built, deployed, never executed. Solo, one line, no second client
+needed.
+
+**3. The shipping default is still owed.** The standing ask was: arrange the UI, save it as a preset, name
+it, and that file becomes the first-run default (applied when no `layout.json` exists). Nothing has been
+baked in — waiting on the arrangement being finished.
+
+**4. MP whisper and trade** need the second tester. Start the server for a join code; they need the **full
+mod set**, not just `VikingOS_v0.8.2.zip`, now that the server mirrors 76 mods.
+
+**5. Sweep the other project folders for the CP1252 damage** — see the warning above. Not urgent for
+VikingOS, which is clean, but every other repo shares the toolchain that caused it.
 
 ### ⚠️ THE TEST PROBLEM — read before planning any 0.8.0 testing
 
