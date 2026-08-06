@@ -61,6 +61,16 @@ namespace BarrkUI.ChatOverhaul
         private static Rect _invDropZone;
         private static bool _invShareKnown;
 
+        // Moving that box. It was the one thing on screen the player could not place: everything else
+        // rides layout.json or a window position, and this docked itself and stayed docked - "everything
+        // is customizable, except we cant move the share item drop box". Grabbed by its TITLE ROW, never
+        // by its face, because its face is a drop target and a click there means "share this". Held in
+        // pixels while the drag runs and written to the config as screen fractions on release, for the
+        // same reason HudWidgets does: ConfigEntry's setter saves the whole .cfg to disk on every write.
+        private static bool _movingShare;
+        private static Vector2 _shareGrabOffset;
+        private static Vector2 _sharePos;
+
         // A click that lands on VikingOS's own chrome. Chat.Update drops the input's focus on ANY left
         // mouse down while focused (decompile 34306-34311), so pressing our own emoji button closed the
         // window that button lives in - "trying to click the emoji button closes the chat". The press is
@@ -330,6 +340,7 @@ namespace BarrkUI.ChatOverhaul
             _suppressReleaseShare = false;
             _addonKnown = false;
             _invShareKnown = false;
+            _movingShare = false;
             _movingChat = false;
             _chromePressed = false;
             _chromeGraceUntil = 0f;
@@ -566,11 +577,16 @@ namespace BarrkUI.ChatOverhaul
         // wide gutter between the character column and the crafting column, which is empty screen. The
         // anchor comes from PanelFrame, so the box tracks the panels wherever the layout engine puts them
         // and lands OUTSIDE the gilt frame rather than on top of it.
+        //
+        // That docking is now only the DEFAULT. Drag the box by its title row and the player's position
+        // takes over for good (see TryPlaceShareBox) - it was the last thing on screen that could not be
+        // placed, which in a mod whose whole creed is "your screen, your arrangement" read as a bug.
         private static void DrawInventoryShareBox()
         {
-            if (!InventoryGui.IsVisible() || !UI.PanelFrame.TryGetPlayerFrame(out Rect anchor))
+            if (!InventoryGui.IsVisible())
             {
                 _invShareKnown = false;
+                _movingShare = false;   // the box left the screen mid-drag; there is nothing to hold on to
                 return;
             }
 
@@ -584,15 +600,15 @@ namespace BarrkUI.ChatOverhaul
                 inset * 2f + GiltFrameTheme.Header.CalcSize(new GUIContent(title)).x);
             float h = inset * 2f + headerH + GiltFrameTheme.S(6f) + zoneH;
 
-            float gap = GiltFrameTheme.Band + 12f;
+            if (!TryPlaceShareBox(w, h, out Rect place))
+            {
+                _invShareKnown = false;
+                _movingShare = false;
+                return;
+            }
 
-            // Right of the character column first, then left, then simply clamped on screen - the same
-            // fits-or-flips rule the chat strip uses, for the same reason: a layout that parks the panel
-            // against a screen edge must not put the box off it.
-            var right = new Rect(anchor.xMax + gap, anchor.y, w, h);
-            var left = new Rect(anchor.x - gap - w, anchor.y, w, h);
-
-            Rect place = Fits(right) ? right : Fits(left) ? left : ClampToScreen(right);
+            // Input before drawing, so a drag that starts on this frame moves the box on this frame.
+            HandleShareBoxMove(ref place, inset + headerH);
 
             _invShareRect = place;
             _invShareKnown = true;
@@ -605,10 +621,135 @@ namespace BarrkUI.ChatOverhaul
             float inner = place.width - inset * 2f;
 
             GiltFrameTheme.DrawShadowed(new Rect(x, y, inner, headerH), title, GiltFrameTheme.Header);
+            DrawShareGrabDots(new Rect(x, y, inner, headerH));
             y += headerH + GiltFrameTheme.S(6f);
 
             _invDropZone = new Rect(x, y, inner, zoneH);
             DrawDropZone(_invDropZone);
+        }
+
+        // Where the box goes. Two regimes, and the player's beats ours: a negative stored fraction means
+        // "never moved", and only then does the box dock itself. Once placed it is clamped on screen and
+        // nothing else - no fits-or-flips, no frame avoidance. Parking it over the crafting column is a
+        // choice the player is allowed to make.
+        private static bool TryPlaceShareBox(float w, float h, out Rect place)
+        {
+            var cx = Configuration.ConfigManager.shareBoxX;
+            var cy = Configuration.ConfigManager.shareBoxY;
+
+            if (cx != null && cy != null && cx.Value >= 0f && cy.Value >= 0f)
+            {
+                // Fractions rather than pixels, so the box holds its place through a resolution change -
+                // the same storage the HUD widgets use, and the same reason.
+                place = ClampToScreen(new Rect(
+                    Mathf.Clamp01(cx.Value) * Screen.width,
+                    Mathf.Clamp01(cy.Value) * Screen.height,
+                    w, h));
+                return true;
+            }
+
+            if (!UI.PanelFrame.TryGetPlayerFrame(out Rect anchor))
+            {
+                place = default;
+                return false;
+            }
+
+            float gap = GiltFrameTheme.Band + 12f;
+
+            // Right of the character column first, then left, then simply clamped on screen - the same
+            // fits-or-flips rule the chat strip uses, for the same reason: a layout that parks the panel
+            // against a screen edge must not put the box off it.
+            var right = new Rect(anchor.xMax + gap, anchor.y, w, h);
+            var left = new Rect(anchor.x - gap - w, anchor.y, w, h);
+
+            place = Fits(right) ? right : Fits(left) ? left : ClampToScreen(right);
+            return true;
+        }
+
+        // The title row moves the box; the rest of it is a drop target and must stay one. A press while an
+        // item is in hand is never a move either - that gesture already means "share this", and vanilla's
+        // full-screen drop button is underneath us where an IMGUI e.Use() cannot reach it anyway.
+        private static void HandleShareBoxMove(ref Rect place, float handleH)
+        {
+            Event e = Event.current;
+            if (e == null) return;
+
+            if (_movingShare)
+            {
+                place.x = _sharePos.x;
+                place.y = _sharePos.y;
+            }
+
+            if (!_movingShare)
+            {
+                var handle = new Rect(place.x, place.y, place.width, handleH);
+
+                if (e.type == EventType.MouseDown && e.button == 0 && Cursor.visible
+                    && !CarryingItem() && handle.Contains(e.mousePosition))
+                {
+                    _movingShare = true;
+                    _sharePos = new Vector2(place.x, place.y);
+                    _shareGrabOffset = e.mousePosition - _sharePos;
+                    e.Use();
+                }
+
+                return;
+            }
+
+            // A release OUTSIDE the box arrives as EventType.Ignore carrying rawType MouseUp - the same
+            // trap the chat frame-drag hit. Missing it would leave the box glued to the cursor.
+            if (e.type == EventType.MouseUp || e.rawType == EventType.MouseUp)
+            {
+                _movingShare = false;
+
+                // One write, on release: ConfigEntry's setter saves the whole .cfg to disk, so a
+                // per-frame write during a drag is a per-frame file write. Both entries go non-negative
+                // together, which is what takes the box out of the docker's hands for good.
+                if (Configuration.ConfigManager.shareBoxX != null && Configuration.ConfigManager.shareBoxY != null)
+                {
+                    Configuration.ConfigManager.shareBoxX.Value = Mathf.Clamp01(_sharePos.x / Mathf.Max(1f, Screen.width));
+                    Configuration.ConfigManager.shareBoxY.Value = Mathf.Clamp01(_sharePos.y / Mathf.Max(1f, Screen.height));
+                }
+
+                e.Use();
+                return;
+            }
+
+            if (e.type == EventType.MouseDrag)
+            {
+                _sharePos = e.mousePosition - _shareGrabOffset;
+                _sharePos.x = Mathf.Clamp(_sharePos.x, 0f, Mathf.Max(0f, Screen.width - place.width));
+                _sharePos.y = Mathf.Clamp(_sharePos.y, 0f, Mathf.Max(0f, Screen.height - place.height));
+                place.x = _sharePos.x;
+                place.y = _sharePos.y;
+                e.Use();
+            }
+        }
+
+        private static bool CarryingItem()
+        {
+            InventoryGui gui = InventoryGui.instance;
+            return gui != null && gui.m_dragGo != null;
+        }
+
+        // A grab handle has to look like one. Three dots at the end of the title row, drawn only while the
+        // cursor is free and empty-handed - the two conditions under which the row will actually take a
+        // drag - so the box stays a clean readout the rest of the time.
+        private static void DrawShareGrabDots(Rect titleRow)
+        {
+            if (!Cursor.visible || CarryingItem()) return;
+
+            float d = Mathf.Max(2f, GiltFrameTheme.S(3f));
+            float gap = d * 2f;
+            float y = titleRow.y + titleRow.height * 0.5f - d * 0.5f;
+            float x = titleRow.xMax - d;
+
+            var c = new Color(GiltFrameTheme.Gold.r, GiltFrameTheme.Gold.g, GiltFrameTheme.Gold.b, 0.75f);
+            for (int i = 0; i < 3; i++)
+            {
+                GiltFrameTheme.DrawFill(new Rect(x, y, d, d), c);
+                x -= gap;
+            }
         }
 
         // On screen, and clear of every other framed panel - a box that overlapped the crafting column
@@ -656,7 +797,8 @@ namespace BarrkUI.ChatOverhaul
                 $"cursor    : wantsCursor={UIFocus.WantsCursor}  textFocus={UIFocus.HasTextFocus}\n" +
                 $"drag      : dragging={dragging}  wasDragging={_wasDragging}  held={(_lastDraggedItem?.m_shared?.m_name ?? "-")}\n" +
                 $"mouse     : {mouse.x:F0},{mouse.y:F0}  overDropZone={OverAnyDropZone(mouse)}\n" +
-                $"shareBox  : {_invDropZone.x:F0},{_invDropZone.y:F0} {_invDropZone.width:F0}x{_invDropZone.height:F0}  shown={_invShareKnown}  panelFrames={UI.PanelFrame.Frames.Count}\n" +
+                $"shareBox  : {_invDropZone.x:F0},{_invDropZone.y:F0} {_invDropZone.width:F0}x{_invDropZone.height:F0}  shown={_invShareKnown}  " +
+                $"placed={(Configuration.ConfigManager.shareBoxX != null && Configuration.ConfigManager.shareBoxX.Value >= 0f ? "player" : "docked")}  moving={_movingShare}  panelFrames={UI.PanelFrame.Frames.Count}\n" +
                 $"addon     : {_addonRect.x:F0},{_addonRect.y:F0} {_addonRect.width:F0}x{_addonRect.height:F0}  docked={_addonKnown}  chrome={ChromeBusy}\n" +
                 $"shares    : {ItemShareCache.Count} cached   alwaysShout={Configuration.ConfigManager.alwaysShout.Value}";
 

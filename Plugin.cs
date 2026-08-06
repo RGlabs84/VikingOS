@@ -20,7 +20,7 @@ namespace BarrkUI
         // server on either side of that change do not recognise each other at all.
         public const string PluginGUID = "wubarrk.VikingOS";
         public const string PluginName = "VikingOS";
-        public const string PluginVersion = "0.7.0";
+        public const string PluginVersion = "0.7.1";
 
         private readonly Harmony _harmony = new Harmony(PluginGUID);
 

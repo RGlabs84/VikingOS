@@ -130,6 +130,14 @@ namespace BarrkUI.Configuration
         public static ConfigEntry<float> hudClockScale;
         public static ConfigEntry<float> hudWeightScale;
 
+        // The item-share box. Same fractions-of-the-screen storage as the HUD widgets, with one extra
+        // state: NEGATIVE means "never moved", and a box that has never been moved DOCKS itself beside
+        // the character panel wherever the layout engine has put it. Once the player drags it, their
+        // placement wins outright - the one thing on screen that was not customizable is now the same
+        // as everything else. Set either of these back below zero to hand it back to the docker.
+        public static ConfigEntry<float> shareBoxX;
+        public static ConfigEntry<float> shareBoxY;
+
         // Layout edit mode. Local: a keybind is as personal as it gets, and the layout it edits is itself
         // never synced (see the "11 - Layout: *" sections, bound by LayoutEngine.Init).
         public static ConfigEntry<KeyboardShortcut> layoutEditorKey;
@@ -224,6 +232,11 @@ namespace BarrkUI.Configuration
                 "How big the clock is. Drag the gold grip in its bottom-right corner to resize - this just remembers where you left it. The box measures itself around the text, so it grows and shrinks as one piece.", 0.5f, 3f);
             hudWeightScale = BindLocalRanged(config, "10 - Window Positions", "Weight Meter Size", 1f,
                 "How big the weight meter is. Drag the gold grip in its bottom-right corner to resize.", 0.5f, 3f);
+
+            shareBoxX = BindLocal(config, "10 - Window Positions", "Share Item Box X", -1f,
+                "Where the Share Item box sits, as a fraction of screen width. Drag the box by its title bar to move it - this just remembers where you left it. Below zero means 'not placed yet', and an unplaced box docks itself beside your character panel wherever your layout puts it; set this back to -1 to get that behaviour again.");
+            shareBoxY = BindLocal(config, "10 - Window Positions", "Share Item Box Y", -1f,
+                "Where the Share Item box sits, as a fraction of screen height. Below zero means 'not placed yet' - see Share Item Box X.");
 
             layoutMenuX = BindLocal(config, "10 - Window Positions", "Layout Menu X", 24f,
                 "Drag the VikingOS menu by its title bar to move it - this just remembers where you left it.");

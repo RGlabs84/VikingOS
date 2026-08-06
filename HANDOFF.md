@@ -1,27 +1,49 @@
 # HANDOFF — VikingOS
 
-**Last written 2026-08-05, at the end of the session that produced 0.7.0.**
+**Last written 2026-08-05, at the end of the session that produced 0.7.1.**
 Read this first. Rewrite it at wrap-up.
 
 ---
 
 ## Where things stand
 
-**v0.7.0 is built, deployed, packaged, and passed both test passes. It has NOT been uploaded.**
+**v0.7.1 is built, deployed to the client, packaged, TESTED, committed, tagged and released to the private
+GitHub repo. It has NOT been uploaded to Hexium / Thunderstore, and the server is NOT wired to it.**
 
 | | |
 |---|---|
-| Version | `0.7.0` — the first *public* beta. Everything before it was private. |
-| DLL | `0.7.0.0`, md5 `f50bcd9320c951ae1f32fc5b62b526c1` (client, server, dist and `bin/Release` all identical) |
-| Client | Gale profile `Barrk UI - Tester` → `BepInEx/plugins/VikingOS.dll` |
-| Server | `libs-Tools/DEDICATED-SERVER-TESTBED/profile-vikingos` — same build, same md5 |
-| Package | `HexiumDist/VikingOS_v0.7.0.zip`. Older zips deleted. |
-| Git | **[RGlabs84/VikingOS](https://github.com/RGlabs84/VikingOS) — PRIVATE.** Initial commit `6dee026`, tag `v0.7.0`, release `v0.7.0` with the zip attached. |
+| Version | `0.7.1` — one fix on top of 0.7.0, the first release handed to anyone outside. |
+| DLL | `0.7.1.0`, md5 `97464125e8872e9bc3abe61fb9f15329` (client, dist and `bin/Release` identical) |
+| Client | Gale profile `Barrk UI - Tester` → `BepInEx/plugins/VikingOS.dll` — **on 0.7.1** |
+| Server | `libs-Tools/DEDICATED-SERVER-TESTBED/profile-vikingos` — **still on 0.7.0. Re-wire before any MP test or it will refuse the client.** |
+| Package | `HexiumDist/VikingOS_v0.7.1.zip`. The 0.7.0 zip is deleted — it survives on the GitHub release. |
+| Git | **[RGlabs84/VikingOS](https://github.com/RGlabs84/VikingOS) — PRIVATE.** Tags `v0.7.0` and `v0.7.1`, each with a release carrying its zip. |
 | Thunderstore name | `VikingOS_BETA` (in `manifest.json`) — the package identity; renaming it would create a separate listing |
 | Test server | **stopped.** World `VikingDedi`, port 2486, password `barrktest` |
 
-0.7.0 is **0.6.7's code**. The bump carries a rewritten README and a collapsed CHANGELOG, nothing else, so
-the 0.6.7 test passes still stand.
+### 0.7.1 — the share box can be moved
+
+*"everything is customizable, except we cant move the share item drop box"*. It was the one thing on
+screen with no player-owned position: `DrawInventoryShareBox` docked it beside the character panel and
+that was that.
+
+`ChatOverhaulWindow.TryPlaceShareBox` now has two regimes and the player's wins. `Share Item Box X/Y`
+(local, `10 - Window Positions`) store screen FRACTIONS like the HUD widgets, with **negative meaning
+"never moved"** — and only an unmoved box docks itself. Set either back below zero to hand it to the
+docker again; that is the only reset, and the config description says so.
+
+The **title row** is the handle, never the face: the face is a drop target and a click there means "share
+this". Three gold dots mark it, drawn only while the cursor is free and empty-handed. A press with an item
+in hand never starts a move — vanilla's full-screen drop button is underneath and an IMGUI `e.Use()`
+cannot reach uGUI anyway. Written to config once, on release; the release is caught on `rawType` too, or a
+drop outside the box would glue it to the cursor.
+
+Also fixed in the README: it claimed the chat window carries a drop zone too. It has not since the
+inventory box took over — `OverAnyDropZone` knows exactly one rect.
+
+0.7.0 was **0.6.7's code** — a rewritten README and a collapsed CHANGELOG, nothing else. 0.7.1 is the
+first behaviour change since 0.6.7, and it touches only the share box's placement, so the rest of the
+0.6.7 test passes still stand.
 
 ### What 0.7.0 changed in the docs
 
@@ -38,9 +60,11 @@ the 0.6.7 test passes still stand.
 
 ### The next thing
 
-**Uploading to Hexium / Thunderstore is the only step left, and it is the user's call — it has not been
-given.** Everything technical is done and the artefact is `HexiumDist/VikingOS_v0.7.0.zip`, also attached
-to the private GitHub release, ready as-is.
+**Uploading to Hexium / Thunderstore is the only step left on 0.7.1, and it is the user's call — it has
+not been given.** The next *work* is the 0.8 feature set, scoped below. The
+artefact is `HexiumDist/VikingOS_v0.7.1.zip`, built with forward-slash entry paths (`Compress-Archive`
+writes BACKSLASHES on Windows PowerShell 5.1, which Thunderstore will not read — use
+`ZipFile.CreateEntryFromFile` with the entry name spelled out, as this one was).
 
 **Not tracked in git, deliberately:** build output and the release zip (both reproducible from source),
 and `compat-against/`, which holds decompiled source of the mods VikingOS coexists with — reference
@@ -93,6 +117,10 @@ merely proving the server offered its version.
 ---
 
 ## Test state
+
+### ✅ THE MOVABLE SHARE BOX PASSED (2026-08-06, on 0.7.1). Tester: *"its tested and works fine"*.
+
+The one behaviour change in 0.7.1, so 0.7.1 is now fully covered: this plus the 0.6.7 pass below.
 
 ### ✅ SP #4 PASSED (2026-08-05, on 0.6.7). Tester: *"those are all working"*.
 
@@ -359,6 +387,10 @@ matches.
    first; the map must not open.
 4. **Share Item box beside the character panel.** Drop an item on it: item **stays in the inventory**,
    chat line shows the icon inline, hover card opens, a long name **wraps** instead of clipping.
+   Then **drag it by its title row** (the three gold dots) — it must follow the cursor, stay put after
+   closing and reopening the inventory, survive a relog, and hold its place at another resolution. It must
+   NOT re-dock to the character panel once moved, and a drag must never start while an item is in hand.
+   Dropping an item on the moved box still shares it.
 5. Chat: the strip is **Shout + Emoji only** and is gone while the inventory is open. Drag the gold frame
    (window stays up, input refocuses), corner grip resize, then **click ☺ Emoji — chat must not close**.
 6. Clock and weight meter: drag the gold corner grip on each — resizes, text grows with it, survives a

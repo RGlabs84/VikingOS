@@ -1,8 +1,15 @@
 # Changelog — VikingOS
 
-## [0.7.0] — First public beta
+## [0.7.1] — Selective Beta
 
-Everything from `0.0.1` through `0.7.0` was built privately. This is the first release anyone else can install, so rather than list seven months of internal churn, here is what actually arrived.
+### 🪓 The layout engine
+- **The Share Item box can be moved.** It was the one thing on screen you could not place: it docked itself beside your character panel and stayed there. Drag it by its title row and it stays where you put it, remembered as a fraction of the screen like the clock and the weight meter, so it holds through a resolution change. Leave it alone and it docks itself exactly as before.
+
+> ⚠️ **Versions must match.** A server on `0.7.1` will not accept a client on `0.7.0`. Update the server and its players together.
+
+## [0.7.0] — Selective Beta
+
+Everything from `0.0.1` through `0.7.0` was built privately. This is the first release handed to anyone outside, so rather than list seven months of internal churn, here is what actually arrived.
 
 ### 🪓 The layout engine
 - **Move, resize, scale and rotate any element on screen.** Press F10 and everything adjustable is outlined — vanilla panels, the pieces *inside* them, and other mods' panels too, discovered by walking the interface rather than working from a list of the dozen somebody thought of.

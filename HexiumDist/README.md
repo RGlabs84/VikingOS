@@ -164,7 +164,7 @@ A toggle on the chat panel. While it is on, **every message you send goes out at
 On a server running VikingOS this is a **server-owned rule** — the chat is the server's; the screen is yours.
 
 ### 🎒 Share What You Found
-Pick an item up in your inventory and **drop it on the Share Item box** — one opens beside your character panel whenever the inventory is open, and the chat window has one too. The party gets a line with the item's icon and its name — and hovering that name opens a framed card with the item's icon and its **real stats** in **your language**: the same tooltip you would see in your own inventory, at the right quality, durability and world level.
+Pick an item up in your inventory and **drop it on the Share Item box** — it opens beside your character panel whenever the inventory is open, and you can **drag it by its title row** to wherever you would rather have it. The party gets a line with the item's icon and its name — and hovering that name opens a framed card with the item's icon and its **real stats** in **your language**: the same tooltip you would see in your own inventory, at the right quality, durability and world level.
 
 The item stays in your inventory. Sharing it is not dropping it.
 
@@ -213,7 +213,7 @@ The frame is **generated at runtime, pixel by pixel** — every rail, flourish a
 5. **Press F10 again to leave.** Your layout is saved as you go and comes back exactly, at any resolution.
 6. **Press Enter for chat.** The window drags by its gold frame and resizes by the corner grip while you type. **☺ Emoji** opens the picker; typing `:fi` autocompletes as you go.
 7. **Shout without the slash.** Flip **Always Shout** on the chat panel and every message carries at shout range.
-8. **Share a find.** Open your inventory, pick an item up and drop it on the **Share Item** box beside your character. It goes to the party as a linked name they can hover for the full stat card, and it stays in your bag.
+8. **Share a find.** Open your inventory, pick an item up and drop it on the **Share Item** box beside your character — drag the box by its title row first if you want it somewhere else. It goes to the party as a linked name they can hover for the full stat card, and it stays in your bag.
 9. **Make it yours.** Every VikingOS window is drawn rather than shipped, so the metal colour and text scaling are live settings — set them in-game with **Configuration Manager** (`F1`) and watch the artwork rebake.
 
 ---
