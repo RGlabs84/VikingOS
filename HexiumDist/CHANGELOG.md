@@ -19,6 +19,8 @@
 - **A proper trade window.** `/trade`, or the Trade button on the chat strip, asks somebody to trade. Both of you get a two-column window: **drag items from your inventory onto your side** to offer them, exactly the way item sharing already works.
 - **Both sides confirm, and any change tears up both confirmations.** If they add or remove something after you have confirmed, you confirm again — so what you agreed to is always what you saw.
 - **The server holds both sides while the swap happens.** Items go from your inventory to the server to their inventory, existing in exactly one place at every instant. If either of you disconnects mid-trade, nothing is destroyed: a swap that completed is delivered when you next log in, and a trade the other player abandoned is returned to you.
+- **A disconnect is caught before anything moves.** The two clients keep a heartbeat while the window is open, so a partner who drops out ends the trade in a few seconds — with both inventories untouched — rather than being noticed only once goods are already in transit.
+- **A redelivered trade cannot pay you twice.** The server keeps offering your goods until your client confirms it has them, which is what stops a lost packet costing you the trade. Your client remembers every delivery it has already applied, so the second offer of the same one is recognised and simply confirmed again.
 - Items keep everything — quality, durability, who crafted them, and any data other mods have attached.
 
 > ⚠️ **Trading needs the server to be running VikingOS.** The escrow is the server's job, and there is no safe way to do it without one. Whispers and presets work regardless.

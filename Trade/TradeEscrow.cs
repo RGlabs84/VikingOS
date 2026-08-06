@@ -47,6 +47,18 @@ namespace BarrkUI.Trading
         [Serializable]
         internal sealed class Deposit
         {
+            // The delivery's durable name, minted once when the goods are taken in and carried on every
+            // delivery of them. This is what makes a redelivery recognisable as a REPEAT rather than as a
+            // second payment - see TradeInbox. It has to survive a server restart, so it is part of the
+            // record rather than something generated per send.
+            //
+            // Three parts because two are not enough: the depositor, a counter that persists with the file,
+            // and the creation time. The counter alone repeats after a restart if the file is lost; the
+            // depositor alone repeats every trade; the ticks alone can collide within a session. Together
+            // they are also unique ACROSS servers, which matters because the client's ledger is one file
+            // covering every world it has ever played on.
+            [JsonProperty("id")] public string Id = string.Empty;
+
             [JsonProperty("party")] public long Party;              // whose goods these are
             [JsonProperty("partner")] public long Partner;          // who they are going to
             [JsonProperty("partyName")] public string PartyName = string.Empty;
@@ -66,8 +78,15 @@ namespace BarrkUI.Trading
         private sealed class EscrowFile
         {
             [JsonProperty("version")] public int Version = 1;
+
+            // Persisted so delivery ids keep climbing across restarts rather than starting again at one and
+            // reissuing names that a client's ledger has already seen and would therefore refuse.
+            [JsonProperty("sequence")] public long Sequence;
+
             [JsonProperty("deposits")] public List<Deposit> Deposits = new List<Deposit>();
         }
+
+        private static long _sequence;
 
         // Keyed by depositor: a player can only be in one trade at a time, which the client enforces and
         // Accept re-checks here.
@@ -100,13 +119,16 @@ namespace BarrkUI.Trading
                 return false;
             }
 
+            long now = DateTime.UtcNow.Ticks;
+
             _deposits[party] = new Deposit
             {
+                Id = $"{party:x}-{++_sequence:x}-{now:x}",
                 Party = party,
                 Partner = partner,
                 PartyName = partyName ?? string.Empty,
                 Items = items,
-                DepositedAtUtcTicks = DateTime.UtcNow.Ticks
+                DepositedAtUtcTicks = now
             };
 
             // Written BEFORE anything is sent anywhere. If the process dies on the very next line, the goods
@@ -279,9 +301,22 @@ namespace BarrkUI.Trading
                 EscrowFile file = JsonConvert.DeserializeObject<EscrowFile>(File.ReadAllText(FilePath));
                 if (file?.Deposits == null) return;
 
+                _sequence = file.Sequence;
+
                 foreach (Deposit deposit in file.Deposits)
                 {
                     if (deposit == null || deposit.Party == 0L) continue;
+
+                    // A record written by 0.8.0's first build has no id. Minted here rather than left blank,
+                    // because an empty id would make every such delivery look like the same one to a
+                    // client's ledger - the second would be refused as a duplicate of the first.
+                    if (string.IsNullOrEmpty(deposit.Id))
+                    {
+                        deposit.Id = $"{deposit.Party:x}-legacy-{deposit.DepositedAtUtcTicks:x}";
+                    }
+
+                    if (_sequence < 1L) _sequence = 1L;
+
                     _deposits[deposit.Party] = deposit;
                 }
 
@@ -307,7 +342,7 @@ namespace BarrkUI.Trading
         {
             try
             {
-                var file = new EscrowFile();
+                var file = new EscrowFile { Sequence = _sequence };
                 file.Deposits.AddRange(_deposits.Values);
 
                 Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
@@ -325,6 +360,7 @@ namespace BarrkUI.Trading
 
         // ---- read-only accessors for the RPC layer -----------------------------------------------------
 
+        public static string IdOf(Deposit deposit) => deposit?.Id ?? string.Empty;
         public static List<TradeItem> ItemsOf(Deposit deposit) => deposit?.Items;
         public static string NameOf(Deposit deposit) => deposit?.PartyName ?? string.Empty;
         public static long PartyOf(Deposit deposit) => deposit?.Party ?? 0L;

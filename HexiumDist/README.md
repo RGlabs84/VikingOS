@@ -191,7 +191,9 @@ Then you both confirm. If either of you changes the offer afterwards, **both con
 
 What happens next is the part worth explaining. Valheim keeps your inventory on *your* computer, which means a straight swap has a moment in the middle where an item has left one pack and not yet arrived in the other. A disconnect in that moment is how people lose gear. So VikingOS does not do that: **the server takes both sides, and only then hands each of you the other's.** The item is in exactly one place at every instant, and that place is never a connection that just dropped.
 
-If somebody disconnects mid-trade, nothing is destroyed. A swap that went through is waiting for you the next time you log in. A trade the other player walked away from comes back to you.
+Most disconnects never get that far. The two clients keep a heartbeat while the window is open, so a partner who drops is noticed within a few seconds and the trade simply ends — with everything still in both inventories, nothing to refund and nothing to explain. The escrow is there for the cases that slip past it: a swap that went through is waiting for you the next time you log in, and a trade the other player walked away from comes back to you.
+
+Because the server keeps offering your goods until your client confirms it has them, the same delivery can legitimately arrive twice. Your client remembers what it has already been paid, so **a redelivery is recognised rather than applied again** — which matters on servers that keep your character server-side, where an accidental duplicate is not something an admin can quietly roll back.
 
 Items arrive whole — quality, durability, the name of whoever crafted them, and any data other mods have attached to them.
 

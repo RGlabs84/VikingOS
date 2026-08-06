@@ -42,6 +42,13 @@ namespace BarrkUI.Trading
         private const string RpcDeliver = "VikingOS_TradeDeliver";
         private const string RpcAck = "VikingOS_TradeAck";
         private const string RpcClaim = "VikingOS_TradeClaim";
+        private const string RpcPing = "VikingOS_TradePing";
+
+        // Heartbeat tuning. Two seconds between pings and six of silence before the partner is written off:
+        // three missed beats, which is enough that an ordinary lag spike does not end a trade, and short
+        // enough that a real drop is caught long before anyone can confirm against a partner who is gone.
+        private const float PingInterval = 2f;
+        private const float PingTimeout = 6f;
 
         private static readonly ManualLogSource Log = BepInEx.Logging.Logger.CreateLogSource("VikingOS.Trade");
 
@@ -83,6 +90,11 @@ namespace BarrkUI.Trading
         // actually change", which is what decides whether our own confirmation is torn up.
         private static string _theirSignature = string.Empty;
 
+        // Heartbeat state. _lastHeard is stamped by anything that arrives from the partner, not only by
+        // pings - an offer is proof of life too, and better proof.
+        private static float _lastHeard;
+        private static float _nextPing;
+
         public static bool Busy => State != Phase.Idle;
 
         // ---- registration ------------------------------------------------------------------------------
@@ -115,9 +127,10 @@ namespace BarrkUI.Trading
                     ZRoutedRpc.instance.Register<string>(RpcCancel, RPC_Cancel);
 
                     ZRoutedRpc.instance.Register<long, string, ZPackage>(RpcDeposit, RPC_Deposit);
-                    ZRoutedRpc.instance.Register<long, string, ZPackage>(RpcDeliver, RPC_Deliver);
+                    ZRoutedRpc.instance.Register<string, long, string, ZPackage>(RpcDeliver, RPC_Deliver);
                     ZRoutedRpc.instance.Register<long>(RpcAck, RPC_Ack);
                     ZRoutedRpc.instance.Register(RpcClaim, RPC_Claim);
+                    ZRoutedRpc.instance.Register(RpcPing, RPC_Ping);
 
                     Diagnostics.Health("Trading", true, "trade RPCs registered for this session");
                 }
@@ -149,8 +162,18 @@ namespace BarrkUI.Trading
             TheirReady = false;
             _settled = false;
             _theirSignature = string.Empty;
+            _lastHeard = 0f;
+            _nextPing = 0f;
 
             if (!string.IsNullOrEmpty(reason)) Status = reason;
+        }
+
+        // Stamped by every inbound message from the partner. Called from a fresh trade too, so the timeout
+        // is measured from the moment the trade began rather than from an uninitialised zero - without it a
+        // brand new trade is instantly six seconds stale and cancels itself on the first tick.
+        private static void HeardFromPartner()
+        {
+            _lastHeard = Time.unscaledTime;
         }
 
         // Asked for as soon as there is a player to give things to. Anything the server is holding for us -
@@ -188,6 +211,7 @@ namespace BarrkUI.Trading
             State = Phase.Inviting;
             PartnerId = uid;
             PartnerName = name ?? string.Empty;
+            HeardFromPartner();     // start the clock now, or the first tick writes them off instantly
 
             ZRoutedRpc.instance.InvokeRoutedRPC(uid, RpcInvite, Player.m_localPlayer.GetPlayerName());
             Say($"Asked {PartnerName} to trade...");
@@ -307,15 +331,105 @@ namespace BarrkUI.Trading
         {
             TradeEscrow.Tick();
 
+            if (State == Phase.Idle) return;
+
+            PumpHeartbeat();
+
             if (State != Phase.Open || _settled) return;
             if (!MyReady || !TheirReady) return;
 
             Settle();
         }
 
+        // ---- the heartbeat -----------------------------------------------------------------------------
+
+        // WHY A TRADE NEEDS ONE AT ALL. Every disconnect this design handles well is handled by the escrow,
+        // and the escrow only starts once goods have moved. Before that point a partner who has dropped is
+        // invisible: their client stops answering and ours goes on showing their name, their offer and
+        // their tick, indefinitely. Nothing is lost, but the surviving player is left confirming against a
+        // ghost - and the one thing that must never happen is a settlement whose other half is not there,
+        // because that is the one path that takes items out of an inventory and hands them to a timeout.
+        //
+        // Catching the drop HERE, seconds before anyone can confirm, is strictly better than catching it in
+        // escrow ninety seconds later: nothing has left either inventory, so there is nothing to refund,
+        // nothing to redeliver and nothing to explain.
+        //
+        // TWO SIGNALS, because they fail differently. The peer list is authoritative and immediate for a
+        // real disconnect - the server maintains it - but a client that is frozen, mid-crash or on a dead
+        // connection can sit in it for a long time. The heartbeat catches exactly that case. Either one
+        // going quiet is enough.
+        private static void PumpHeartbeat()
+        {
+            float now = Time.unscaledTime;
+
+            if (now >= _nextPing)
+            {
+                _nextPing = now + PingInterval;
+
+                if (PartnerId != 0L && ZRoutedRpc.instance != null)
+                {
+                    ZRoutedRpc.instance.InvokeRoutedRPC(PartnerId, RpcPing);
+                }
+            }
+
+            if (PartnerIsLive()) return;
+
+            // Settling is left strictly alone. The goods are with the server by then and the escrow is the
+            // only thing that can resolve it - tearing down local state here would just hide a trade that
+            // is still going to complete or refund itself.
+            if (State == Phase.Settling) return;
+
+            Reset($"{PartnerName} disconnected - the trade was called off. Nothing left your inventory.");
+            Diagnostics.Trace(() => "trade: partner went quiet before settlement; cancelled with nothing moved.");
+        }
+
+        private static bool PartnerIsLive()
+        {
+            if (PartnerId == 0L) return false;
+
+            // Invited/Inviting included deliberately: an invite sent to someone who drops before answering
+            // should stop waiting rather than sit on screen until the player notices.
+            if (_lastHeard > 0f && Time.unscaledTime - _lastHeard > PingTimeout) return false;
+
+            return PartnerInPeerList();
+        }
+
+        private static bool PartnerInPeerList()
+        {
+            if (ZNet.instance == null) return false;
+
+            foreach (ZNet.PlayerInfo info in ZNet.instance.GetPlayerList())
+            {
+                if (info.m_characterID != ZDOID.None && info.m_characterID.UserID == PartnerId) return true;
+            }
+
+            return false;
+        }
+
+        private static void RPC_Ping(long sender)
+        {
+            if (State == Phase.Idle || sender != PartnerId) return;
+
+            HeardFromPartner();
+        }
+
         private static void Settle()
         {
             _settled = true;
+
+            // THE LAST CHECK BEFORE ANYTHING MOVES, and the reason the heartbeat exists.
+            //
+            // Both confirmations can be standing while the partner's client is already gone - they confirm,
+            // then drop in the moment before this runs. Settling into that costs the player their items for
+            // ninety seconds until the escrow times out and hands them back, which works but is a bad
+            // minute for somebody who did nothing wrong. Refusing here costs nothing at all: no goods have
+            // left either inventory, so there is nothing to unwind.
+            if (!PartnerIsLive())
+            {
+                _settled = false;
+                Reset($"{PartnerName} dropped just before the swap. Nothing left your inventory.");
+                return;
+            }
 
             Player player = Player.m_localPlayer;
             Inventory inventory = player != null ? player.GetInventory() : null;
@@ -426,6 +540,7 @@ namespace BarrkUI.Trading
                 State = Phase.Invited;
                 PartnerId = sender;
                 PartnerName = name;
+                HeardFromPartner();
                 Say($"{name} wants to trade.");
             }
             catch (Exception ex)
@@ -439,6 +554,8 @@ namespace BarrkUI.Trading
             try
             {
                 if (State != Phase.Inviting || sender != PartnerId) return;
+
+                HeardFromPartner();
 
                 if (accepted == 0)
                 {
@@ -461,6 +578,8 @@ namespace BarrkUI.Trading
             try
             {
                 if (State != Phase.Open || sender != PartnerId) return;
+
+                HeardFromPartner();
 
                 List<TradeItem> items = TradeItem.Read(payload);
                 if (items == null)
@@ -514,13 +633,26 @@ namespace BarrkUI.Trading
         // The goods arriving. Everything here is all-or-nothing on purpose: a partial add followed by no
         // acknowledgement would be paid out again on the next claim, and the difference between "some of it
         // twice" and "all of it once" is an item duplication bug.
-        private static void RPC_Deliver(long sender, long fromUid, string fromName, ZPackage payload)
+        private static void RPC_Deliver(long sender, string deliveryId, long fromUid, string fromName, ZPackage payload)
         {
             try
             {
                 Player player = Player.m_localPlayer;
                 Inventory inventory = player != null ? player.GetInventory() : null;
                 if (inventory == null) return;
+
+                // ALREADY PAID. Escrow redelivers anything it has not seen acknowledged, which is the
+                // correct behaviour and the reason a lost acknowledgement cannot cost anyone their goods -
+                // but it means the second copy of a delivery is a normal event, not an anomaly. Answer it
+                // by re-acknowledging and adding nothing.
+                if (TradeInbox.AlreadyApplied(deliveryId))
+                {
+                    Diagnostics.Trace(() => $"trade: delivery \"{deliveryId}\" was already applied; re-acknowledging without adding anything.");
+                    ZRoutedRpc.instance.InvokeRoutedRPC(RpcAck, fromUid);
+
+                    if (State == Phase.Settling) Reset("Trade complete.");
+                    return;
+                }
 
                 List<TradeItem> items = TradeItem.Read(payload);
                 if (items == null)
@@ -556,6 +688,12 @@ namespace BarrkUI.Trading
                     // last line of defence; Settle checked for room before any of this started.
                     ItemDrop.DropItem(one, one.m_stack, player.transform.position + player.transform.forward, Quaternion.identity);
                 }
+
+                // BEFORE the acknowledgement and immediately after the items land. This is a synchronous
+                // file write in the same call stack as the AddItem calls above, deliberately: everything
+                // between those two points is a window in which dying would let this delivery be applied a
+                // second time on the next claim, so the window is kept to the write itself.
+                TradeInbox.MarkApplied(deliveryId);
 
                 long me = ZNet.instance != null ? ZNet.instance.LocalPlayerCharacterID.UserID : 0L;
 
@@ -600,9 +738,12 @@ namespace BarrkUI.Trading
                     // fromUid is the depositor themselves, so their acknowledgement names a record that does
                     // not exist and closes nothing - which is exactly right for a payload that never
                     // entered escrow in the first place.
+                    // An EMPTY delivery id, which the ledger ignores outright. A refusal echo is a one-shot
+                    // that never entered escrow, so there is nothing to redeliver and therefore nothing to
+                    // recognise a repeat of - and burning a remembered id on it would evict a real one.
                     Log.LogWarning($"trade: refusing a deposit from {sender:x}; echoing it back untouched.");
                     payload.SetPos(0);
-                    ZRoutedRpc.instance.InvokeRoutedRPC(sender, RpcDeliver, sender, partyName ?? string.Empty, payload);
+                    ZRoutedRpc.instance.InvokeRoutedRPC(sender, RpcDeliver, string.Empty, sender, partyName ?? string.Empty, payload);
                     return;
                 }
 
@@ -628,7 +769,7 @@ namespace BarrkUI.Trading
         {
             if (deposit == null || to == 0L) return;
 
-            ZRoutedRpc.instance.InvokeRoutedRPC(to, RpcDeliver,
+            ZRoutedRpc.instance.InvokeRoutedRPC(to, RpcDeliver, TradeEscrow.IdOf(deposit),
                 TradeEscrow.PartyOf(deposit), TradeEscrow.NameOf(deposit), TradeItem.Write(TradeEscrow.ItemsOf(deposit)));
 
             TradeEscrow.MarkSent(deposit);

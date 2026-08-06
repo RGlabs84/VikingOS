@@ -14,7 +14,7 @@ line of any of them has been run in game.**
 | | |
 |---|---|
 | Version | `0.8.0` — layout presets, private whisper, player-to-player trading |
-| DLL | `0.8.0.0`, md5 `3cf496a25126f5ee7cb9b4dc2c305e01` (client, dist and `bin/Release` identical) |
+| DLL | `0.8.0.0`, md5 `8a18f9f491fac89c6fb26fced4964969` (client, dist and `bin/Release` identical) |
 | Client | Gale profile `Barrk UI - Tester` → `BepInEx/plugins/VikingOS.dll` — **on 0.8.0** |
 | Server | `libs-Tools/DEDICATED-SERVER-TESTBED/profile-vikingos` — **still on 0.7.0. Re-wire before any MP test or it will refuse the client — and trading CANNOT be tested until you do, because the escrow is server-side.** |
 | Package | `HexiumDist/VikingOS_v0.7.1.zip` is the newest zip and is now STALE. No 0.8.0 package has been built. |
@@ -51,6 +51,33 @@ change the ack path, re-derive the duplication argument from scratch — a deliv
 the wrong escrow record is paid out again on the next claim, which is an item duplication bug. That exact
 mistake was written and caught during this session (the ack used to infer its target from the local
 `PartnerId`, which is zero after a reconnect).
+
+**Three defences, at three different distances from the loss.** They are not alternatives and removing any
+one of them puts a real failure back on the table:
+
+1. **The heartbeat** (`PumpHeartbeat`, `PartnerIsLive`) — 2s ping, 6s timeout, plus a peer-list check,
+   because the two fail differently: the peer list is authoritative for a real disconnect but a frozen or
+   mid-crash client lingers in it, which is exactly what the ping catches. Cancels the trade **before**
+   settlement, when nothing has moved and there is nothing to unwind. `Settle` re-checks liveness as its
+   very first act.
+2. **The escrow** (`TradeEscrow`) — for drops that get past the heartbeat. Persisted to `trades.json`
+   before anything is sent onward.
+3. **The client ledger** (`TradeInbox`) — `trade-inbox.json`, the ids of every delivery already applied.
+   Escrow redelivers until acknowledged (at-least-once, chosen deliberately: a dupe is an economy problem,
+   a loss is somebody's evening), and **this is the thing that stops at-least-once actually meaning twice.**
+   Written synchronously, immediately after `AddItem` and before the ack.
+
+**DO NOT reason about item loss using "their profile save will still have it".** That was in an earlier
+draft of the analysis and it is wrong in the case that matters: **most servers run ServerCharacters**, the
+character lives server-side, and a rollback means an admin, downtime and everyone else's progress. Both
+loss and duplication have to be prevented outright rather than corrected afterwards.
+
+**What is STILL not airtight, and should be stated to the user rather than quietly carried:** adding items
+to an inventory and recording that you did are two operations that cannot be made one. Dying between
+`AddItem` returning and `TradeInbox` finishing its file write still duplicates on the next claim. That is
+a few milliseconds inside one call stack, and it no longer includes any of the three realistic cases — a
+lost ack packet, a server restart between ack and `Save()`, or a player who logs off normally minutes
+later — all of which are now covered.
 
 `ChatCommands.cs` was split out of WhisperRpc because `/trade` must survive the server's chat switch while
 `/w` must not: trading is an inventory feature, whisper is chat.
@@ -239,6 +266,15 @@ inventory, so there is no atomic swap to be had and every design that pretends o
 which a disconnect destroys gear. Escrow releases only against an explicit acknowledgement from the
 receiving client, sent only after the goods are demonstrably in an inventory, and naming the escrow record
 with an id that came off the WIRE rather than one inferred from local state. (0.8.0.)
+
+**At-least-once delivery REQUIRES a receiver-side ledger, or it just means twice.** Any retry-until-
+acknowledged channel that moves items has to be paired with a persisted record of what has already been
+applied, written before the acknowledgement. Without one, three ordinary events — a lost ack, a server
+restart, a normal logoff — each produce a duplicate. (`TradeInbox`, 0.8.0.)
+
+**Never assume a bad outcome can be undone by restoring a save.** Most servers run ServerCharacters; the
+character is server-side and a rollback costs an admin, downtime and every other player's progress. Design
+so the bad outcome does not happen, rather than so it can be corrected. (0.8.0.)
 
 **A preset is a complete screen, not a patch.** Loading one resets every element it does not name.
 Anything else and switching between two presets gives you the union of both, and neither is reproducible.
@@ -485,12 +521,20 @@ matches.
   4. Both confirm → items swap. Check quality, durability and crafter name survive, and that a stack
      arrives as the right count.
   5. **Full inventory:** the trade must be refused before anything leaves either pack, not half-completed.
-  6. **The disconnect tests, which are the whole reason the escrow exists.** Alt-F4 one client between the
-     two confirmations and the deposit — the other side must not be left short. Then alt-F4 one client
-     immediately AFTER both confirm, and log back in: the goods must arrive on login. Inspect
-     `config/VikingOS/trades.json` on the server between each step; it should hold the pending records and
+  6. **The heartbeat.** Alt-F4 one client with the window open and nothing confirmed. Within ~6s the
+     survivor's trade must end itself saying the partner disconnected, with **both inventories untouched**.
+     Repeat with one side confirmed. This is the defence that should catch almost every real drop.
+  7. **The disconnect tests that get past it — the whole reason the escrow exists.** Alt-F4 one client
+     between the two confirmations and the deposit: the other side must not be left short. Then alt-F4 one
+     client immediately AFTER both confirm, and log back in — the goods must arrive on login. Inspect
+     `config/VikingOS/trades.json` on the server between each step; it holds the pending records and must
      be EMPTY once both sides have acknowledged.
-  7. Start a trade and have one player simply walk away without confirming: after 90s the depositor's
+  8. **The dupe test, and do this one properly.** Complete a trade, then check the client's
+     `config/VikingOS/trade-inbox.json` names the delivery. Now stop the server, hand-edit `trades.json` to
+     set that record's `collected` back to `false`, restart, and rejoin: the delivery is re-sent and the
+     client must **acknowledge it without adding anything** (trace line: "was already applied"). The record
+     then clears. If items appear a second time, the ledger is not working and nothing else should ship.
+  9. Start a trade and have one player simply walk away without confirming: after 90s the depositor's
      goods are returned via the same claim path (log line on the server, items on next login).
 
 - Then the carried-over list: server `emotes/` sync, oversized-GIF transcode, `vikingos_emotereload`
