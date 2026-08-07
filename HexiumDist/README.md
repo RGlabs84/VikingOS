@@ -228,6 +228,12 @@ A small clock — **your local time, server time, and the in-game day and time o
 
 Beside them, a **compass across the top of the screen**: a sliding tape of the horizon centred on where you are looking, marked with the eight cardinal points and a bearing in degrees, with **north lit** because north is the one you are looking for. It follows the *camera* rather than your body, so it turns with the view instead of lagging a step behind it, and the bearings it gives match the ones on your map.
 
+**And your map pins ride it.** Every pin the map knows about slides along the top of the tape as you turn — your own markers, your death, your bed, the boss stones — and **so does every pin any other mod leaves behind**: portals, shops, quest targets, resource nodes, whatever it is. There is no list of supported mods here and there never needs to be one, because the compass reads *the same pin list the minimap reads*. If it is on your map it is on your compass, including a mod released tomorrow.
+
+**Other players show up too**, as the same small red figure the map uses — anyone sharing their position, moving along the tape as they move. Look towards something and it **names itself underneath**, with how far away it is.
+
+The map's own filter buttons carry across: hide a pin type on the map and it is hidden here as well, so the two can never tell you different things. Set how far away a pin can be and still count, how many can crowd the strip at once, how big the icons are, or turn pins, players and the caption off one at a time.
+
 <!-- SCREENSHOT SLOT — save as shot-compass.png beside this README, then delete these comment markers:
 ![The compass, clock and weight meter across the top of the screen](shot-compass.png)
 -->
@@ -346,6 +352,12 @@ A server also gets **one master switch for the whole chat side**, because chat i
 > **As a player on someone else's server:** nothing to do. VikingOS switches it off on your machine by default.
 >
 > **The rest of KG Marketplace is completely unaffected** — the marketplace, the NPCs, the quests and trading all carry on exactly as they do now. It is only the chat.
+
+> ### ⛔ **HUDCompass** (Neobotics) — **hard incompatibility. Do not run both.**
+>
+> Not a conflict to be configured around: **two compasses is one compass too many.** Both mods draw a heading strip across the top of the screen, both read your map pins onto it, and both expect to own that space — so running the pair gives you two tapes fighting for the same band of screen, two sets of pin icons for the same pins, and two answers to a question that has one.
+>
+> **Pick one and remove the other.** There is nothing to be gained by running the pair. If you would rather keep HUDCompass, switch the VikingOS compass **off** in the configuration and everything else in VikingOS carries on untouched — but leaving both switched on is not a supported arrangement and bug reports from it cannot be acted on.
 
 Checked against, and specifically built to coexist with:
 

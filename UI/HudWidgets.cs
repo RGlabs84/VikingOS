@@ -251,16 +251,31 @@ namespace BarrkUI.UI
             float heading = CurrentHeading();
             string bearing = $"{Mathf.RoundToInt(heading) % 360:000}° {NearestCardinal(heading)}";
 
+            bool marksOn = MarksWanted;
+            bool labelOn = marksOn && Configuration.ConfigManager.hudCompassPinLabel != null
+                                   && Configuration.ConfigManager.hudCompassPinLabel.Value;
+
             float pad = Px(8f, scale);
             float tapeW = Px(230f, scale);
-            float tapeH = Px(22f, scale);
+
+            // The pins get a band of their own along the top of the well rather than sharing the letters'
+            // line. Two things at the same height on the same strip is how a cardinal ends up hidden behind
+            // a portal icon at the exact moment you are steering by it. Pin Size grows the BAND, so bigger
+            // icons take more room instead of spilling into the letters.
+            float pinBand = marksOn ? Px(18f * PinIconScale, scale) : 0f;
+            float tapeH = Px(22f, scale) + pinBand;
 
             // Measured, never guessed - the widget-scale/font-delta trap this whole file was rewritten for.
             Vector2 b = value.CalcSize(new GUIContent(bearing));
             float headH = b.y;
 
+            // The label row is RESERVED whether or not anything is named right now. It is a line that comes
+            // and goes as you turn, and a box that changes height under the cursor is a box you cannot grab.
+            float labelH = labelOn ? key.CalcSize(new GUIContent("Ag")).y : 0f;
+            float labelGap = labelOn ? Px(3f, scale) : 0f;
+
             float w = pad * 2f + Mathf.Max(tapeW, b.x);
-            float h = pad * 2f + headH + Px(4f, scale) + tapeH;
+            float h = pad * 2f + headH + Px(4f, scale) + tapeH + labelGap + labelH;
 
             Rect r = WidgetRect(Configuration.ConfigManager.hudCompassX, Configuration.ConfigManager.hudCompassY, w, h);
             HandleInput(CompassId, ref r,
@@ -277,24 +292,84 @@ namespace BarrkUI.UI
             var tape = new Rect(r.x + pad, headRect.yMax + Px(4f, scale), r.width - pad * 2f, tapeH);
             GiltFrameTheme.DrawInset(tape);
 
-            DrawCompassTape(tape, heading, scale, key);
+            // Bearings are taken from the BODY, not the camera. The tape's centre is where you are looking
+            // and that is the camera's business, but "how far is that portal" is answered from where your
+            // feet are - in third person the two are metres apart, which is a degree or two on a near pin.
+            if (marksOn)
+            {
+                Vector3 origin = Player.m_localPlayer != null ? Player.m_localPlayer.transform.position
+                               : GameCamera.instance != null ? GameCamera.instance.transform.position
+                               : Vector3.zero;
+                CompassPins.Refresh(origin);
+            }
+
+            DrawCompassTape(tape, heading, scale, key, pinBand);
 
             // The centre mark, drawn last so nothing on the tape covers the one line you read it against.
             float mx = tape.center.x;
             GiltFrameTheme.DrawFill(new Rect(mx - 1f, tape.y + 1f, 2f, tape.height - 2f), GiltFrameTheme.GoldBright);
+
+            if (labelOn)
+            {
+                var labelRect = new Rect(r.x + pad, tape.yMax + labelGap, r.width - pad * 2f, labelH);
+                DrawCentreLabel(labelRect, heading, key);
+            }
+        }
+
+        private static float PinIconScale =>
+            Configuration.ConfigManager.hudCompassPinSize != null
+                ? Mathf.Clamp(Configuration.ConfigManager.hudCompassPinSize.Value, 0.4f, 2f) : 1f;
+
+        private static bool MarksWanted =>
+            (Configuration.ConfigManager.hudCompassPins != null && Configuration.ConfigManager.hudCompassPins.Value)
+            || (Configuration.ConfigManager.hudCompassPlayers != null && Configuration.ConfigManager.hudCompassPlayers.Value);
+
+        // Only ONE pin ever names itself: whichever is nearest the centre line. A tape captioning everything
+        // it holds is a tape of overlapping text, and the pin you want named is by definition the one you
+        // have turned to face.
+        private const float LabelWindow = 12f;
+
+        private static void DrawCentreLabel(Rect where, float heading, GUIStyle key)
+        {
+            var marks = CompassPins.Marks;
+
+            int best = -1;
+            float bestOff = LabelWindow;
+
+            // Far to near, so <= lets a nearer mark take an equally-centred one - if two things line up,
+            // the one you are about to walk into is the one worth naming.
+            for (int i = 0; i < marks.Count; i++)
+            {
+                float off = Mathf.Abs(Mathf.DeltaAngle(heading, marks[i].Bearing));
+                if (off <= bestOff)
+                {
+                    bestOff = off;
+                    best = i;
+                }
+            }
+
+            if (best < 0) return;
+
+            CompassPins.Mark m = marks[best];
+            GUI.Label(where, $"{m.Label}  {CompassPins.DistanceText(m.Distance)}", CentredKey(key));
         }
 
         // Ticks and cardinal letters, clipped to the well so a letter half off the end is cut rather than
         // drawn over the frame. A GROUP is safe here in a way it is not everywhere: nothing measured inside
         // it escapes to be hit-tested later, which is exactly the mistake that broke the trade drop zone.
         // Input is handled before this is ever called, in screen space.
-        private static void DrawCompassTape(Rect tape, float heading, float scale, GUIStyle key)
+        private static void DrawCompassTape(Rect tape, float heading, float scale, GUIStyle key, float pinBand)
         {
             GUI.BeginGroup(tape);
             try
             {
                 float pxPerDegree = tape.width / (CompassHalfSweep * 2f);
                 float half = tape.width * 0.5f;
+
+                // The letters and ticks keep the well BELOW the pin band, so growing the band never pushes
+                // a cardinal off its own strip.
+                float lettersTop = pinBand;
+                float lettersH = tape.height - pinBand;
 
                 // Walk whole 15-degree steps across the visible sweep. Stepping in DEGREES rather than in
                 // pixels keeps the marks locked to the world instead of drifting with the widget's width.
@@ -313,7 +388,7 @@ namespace BarrkUI.UI
                         string label = CardinalNames[idx];
 
                         Vector2 size = key.CalcSize(new GUIContent(label));
-                        var at = new Rect(x - size.x * 0.5f, (tape.height - size.y) * 0.5f, size.x, size.y);
+                        var at = new Rect(x - size.x * 0.5f, lettersTop + (lettersH - size.y) * 0.5f, size.x, size.y);
 
                         // North is the one you look for, so it is the one that is lit.
                         Color prev = key.normal.textColor;
@@ -323,12 +398,14 @@ namespace BarrkUI.UI
                     }
                     else
                     {
-                        float tickH = Mathf.Max(2f, tape.height * 0.28f);
+                        float tickH = Mathf.Max(2f, lettersH * 0.28f);
                         GiltFrameTheme.DrawFill(
                             new Rect(x - 0.5f, tape.height - tickH - 2f, 1f, tickH),
                             new Color(GiltFrameTheme.Gold.r, GiltFrameTheme.Gold.g, GiltFrameTheme.Gold.b, 0.55f));
                     }
                 }
+
+                if (pinBand > 0f) DrawPinMarks(heading, pxPerDegree, half, pinBand);
             }
             finally
             {
@@ -337,6 +414,73 @@ namespace BarrkUI.UI
                 // not just the compass.
                 GUI.EndGroup();
             }
+        }
+
+        // Map pins and other players, laid along the top band of the tape. Called from INSIDE the group, so
+        // every rect here is tape-local and a mark half past the end is clipped rather than drawn over the
+        // frame - which is the whole reason the group exists.
+        //
+        // CompassPins hands the list over far-to-near, so the nearest thing is drawn last and wins any
+        // overlap. Two icons at the same bearing is the normal case in a base, not an edge one.
+        private static void DrawPinMarks(float heading, float pxPerDegree, float half, float pinBand)
+        {
+            var marks = CompassPins.Marks;
+            if (marks.Count == 0) return;
+
+            // The BAND was sized from the pin scale, not the icon - so turning the icons up gives them more
+            // room rather than growing them across the cardinal letters the band exists to keep clear.
+            float size = Mathf.Max(6f, pinBand - 2f);
+            Color prev = GUI.color;
+
+            try
+            {
+                for (int i = 0; i < marks.Count; i++)
+                {
+                    CompassPins.Mark m = marks[i];
+
+                    // DeltaAngle rather than a hand-rolled wrap: a pin at 359 degrees seen from a heading of
+                    // 1 is two degrees to your LEFT, and the arithmetic that gets that wrong puts it off the
+                    // far end of the tape.
+                    float rel = Mathf.DeltaAngle(heading, m.Bearing);
+                    if (Mathf.Abs(rel) > CompassHalfSweep + 5f) continue;
+
+                    float x = half + rel * pxPerDegree;
+                    var at = new Rect(x - size * 0.5f, (pinBand - size) * 0.5f + 1f, size, size);
+
+                    // The tint is decided in CompassPins, next to the vanilla code it copies - grey for a
+                    // pin off somebody else's shared map, faded for one already ticked off.
+                    if (m.Icon != null)
+                    {
+                        // DrawTextureWithTexCoords honours GUI.color, so the sprite is tinted from here.
+                        GUI.color = m.Tint;
+                        DrawSprite(at, m.Icon);
+                    }
+                    else
+                    {
+                        // DrawDot sets and restores GUI.color ITSELF, so an outer tint would be thrown away
+                        // - the colour has to travel in the one it is handed.
+                        Color c = m.Player ? new Color(0.85f, 0.25f, 0.20f, 0.95f) : GiltFrameTheme.Gold;
+                        GiltFrameTheme.DrawDot(at, new Color(c.r * m.Tint.r, c.g * m.Tint.g, c.b * m.Tint.b, c.a * m.Tint.a));
+                    }
+                }
+            }
+            finally
+            {
+                GUI.color = prev;
+            }
+        }
+
+        // Sprite.texture is the whole atlas PAGE, not this sprite's region of it - drawing it directly
+        // renders every icon in the atlas squashed into the rect. Map pin sprites are atlased like item
+        // icons are, so the sprite's own textureRect has to be converted to normalised UVs.
+        private static void DrawSprite(Rect r, Sprite sprite)
+        {
+            Texture2D tex = sprite.texture;
+            if (tex == null) return;
+
+            Rect tr = sprite.textureRect;
+            GUI.DrawTextureWithTexCoords(r, tex,
+                new Rect(tr.x / tex.width, tr.y / tex.height, tr.width / tex.width, tr.height / tex.height));
         }
 
         // Degrees clockwise from north (+Z), 0-360.
@@ -358,7 +502,11 @@ namespace BarrkUI.UI
             return CardinalNames[(idx + 8) % 8];
         }
 
+        // Two slots, not one: the compass centres BOTH its bearing (Value) and its pin caption (Key) in the
+        // same frame, and a single-slot cache asked for two different sources rebuilds a GUIStyle on every
+        // call - an allocation per widget per event, forever.
         private static GUIStyle _centred, _centredSource;
+        private static GUIStyle _centredKey, _centredKeySource;
 
         private static GUIStyle CentredValue(GUIStyle source)
         {
@@ -367,6 +515,27 @@ namespace BarrkUI.UI
             _centredSource = source;
             _centred = new GUIStyle(source) { alignment = TextAnchor.MiddleCenter };
             return _centred;
+        }
+
+        // The compass caption, and the ONE style in this file that draws text somebody else wrote: a map pin
+        // carries whatever name it was given, by another player on a shared map or by another mod. Every
+        // theme style has richText on, so markup in that name would be OBEYED - a pin called
+        // "<size=200>x</size>" would resize the caption out of its reserved row and push the widget's
+        // measured height out from under it. Off here, and the angle brackets simply print.
+        private static GUIStyle CentredKey(GUIStyle source)
+        {
+            if (_centredKey != null && ReferenceEquals(_centredKeySource, source)) return _centredKey;
+
+            _centredKeySource = source;
+            // Clipped rather than Overflow for the same reason: this row is the one whose width is not
+            // measured from its own contents, because the contents are a name of unknown length.
+            _centredKey = new GUIStyle(source)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                richText = false,
+                clipping = TextClipping.Clip
+            };
+            return _centredKey;
         }
 
         // ---- styles ----------------------------------------------------------------------------------

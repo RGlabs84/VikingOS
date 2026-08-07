@@ -1,14 +1,21 @@
 # HANDOFF — VikingOS
 
-**Last written 2026-08-06, at the end of the session that built 0.8.1 and 0.8.2.**
+**Last written 2026-08-07, at the end of the session that built 0.9.1.**
 Read this first. Rewrite it at wrap-up.
+
+> ⚠️ **THIS FILE SKIPS 0.9.0.** It was last rewritten for 0.8.2; the 0.9.0 session shipped four frame
+> styles, the compass, per-style text sizes, the colour set and the config reorganisation **without
+> updating this file**. The commit message on `185a243` is the only prose account of that release and is
+> worth reading in full — `git show 185a243`. Everything below 0.9.1 is 0.8.x-era and still true unless
+> the 0.9.x sections say otherwise.
 
 ---
 
 ## Where things stand
 
-**v0.8.2 is built, packaged, deployed to the client and mirrored to the server. NONE of 0.8.1 or 0.8.2
-has been run in game** — the gilt sweep, the F10 change and the button-bar sizing are all unverified.
+**v0.9.1 is built and verified in the assembly. It has NOT been deployed, packaged or run in game.**
+Neither has 0.9.0 — the frames, the compass, the per-style text sizes and the colour set have never been
+seen working. **That is now two releases of unverified UI work stacked on each other.**
 
 **Of the three 0.8.0 features, TRADING's settlement path is tested and passing** — `vikingos_tradetest`,
 32 checks, which found and fixed one real bug on its first run. **Presets passed in game. Whisper has a
@@ -17,15 +24,79 @@ second client that does not exist.
 
 | | |
 |---|---|
-| Version | `0.8.2` |
-| DLL | `0.8.2.0`, md5 `fc7b0cbb59c99765728c2e0944bd64e5` — **client, dist, server and `bin/Release` identical.** |
-| Client | Gale profile `Barrk UI - Tester` → `BepInEx/plugins/VikingOS.dll` — **on 0.8.2** |
-| Server | `profile-vikingos` — **STOPPED, wired to 0.8.2.** Mirrors **76 mods / 78 dlls** (the Gale profile has been switched almost fully on since the 21-mod wire earlier the same day — the script mirrors whatever is live the moment it runs). Last clean stop verified by artefact (db written 11:12:25, `.db.old` rotated, world byte-identical after). Doorstop points here. |
-| Package | **`HexiumDist/VikingOS_v0.8.2.zip`** (4.73 MB), forward-slash entries, dll 0.8.2.0. Older 0.8.x zips deleted so there is one truth on disk. |
-| Docs | README and CHANGELOG updated to 0.8.2. **Every CHANGELOG heading is now `— Closed Beta`**, by instruction; 0.7.x used to say "Selective Beta". |
-| Git | **[RGlabs84/VikingOS](https://github.com/RGlabs84/VikingOS) — PRIVATE.** Tags `v0.7.0` and `v0.7.1`. **0.8.1 and 0.8.2 are committed and pushed** — `efdfaca` on `master`, working tree clean. Not tagged. |
+| Version | `0.9.1` — bumped in the three places that must agree: `Plugin.PluginVersion`, csproj `<Version>`, `HexiumDist/manifest.json` |
+| DLL | `0.9.1.0`, md5 `93406e81ee7c5b3c03ed316c279cb927` — **`bin/Release` and `HexiumDist/plugins` identical. The two Gale profiles are still on 0.9.0 and the server is still wired to 0.8.2.** |
+| Client | Gale profile `Barrk UI - Tester` → `BepInEx/plugins/VikingOS.dll` — **on 0.9.0, NOT 0.9.1.** A second profile also carries it: `Wonderland Client` → `BepInEx/plugins/VikingOS_BETA/VikingOS.dll`, also 0.9.0. That one is not described anywhere else in this file — **find out what server it plays on before bumping it**, because `MinimumRequiredVersion` locks it out of anything running an older build. |
+| Server | `profile-vikingos` — **STOPPED, wired to 0.8.2 and therefore two releases behind the client.** Mirrors **76 mods / 78 dlls** (the script mirrors whatever is live in the Gale profile the moment it runs). Doorstop points here. |
+| Package | **No 0.9.x zip exists.** The last one on disk is `HexiumDist/VikingOS_v0.8.2.zip`. |
+| Docs | README and CHANGELOG updated to 0.9.1. **0.9.1's CHANGELOG heading is `— Start of public beta`**, by instruction, and it is the first heading that is not `— Closed Beta`; 0.7.x used to say "Selective Beta". The README badge and callout already said "Open Beta" and needed no change. |
+| Git | **[RGlabs84/VikingOS](https://github.com/RGlabs84/VikingOS) — PRIVATE.** Tags `v0.7.0` and `v0.7.1`. **0.9.0 is committed and pushed** — `185a243` on `master`. **0.9.1 is UNCOMMITTED at the time of writing.** |
 | Thunderstore name | `VikingOS_BETA` (in `manifest.json`) — the package identity; renaming it would create a separate listing |
 | Test server | **stopped.** World `VikingDedi`, port 2486, password `barrktest` |
+
+### 0.9.1 — the compass reads the map (2026-08-07). UNTESTED in game.
+
+Instruction: *"update the hud compass to read and show map pins, including all custom maps pins from
+tortalportal or any other mod that would leave a map pin, also should be able to see other players little
+red guy there"*.
+
+**THE WHOLE FEATURE RESTS ON ONE FACT: every pin in the game is in `Minimap.m_pins`.** `Minimap.AddPin` is
+the only public way to make a pin and its last act is `m_pins.Add` (decompile 48581) — so TortalPortal's
+portals, KG Marketplace's NPCs and anything written next year are already in that list before we look. **A
+per-mod support list would be pure liability here** and `UI/CompassPins.cs` says so at the top: read the
+list the minimap reads, and "on the map" and "on the compass" cannot drift apart.
+
+**Other players cost nothing extra for the same reason.** `Minimap.UpdatePlayerPins` calls
+`GetOtherPublicPlayers` and feeds each one through `AddPin` as `PinType.Player` (47781), so the red figures
+are ordinary `m_pins` entries carrying the map's own sprite and the player's already-censored name,
+already restricted to those sharing their position and already smoothed towards their last known spot.
+**Reading the peer list directly would have been more code AND less correct** — the compass would then have
+its own opinion about where someone is.
+
+`m_pins` is private, so `CompassPins` is reflection (`AccessTools.Field`), re-read each refresh rather than
+cached: a cached `List` reference outlives the `Minimap` it came from across a world change. Three fields:
+`m_pins`, `m_visibleIconTypes` (the map's filter buttons — a type hidden on the map is hidden here) and
+`m_sharedMapDataFade` (shared-map pins are drawn only while that overlay is up, and grey when it is, which
+is mirrored exactly). A missing `m_pins` sets `_broken`, logs one FEATURE-HEALTH line and **leaves the
+compass working as a compass** — a game update costs the player their pins, not their heading.
+
+Rebuilt at **10 Hz**, and the marks store an **ABSOLUTE** bearing with the view's heading subtracted at
+draw time — so a mark slides under the centre line at the frame rate while the list behind it is cheap.
+
+**The pin limit is applied by distance rank across the WHOLE map, not across what is in front of you.**
+Culling by what is on screen would mean the tape's contents changed as you turned, and a compass whose
+readings depend on which way you are already facing is worse than none.
+
+**Layout, and why it is shaped this way:**
+- Pins get a **band of their own** along the top of the well. Sharing the letters' line is how a cardinal
+  ends up hidden behind a portal icon at the moment you are steering by it. `Compass Pin Size` grows the
+  **band**, not just the icon, so turning it up never spills into the letters.
+- **The caption row is reserved whether or not anything is named.** It comes and goes as you turn, and a
+  box that changes height under the cursor is a box you cannot grab — the same rule the chat button bar
+  learned in 0.8.1.
+- Only the mark nearest the centre gets named, within 12°.
+
+**`CentredKey` is the one style in `HudWidgets` with `richText = false`, and that is deliberate.** It draws
+text somebody ELSE wrote — a pin name off a shared map or out of another mod. Every `GiltFrameTheme` style
+has `richText` on, so a pin called `<size=200>x</size>` would be obeyed and would push the caption out of
+the row whose height was measured before it was known. Clipped rather than Overflow for the matching
+reason: it is the one row whose width is not derived from its own contents.
+
+**`GiltFrameTheme.DrawDot` sets and restores `GUI.color` ITSELF**, so an outer tint is thrown away — the
+fallback dot (drawn only for a pin whose type has no sprite) has the fade multiplied into the colour it is
+handed. The sprite path tints through `GUI.color` normally, because `DrawTextureWithTexCoords` honours it.
+
+**Six new settings** in `6 - HUD Widgets`: `Compass Map Pins`, `Compass Players`, `Compass Pin Names`,
+`Compass Pin Range` (0 = no limit), `Compass Pin Limit` (24), `Compass Pin Size`. **All six are in
+`PresetEntries`** — whether the strip carries pin icons is part of what a saved screen looks like.
+
+**HUDCompass (Neobotics) is marked a HARD incompatibility in the README and CHANGELOG**, by instruction:
+both mods draw a heading strip with map pins across the top of the screen. **Nothing in the code detects
+it** — that was not asked for and was not added; a player running both gets two compasses and no warning
+beyond the README. **The runtime check is owed for 0.9.2 — see item 0 of "The next thing".**
+
+**What has NOT been done for 0.9.1:** not deployed to either Gale profile, not packaged, not mirrored to
+the server, not committed. The state table above is the truth on disk.
 
 ### ⚠️ A text-encoding accident nearly shipped in 0.8.2 — read the standing rule
 
@@ -148,6 +219,28 @@ first behaviour change since 0.6.7, and it touches only the share box's placemen
   internal churn is gone; nobody outside has seen any of it.
 
 ### The next thing
+
+**0. OWED FOR 0.9.2 — detect HUDCompass (Neobotics) in code.** 0.9.1 marks it a hard incompatibility in
+the README and the CHANGELOG and **does nothing about it at runtime**, which was the right scope for that
+session and is not the right place to leave it. A player running both gets two heading strips with the
+same pins on them, across the same band of screen, and **nothing on screen says which mod either belongs
+to** — that is a bug report about VikingOS drawing twice, and it will be a confusing one.
+
+What it should do, in `Compat/`, on the `KgChatOverride` pattern:
+- Find it, log **one** FEATURE-HEALTH line naming both mods and saying to pick one, and — the part worth
+  arguing about — **consider standing our own compass down rather than theirs**. Suppressing another mod's
+  feature is what `KgChatOverride` does, but that is licensed by *"KG Chat dies, KG Marketplace lives"*,
+  which was a decision about a mod whose rest we need. There is no equivalent here: HUDCompass is a
+  compass and nothing else, so switching it off is switching the whole mod off, and a mod the player
+  deliberately installed should not be silently disabled by ours. **Standing our own down is the polite
+  default and leaves the player's own choice standing.**
+- **Do not resolve it in `Awake`.** Plugin load order is not ours to assume — `Chainloader.PluginInfos` is
+  the honest source and it is not fully populated until every plugin has loaded. `KgChatOverride` already
+  had to solve exactly this and its comment (line 54) says why `AccessTools.TypeByName` can search a set
+  of assemblies that does not yet include the one you want. Copy the timing, not just the shape.
+- **The GUID is NOT KNOWN and must not be guessed.** Read it out of HUDCompass's own `manifest.json` or
+  its `BepInPlugin` attribute before writing the string. A wrong GUID is a check that silently never fires,
+  which is worse than no check because it looks like it is working.
 
 **1. Run 0.8.1 and 0.8.2 in game. Nothing in either has been seen working.** Four things to look at, all
 quick:

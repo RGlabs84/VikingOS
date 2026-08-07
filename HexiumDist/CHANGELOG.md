@@ -1,5 +1,20 @@
 # Changelog — VikingOS
 
+## [0.9.1] — Start of public beta
+
+### ✨ Added
+- **The compass shows your map pins.** Every pin the map knows about now slides along the top of the compass tape as you turn — your own markers, your death, your bed and the boss stones — and **so does every pin any other mod leaves behind**, portals, shops, quest targets and resource nodes alike. There is no list of supported mods and there never needs to be one: the compass reads *the same pin list the minimap reads*, so if it is on your map it is on your compass, including pins from a mod released tomorrow.
+- **Other players appear on it too**, as the same small red figure the map uses — anyone sharing their position, moving along the tape as they move.
+- **Whatever you have turned to face names itself** underneath the compass, with how far away it is. Only the mark nearest the centre line is named; a caption on every pin would be a row of overlapping text.
+- **The map's own pin filters carry across.** Hide a pin type with the map's filter buttons and it is hidden on the compass as well, so the two can never tell you different things. Pins ticked off as visited are shown faded rather than removed — they are still landmarks. Pins that came in on somebody else's shared map appear only while you are actually looking at shared map data, greyed exactly as the map greys them.
+- **Six new settings**, under HUD Widgets: map pins and players can be turned off one at a time, the caption can be turned off, and you can set how far away a pin can be and still count, how many pins may crowd the strip at once, and how big the icons are.
+
+### 🔧 Changed
+- The compass strip is a little taller when pins are shown, so the icons get a band of their own and never sit on top of a cardinal letter.
+
+### ⚠️ Compatibility
+- **HUDCompass (Neobotics) is now a hard incompatibility — do not run both.** Both mods draw a heading strip with your map pins on it across the top of the screen, so the pair gives you two compasses fighting over the same band. Pick one. If you would rather keep HUDCompass, switch the VikingOS compass off in the configuration and the rest of VikingOS is unaffected.
+
 ## [0.9.0] — Closed Beta
 
 ### ✨ Added

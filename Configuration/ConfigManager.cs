@@ -35,7 +35,7 @@ namespace BarrkUI.Configuration
         //   3 - Theme Colours    what colour everything is          <- "this is too dark / too bright"
         //   4 - Text Sizes       how big each kind of text is       <- "not one size cascades here"
         //   5 - Chat             the chat overhaul
-        //   6 - HUD Widgets      clock, weight, compass
+        //   6 - HUD Widgets      clock, weight, compass, and what the compass points at
         //   7 - Layout           how the layout editor behaves
         //   8 - Window Positions where VikingOS's own windows sit
         //   9 - Compatibility    other mods
@@ -162,6 +162,15 @@ namespace BarrkUI.Configuration
         public static ConfigEntry<float> hudClockScale;
         public static ConfigEntry<float> hudWeightScale;
         public static ConfigEntry<float> hudCompassScale;
+
+        // What the compass points at besides north. Read straight off the minimap's own pin list, so these
+        // switches govern every mod's pins as well as vanilla's - see CompassPins.
+        public static ConfigEntry<bool> hudCompassPins;
+        public static ConfigEntry<bool> hudCompassPlayers;
+        public static ConfigEntry<bool> hudCompassPinLabel;
+        public static ConfigEntry<float> hudCompassPinRange;
+        public static ConfigEntry<int> hudCompassPinLimit;
+        public static ConfigEntry<float> hudCompassPinSize;
 
         // The item-share box. NEGATIVE means "never moved", and an unmoved box docks itself.
         public static ConfigEntry<float> shareBoxX;
@@ -336,6 +345,24 @@ namespace BarrkUI.Configuration
 
             hudCompass = BindLocal(config, "6 - HUD Widgets", "Compass", true,
                 "A compass across the top of the screen: a sliding tape of the horizon centred on where you are looking, with the eight cardinal points and a bearing in degrees. North is lit, because north is the one you look for. It reads the CAMERA rather than your body, so it turns with the view rather than lagging behind it, and its bearings match the map's. Drag it anywhere while the cursor is free, and drag the corner grip to resize. Hides with the HUD (Ctrl+F3).");
+
+            hudCompassPins = BindLocal(config, "6 - HUD Widgets", "Compass Map Pins", true,
+                "Show your map pins on the compass. Every pin the map knows about appears, whoever made it - your own markers, your death and your bed, boss stones, and the pins any other mod leaves behind, portals and shops included. A pin type you have hidden with the map's filter buttons is hidden here too, so the compass and the map always agree.");
+
+            hudCompassPlayers = BindLocal(config, "6 - HUD Widgets", "Compass Players", true,
+                "Show other players on the compass, as the same small red figure the map uses. Only players sharing their position appear, exactly as on the map.");
+
+            hudCompassPinLabel = BindLocal(config, "6 - HUD Widgets", "Compass Pin Names", true,
+                "Name whatever you have turned to face, underneath the compass, with how far away it is. Only the mark nearest the centre line is named - a caption on every pin would be a row of overlapping text.");
+
+            hudCompassPinRange = BindLocalRanged(config, "6 - HUD Widgets", "Compass Pin Range", 0f,
+                "How far away a pin can be and still show on the compass, in metres. 0 means no limit. Raise it to steer towards something across the map; lower it to clear the clutter of a busy base.", 0f, 10000f);
+
+            hudCompassPinLimit = BindLocalRangedInt(config, "6 - HUD Widgets", "Compass Pin Limit", 24,
+                "The most pins the compass will show at once. The nearest ones win, counted across the whole map rather than across what is in front of you - so the marks do not change as you turn.", 1, 100);
+
+            hudCompassPinSize = BindLocalRanged(config, "6 - HUD Widgets", "Compass Pin Size", 1f,
+                "How big the pin icons are on the compass, relative to the strip they sit in.", 0.4f, 2f);
 
             hudClockX = BindLocal(config, "8 - Window Positions", "Clock X",
                 Legacy("10 - Window Positions", "Clock X", 0.45f),
@@ -514,6 +541,10 @@ namespace BarrkUI.Configuration
         // decide how every VikingOS window draws. A preset that restored only layout.json would move the
         // panels and leave those exactly where they were, which reads as a preset that half worked.
         //
+        // 0.9.1 adds what the compass points at - map pins, players, the caption, their range, count and
+        // size. They are here for the same reason the compass's own switch is: whether the strip carries a
+        // row of pin icons is part of what a saved screen LOOKS like, not a rule about how the mod behaves.
+        //
         // 0.9.0 adds the compass and the whole colour/size set. THE FRAME STYLE TRAVELS WITH A PRESET and
         // the frame TOGGLES do not: which carving you chose is part of what a saved screen looks like, while
         // "ornate frames off entirely" is closer to a behaviour switch, and a preset that silently turned
@@ -536,6 +567,8 @@ namespace BarrkUI.Configuration
                 hudClock, hudWeight, hudCompass,
                 hudClockX, hudClockY, hudWeightX, hudWeightY, hudCompassX, hudCompassY,
                 hudClockScale, hudWeightScale, hudCompassScale,
+                hudCompassPins, hudCompassPlayers, hudCompassPinLabel,
+                hudCompassPinRange, hudCompassPinLimit, hudCompassPinSize,
                 shareBoxX, shareBoxY,
                 layoutMenuX, layoutMenuY,
                 tradeWindowX, tradeWindowY,
