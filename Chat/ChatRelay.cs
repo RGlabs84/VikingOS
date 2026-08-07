@@ -69,19 +69,61 @@ namespace BarrkUI.ChatOverhaul
 
         // ---- the transcript ------------------------------------------------------------------------------
 
-        // The last few message ids seen, so a message caught by both hooks is written once. Small and
-        // ring-buffered: ids are monotonic per sender, so anything old enough to fall out can never come
-        // back round.
-        private const int SeenCapacity = 128;
-        private static readonly Queue<long> _seenOrder = new Queue<long>();
-        private static readonly HashSet<long> _seen = new HashSet<long>();
+        // ⚠️ DEDUPED ON THE MESSAGE, NOT ON THE PACKET, AND THE DIFFERENCE IS THE WHOLE BUG.
+        //
+        // This used to key on data.m_msgID, on the reasoning that a message caught by both hooks is one
+        // packet seen twice. That is true, and it is not the only way a line arrives twice.
+        // CheckPermissionsAndSendChatMessageRPCsAsync (34582) addresses a shout to each PLAYER in
+        // GetPlayerList() ONE AT A TIME, so one thing you typed becomes N separate InvokeRoutedRPC calls
+        // with N different msgIDs. On your own client the packet to yourself is handled locally
+        // (HandleRoutedRPC) and the packet to everyone else goes out (RouteRPC) - two sightings, two ids,
+        // and a per-packet key cannot collapse them because they really are two different packets.
+        //
+        // FOUND ONLY BY THE FIRST TWO-CLIENT TEST (2026-08-07), and it could not have been found any other
+        // way: alone, you are the only recipient, RouteRPC is never called, and exactly one line is written.
+        // Every solo transcript in this project is clean for that reason. It scaled with headcount - the
+        // tester's own lines appeared twice with two players and would have appeared three times with three,
+        // while the other player's lines were always correct, because a receiver only ever sees the one
+        // packet addressed to it.
+        //
+        // The key is therefore what a human would call the same message - sender, channel and text - held
+        // for a SHORT window. The window has to be short enough that deliberately sending the same word
+        // twice still logs twice, and long enough to cover one fan-out; the fan-out is a single call chain,
+        // so sub-second is generous either way. Time rather than frame count because that method is async
+        // and its awaits can straddle a frame boundary.
+        private const float SameMessageWindow = 0.75f;
+        private const int SeenCapacity = 256;
 
-        private static bool FirstSighting(long msgId)
+        private static readonly Dictionary<string, float> _seen = new Dictionary<string, float>();
+        private static float _nextSeenSweep;
+
+        private static bool FirstSighting(string key)
         {
-            if (!_seen.Add(msgId)) return false;
+            float now = Time.unscaledTime;
 
-            _seenOrder.Enqueue(msgId);
-            if (_seenOrder.Count > SeenCapacity) _seen.Remove(_seenOrder.Dequeue());
+            if (_seen.TryGetValue(key, out float last) && now - last < SameMessageWindow)
+            {
+                // Refresh, so a fan-out across many players cannot age out mid-fan and let the tail through.
+                _seen[key] = now;
+                return false;
+            }
+
+            _seen[key] = now;
+
+            // Swept on a timer rather than per call: this runs on every routed RPC, and the dictionary only
+            // grows while people are talking. Anything older than the window can never suppress anything.
+            if (now >= _nextSeenSweep || _seen.Count > SeenCapacity)
+            {
+                _nextSeenSweep = now + 5f;
+
+                var stale = new List<string>();
+                foreach (KeyValuePair<string, float> kv in _seen)
+                {
+                    if (now - kv.Value >= SameMessageWindow) stale.Add(kv.Key);
+                }
+                foreach (string k in stale) _seen.Remove(k);
+            }
+
             return true;
         }
 
@@ -106,13 +148,27 @@ namespace BarrkUI.ChatOverhaul
 
             try
             {
-                if (!FirstSighting(data.m_msgID)) return;
-
                 bool share = data.m_methodHash == ItemShareHash;
-                if (TryReadChat(data.m_parameters, out int type, out string name, out string id, out string text))
-                {
-                    Append(type, name, id, text, share);
-                }
+
+                // Read BEFORE the dedupe now, because the key is made of what was said. Cheap - four reads
+                // off a buffer that is already in hand - and bounded by how fast people can type.
+                if (!TryReadChat(data.m_parameters, out int type, out string name, out string id, out string text)) return;
+
+                // Keyed on the platform id first: two players can pick the same display name, and the id is
+                // the only part of this that is actually theirs. The fields are joined on U+0001, a control
+                // character no chat message can contain, so a name ending in the next field's opening
+                // characters cannot forge a collision. Spelled as an escape, never typed: this file stays
+                // pure ASCII on disk (see the encoding rule in HANDOFF.md).
+                string key = string.Join("\u0001",
+                    id ?? string.Empty,
+                    name ?? string.Empty,
+                    type.ToString(CultureInfo.InvariantCulture),
+                    share ? "item" : "text",
+                    text ?? string.Empty);
+
+                if (!FirstSighting(key)) return;
+
+                Append(type, name, id, text, share);
             }
             catch (Exception ex)
             {

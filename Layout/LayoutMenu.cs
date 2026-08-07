@@ -316,6 +316,9 @@ namespace BarrkUI.Layout
             // ---- preset row --------------------------------------------------------------------------
             y = DrawPresetRow(new Rect(body.x, y, body.width, rowH), rowH, gap);
 
+            // ---- frame row ---------------------------------------------------------------------------
+            y = DrawFrameRow(new Rect(body.x, y, body.width, rowH), rowH, gap);
+
             // ---- element list ------------------------------------------------------------------------
             //
             // The notice is measured and its height reserved BEFORE the list is sized, rather than being
@@ -343,6 +346,76 @@ namespace BarrkUI.Layout
             GiltFrameTheme.DrawShadowed(GiltFrameTheme.FooterLine(win),
                 $"Drag to move  ·  gold corners resize  ·  red borders move a whole panel  ·  click empty space to deselect  ·  {ConfigManager.layoutEditorKey.Value} closes",
                 GiltFrameTheme.Footer);
+        }
+
+        // ---- the frame picker --------------------------------------------------------------------------
+        //
+        // IN THE MENU AS WELL AS IN THE CONFIG, because a frame is the one setting whose whole value is
+        // seeing it. Reading "Serpent" in a list of twenty entries tells you nothing; clicking through four
+        // of them while the window you are clicking in wears each one tells you everything, and the window
+        // repaints in the new carving on the very next frame.
+        //
+        // Same arrows-and-a-name idiom as the preset row directly above it, on purpose: they are the same
+        // gesture (step through a short list of named things), so they should not be two different controls.
+        private static readonly FrameStyle[] FrameStyles =
+        {
+            FrameStyle.Gilt, FrameStyle.Runic, FrameStyle.Serpent, FrameStyle.Ironbound
+        };
+
+        private static readonly string[] FrameBlurbs =
+        {
+            "polished rails, acanthus corners",
+            "chiselled band, cut bind-runes",
+            "braided strands, beast heads",
+            "riveted straps, shield boss"
+        };
+
+        private static float DrawFrameRow(Rect area, float rowH, float gap)
+        {
+            if (ConfigManager.frameStyle == null) return area.y;
+
+            float labelW = GiltFrameTheme.S(56f);
+            float arrowW = GiltFrameTheme.S(26f);
+            float small = GiltFrameTheme.S(4f);
+
+            GUI.Label(new Rect(area.x, area.y, labelW, rowH), "Frame", GiltFrameTheme.Header);
+
+            float x = area.x + labelW;
+
+            int index = System.Array.IndexOf(FrameStyles, ConfigManager.frameStyle.Value);
+            if (index < 0) index = 0;
+
+            if (GUI.Button(new Rect(x, area.y, arrowW, rowH), "◀", GiltFrameTheme.Button))
+            {
+                Step(index, -1);
+            }
+            x += arrowW + small;
+
+            // The name and what it looks like, because "Ironbound" is a word and not a picture. Written into
+            // the button itself so the whole plate is the target rather than a label beside a small arrow.
+            float nameW = area.xMax - x - arrowW - small;
+            string label = $"{FrameStyles[index]}  -  {FrameBlurbs[index]}";
+
+            if (GUI.Button(new Rect(x, area.y, nameW, rowH), label, GiltFrameTheme.Button))
+            {
+                Step(index, 1);   // clicking the plate walks forward, so the common case is one target
+            }
+            x += nameW + small;
+
+            if (GUI.Button(new Rect(x, area.y, arrowW, rowH), "▶", GiltFrameTheme.Button))
+            {
+                Step(index, 1);
+            }
+
+            return area.y + rowH + gap;
+        }
+
+        // Wraps both ways, so the list has no ends to get stuck against. Written to config on the click,
+        // which is safe here in a way it is not during a drag: this is one discrete act, not sixty a second.
+        private static void Step(int index, int by)
+        {
+            int next = ((index + by) % FrameStyles.Length + FrameStyles.Length) % FrameStyles.Length;
+            ConfigManager.frameStyle.Value = FrameStyles[next];
         }
 
         // Returns the y the next section starts at, because the row is one line tall or two depending on

@@ -30,6 +30,7 @@ namespace BarrkUI.UI
 
         private const int ClockId = 1;
         private const int WeightId = 2;
+        private const int CompassId = 3;
 
         public const float MinScale = 0.5f;
         public const float MaxScale = 3f;
@@ -64,12 +65,14 @@ namespace BarrkUI.UI
 
                 bool clockOn = Configuration.ConfigManager.hudClock != null && Configuration.ConfigManager.hudClock.Value;
                 bool weightOn = Configuration.ConfigManager.hudWeight != null && Configuration.ConfigManager.hudWeight.Value;
-                if (!clockOn && !weightOn) return;
+                bool compassOn = Configuration.ConfigManager.hudCompass != null && Configuration.ConfigManager.hudCompass.Value;
+                if (!clockOn && !weightOn && !compassOn) return;
 
                 Configuration.ConfigManager.ApplyTheme();
 
                 if (clockOn) DrawClock();
                 if (weightOn) DrawWeight();
+                if (compassOn) DrawCompass();
             }
             catch (Exception ex)
             {
@@ -218,6 +221,152 @@ namespace BarrkUI.UI
                 Color c = over ? new Color(0.85f, 0.25f, 0.20f, 0.95f) : GiltFrameTheme.Gold;
                 GiltFrameTheme.DrawFill(new Rect(barRect.x + 1f, barRect.y + 1f, (barRect.width - 2f) * fill, barRect.height - 2f), c);
             }
+        }
+
+        // ---- the compass -----------------------------------------------------------------------------
+        //
+        // A sliding tape rather than a rose, because a rose answers "which way is north" and a tape answers
+        // "which way am I going and what is off to my left", which is the question you have while walking.
+        // The centre of the tape is where you are facing; everything else slides past it.
+        //
+        // NORTH IS +Z. Valheim's world is laid out that way and its own minimap agrees, so a bearing here
+        // reads the same as a map pin's - if the two disagreed the compass would be worse than none.
+        //
+        // Reads the CAMERA, not the player. In third person the two differ while the camera swings round,
+        // and a compass that pointed where your body was aimed rather than where you are looking would lag
+        // the view every time you turned.
+
+        private static readonly string[] CardinalNames = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+
+        // How much of the horizon the tape shows, each side of centre. 90 means the strip spans a full half
+        // turn, so two cardinals are always visible and the thing never looks empty.
+        private const float CompassHalfSweep = 90f;
+
+        private static void DrawCompass()
+        {
+            float scale = ScaleOf(CompassId, Configuration.ConfigManager.hudCompassScale);
+            GUIStyle key = KeyStyle(scale);
+            GUIStyle value = ValueStyle(scale);
+
+            float heading = CurrentHeading();
+            string bearing = $"{Mathf.RoundToInt(heading) % 360:000}° {NearestCardinal(heading)}";
+
+            float pad = Px(8f, scale);
+            float tapeW = Px(230f, scale);
+            float tapeH = Px(22f, scale);
+
+            // Measured, never guessed - the widget-scale/font-delta trap this whole file was rewritten for.
+            Vector2 b = value.CalcSize(new GUIContent(bearing));
+            float headH = b.y;
+
+            float w = pad * 2f + Mathf.Max(tapeW, b.x);
+            float h = pad * 2f + headH + Px(4f, scale) + tapeH;
+
+            Rect r = WidgetRect(Configuration.ConfigManager.hudCompassX, Configuration.ConfigManager.hudCompassY, w, h);
+            HandleInput(CompassId, ref r,
+                Configuration.ConfigManager.hudCompassX, Configuration.ConfigManager.hudCompassY,
+                Configuration.ConfigManager.hudCompassScale, w / Mathf.Max(0.01f, scale));
+
+            DrawShell(r, scale);
+
+            // The bearing readout, centred over the tape.
+            var headRect = new Rect(r.x + pad, r.y + pad, r.width - pad * 2f, headH);
+            GUIStyle centred = CentredValue(value);
+            GUI.Label(headRect, bearing, centred);
+
+            var tape = new Rect(r.x + pad, headRect.yMax + Px(4f, scale), r.width - pad * 2f, tapeH);
+            GiltFrameTheme.DrawInset(tape);
+
+            DrawCompassTape(tape, heading, scale, key);
+
+            // The centre mark, drawn last so nothing on the tape covers the one line you read it against.
+            float mx = tape.center.x;
+            GiltFrameTheme.DrawFill(new Rect(mx - 1f, tape.y + 1f, 2f, tape.height - 2f), GiltFrameTheme.GoldBright);
+        }
+
+        // Ticks and cardinal letters, clipped to the well so a letter half off the end is cut rather than
+        // drawn over the frame. A GROUP is safe here in a way it is not everywhere: nothing measured inside
+        // it escapes to be hit-tested later, which is exactly the mistake that broke the trade drop zone.
+        // Input is handled before this is ever called, in screen space.
+        private static void DrawCompassTape(Rect tape, float heading, float scale, GUIStyle key)
+        {
+            GUI.BeginGroup(tape);
+            try
+            {
+                float pxPerDegree = tape.width / (CompassHalfSweep * 2f);
+                float half = tape.width * 0.5f;
+
+                // Walk whole 15-degree steps across the visible sweep. Stepping in DEGREES rather than in
+                // pixels keeps the marks locked to the world instead of drifting with the widget's width.
+                int first = Mathf.CeilToInt((heading - CompassHalfSweep) / 15f);
+                int last = Mathf.FloorToInt((heading + CompassHalfSweep) / 15f);
+
+                for (int step = first; step <= last; step++)
+                {
+                    float deg = step * 15f;
+                    float x = half + (deg - heading) * pxPerDegree;
+
+                    bool cardinal = ((step % 3) + 3) % 3 == 0;   // every 45 degrees
+                    if (cardinal)
+                    {
+                        int idx = (((step / 3) % 8) + 8) % 8;
+                        string label = CardinalNames[idx];
+
+                        Vector2 size = key.CalcSize(new GUIContent(label));
+                        var at = new Rect(x - size.x * 0.5f, (tape.height - size.y) * 0.5f, size.x, size.y);
+
+                        // North is the one you look for, so it is the one that is lit.
+                        Color prev = key.normal.textColor;
+                        key.normal.textColor = idx == 0 ? GiltFrameTheme.GoldBright : GiltFrameTheme.Parchment;
+                        GUI.Label(at, label, key);
+                        key.normal.textColor = prev;
+                    }
+                    else
+                    {
+                        float tickH = Mathf.Max(2f, tape.height * 0.28f);
+                        GiltFrameTheme.DrawFill(
+                            new Rect(x - 0.5f, tape.height - tickH - 2f, 1f, tickH),
+                            new Color(GiltFrameTheme.Gold.r, GiltFrameTheme.Gold.g, GiltFrameTheme.Gold.b, 0.55f));
+                    }
+                }
+            }
+            finally
+            {
+                // In a finally, because an exception thrown between Begin and End leaves IMGUI's clip stack
+                // unbalanced for the rest of the frame - which corrupts every window drawn after this one,
+                // not just the compass.
+                GUI.EndGroup();
+            }
+        }
+
+        // Degrees clockwise from north (+Z), 0-360.
+        private static float CurrentHeading()
+        {
+            Transform t = GameCamera.instance != null ? GameCamera.instance.transform
+                        : Player.m_localPlayer != null ? Player.m_localPlayer.transform
+                        : null;
+            if (t == null) return 0f;
+
+            Vector3 f = t.forward;
+            float yaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
+            return yaw < 0f ? yaw + 360f : yaw;
+        }
+
+        private static string NearestCardinal(float heading)
+        {
+            int idx = Mathf.RoundToInt(heading / 45f) % 8;
+            return CardinalNames[(idx + 8) % 8];
+        }
+
+        private static GUIStyle _centred, _centredSource;
+
+        private static GUIStyle CentredValue(GUIStyle source)
+        {
+            if (_centred != null && ReferenceEquals(_centredSource, source)) return _centred;
+
+            _centredSource = source;
+            _centred = new GUIStyle(source) { alignment = TextAnchor.MiddleCenter };
+            return _centred;
         }
 
         // ---- styles ----------------------------------------------------------------------------------

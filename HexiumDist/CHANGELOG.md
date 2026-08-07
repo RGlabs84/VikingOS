@@ -1,5 +1,26 @@
 # Changelog — VikingOS
 
+## [0.9.0] — Closed Beta
+
+### ✨ Added
+- **Three more frames to choose from, beside the original gilt.** **Runic** is a broad chiselled band with square shoulders, a cut bind-rune at every corner and drilled pits marching along the edges. **Serpent** braids two strands down each rail and resolves them into a beast head biting each corner. **Ironbound** is a heavy riveted strap with a bracket at the corners and a shield boss at the crest. All four take their metal from your own colour, so a silver serpent or a blackened iron rune band is one more setting. Swap them from the **Frame** row in the layout menu (F10) and watch the window you are standing in change as you click. Every style is drawn at the same size, so switching never moves a control.
+- **A compass across the top of the screen.** A sliding tape of the horizon centred on where you are looking, with the eight cardinal points, a bearing in degrees, and north lit because north is the one you look for. It follows the camera rather than your body, so it turns with the view, and its bearings match the map's. Drag it anywhere, resize it by the corner grip, and it hides with the HUD like the clock and weight meter.
+- **Every kind of text has its own size now.** There used to be two dials for twelve styles, so "the buttons are too small" could only be answered by making the whole window bigger. Window titles, sub-titles, small gold labels, button text, list rows, footers and input fields each have their own setting, all on top of the single "All Text Size" dial that still moves everything at once.
+- **The colours are yours.** The window background and its opacity, the body and muted text colours, and — if you turn off the derived tones — the metal's shadow and highlight by hand. **The panel colour reaches Valheim's own re-skinned panels too**, and the buttons, list rows and text fields are derived from it, so lightening the interface lightens the things you click instead of leaving them black on a pale panel.
+
+### 🔧 Changed
+- **The configuration file has been reorganised** into sections named for the question each answers — Theme, Theme Colours, Text Sizes, Chat, HUD Widgets, Layout, Window Positions, Compatibility. **Your existing settings move with it**; nothing is reset.
+
+### 🩹 Fixes
+- **Your own messages were written to the chat transcript twice.** Only yours, and only with someone else on the server — the game sends a shout to each player separately, so with two people your own line arrived by two different routes and the log counted both. It would have been three times with three players. Everyone else's lines were always correct.
+- **Keys pressed while the emoji grid was open reached the game.** Browsing emoji could walk you, mount your horse or crouch you, and the chat window "stuck" until you closed the picker by hand. The grid now holds the keyboard for exactly as long as it is on screen, and **Escape** closes it.
+
+## [0.8.3] — Closed Beta
+
+### 🩹 Fixes
+- **Dragging an item into a trade dropped it on the ground instead.** The trade window's "YOU OFFER" column was measuring where it sat *inside its own window* rather than where it sat *on the screen*, so releasing an item over it matched nothing and the game fell back to throwing the item at your feet. Items were never lost — they landed on the ground and could be picked back up — but no trade could be set up. The offer column now claims the release wherever the window has been moved to.
+- A side effect of the same fault: while a trade window was open, dropping an item in the **empty top-left corner of the screen** would silently add it to your offer. That phantom zone is gone.
+
 ## [0.8.2] — Closed Beta
 
 ### 🩹 Fixes

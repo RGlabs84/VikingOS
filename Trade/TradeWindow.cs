@@ -29,9 +29,11 @@ namespace BarrkUI.Trading
         private static bool _rectInitialised;
         private static Vector2 _committedPos = new Vector2(float.NaN, float.NaN);
 
-        // Where an item can be dropped to add it to the offer. Read from Update as well as OnGUI - by the
-        // same drag-release detection the share box uses - so it is the rect measured during the draw pass
-        // rather than one recomputed outside an IMGUI pass, where style metrics are not reliable.
+        // Where an item can be dropped to add it to the offer, in SCREEN space. Read from Update as well as
+        // OnGUI - by the same drag-release detection the share box uses - so it is the rect measured during
+        // the draw pass rather than one recomputed outside an IMGUI pass, where style metrics are not
+        // reliable. It is measured inside the GUI.Window callback and must therefore be unclipped before it
+        // is stored; see the conversion in DrawTable for what happens when it is not.
         private static Rect _dropZone;
 
         public static bool IsOpen => TradeRpc.Busy;
@@ -235,7 +237,18 @@ namespace BarrkUI.Trading
 
             // The drop zone is the whole of your column: anywhere in the box you are looking at while
             // holding an item is somewhere it is reasonable to let go.
-            _dropZone = myList;
+            //
+            // ⚠️ CONVERTED TO SCREEN SPACE, AND THAT CONVERSION IS THE WHOLE FEATURE. Everything in this
+            // method is measured inside the GUI.Window callback, so its origin is the WINDOW's top-left,
+            // not the screen's. The only reader is ChatOverhaulWindow.ActionFor, which tests it against
+            // GuiMousePosition() - a screen-space point - from a Harmony prefix on InventoryGui's
+            // OnDropOutside, i.e. outside the IMGUI pass entirely, where no group offset is in effect.
+            // Stored raw, the rect claimed a patch of the SCREEN's top-left corner instead of the column,
+            // so a drop onto "YOU OFFER" matched nothing, the prefix declined the click, and vanilla threw
+            // the item on the ground - which is exactly the bug the share box had before 0.5.2.
+            // GUIToScreenRect is the conversion rather than adding _rect.x/_rect.y by hand because it
+            // unwinds the whole clip stack, so it stays correct if this window ever nests a group.
+            _dropZone = GUIUtility.GUIToScreenRect(myList);
             DropZoneKnown = true;
 
             // ---- their side ----------------------------------------------------------------------------

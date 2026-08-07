@@ -223,11 +223,28 @@ Every message your machine sees is written to a dated text file, one per day. On
 ### ⬛ The Inventory In Black And Gold
 The inventory, container, crafting and item-info panel backgrounds re-skin in VikingOS black and gold — **whole panels, never a half-themed seam** — following your chosen metal colour, and toggling **live** so you can compare. Bars, slots and icons are deliberately never touched: the game redraws bars from cached values every frame, and fighting that produces flicker, not theming.
 
-### 🕰️ The Clock And The Weight Meter
+### 🕰️ The Clock, The Compass And The Weight Meter
 A small clock — **your local time, server time, and the in-game day and time of day** — and a live **carry-weight meter** with a fill bar that blinks red when you are overloaded, so you can read `45/300` without opening anything. Drag either one anywhere while the cursor is free, and **drag the gold grip in its bottom-right corner to resize it**. Both remember their place as a fraction of the screen, so a resolution change cannot strand them, and both hide with the HUD.
 
-### ✨ The Gilt Frame
-The ornate frame — polished double rails, carved corners, palmette crests — wraps the chat window, and wraps **every panel of the inventory screen** too: your inventory, the character and crafting side, and the item info strip. It is built from the panel backgrounds themselves, so a frame is always exactly the size of the box it surrounds, and the weight and armour roundels sit *inside* it with nothing cut off. **Move, resize or scale a panel and its frame comes with it**, live.
+Beside them, a **compass across the top of the screen**: a sliding tape of the horizon centred on where you are looking, marked with the eight cardinal points and a bearing in degrees, with **north lit** because north is the one you are looking for. It follows the *camera* rather than your body, so it turns with the view instead of lagging a step behind it, and the bearings it gives match the ones on your map.
+
+<!-- SCREENSHOT SLOT — save as shot-compass.png beside this README, then delete these comment markers:
+![The compass, clock and weight meter across the top of the screen](shot-compass.png)
+-->
+
+### ✨ Four Frames, And The Metal Is Yours
+The ornate frame wraps the chat window, and wraps **every panel of the inventory screen** too: your inventory, the character and crafting side, and the item info strip. It is built from the panel backgrounds themselves, so a frame is always exactly the size of the box it surrounds, and the weight and armour roundels sit *inside* it with nothing cut off. **Move, resize or scale a panel and its frame comes with it**, live.
+
+**There are four carvings to choose between**, and you can flip through them from the layout menu while the window you are looking at wears each one:
+
+| | |
+|---|---|
+| **Gilt** | Polished double rails, acanthus corners, a palmette crest — the original. |
+| **Runic** | A broad chiselled band with square shoulders, a cut bind-rune at every corner and drilled pits marching along the edges. The austere one. |
+| **Serpent** | Two strands braided down every rail, resolving into a beast head biting each corner. |
+| **Ironbound** | A heavy riveted strap, a bracket hammered over each corner, and a shield boss at the crest. |
+
+All four are drawn to the same measurements, so **switching between them never moves a single control** — it is a change of carving, not of layout.
 
 Two panels only share a frame if the result is actually a *box* — the panels inside a frame have to fill it. Push two panels together and they combine; leave a hole between them and they keep a frame each, rather than one frame drawn around open sky.
 
@@ -235,7 +252,12 @@ Two panels only share a frame if the result is actually a *box* — the panels i
 ![The inventory screen, every panel wrapped in its own gilt frame](shot-frames.png)
 -->
 
-The frame is **generated at runtime, pixel by pixel** — every rail, flourish and crest, all lit by a single light over the top-left shoulder. Because it is generated rather than drawn, **the metal is a setting**: give it any colour and the shadow and highlight tones are derived from it, so silver, bronze, iron or verdigris is one value, not a texture pack. It rebakes while you watch.
+Every frame is **generated at runtime, pixel by pixel** — every rail, rune, rivet and crest, all lit by a single light over the top-left shoulder. Because it is generated rather than drawn, **the metal is a setting**: give it any colour and the shadow and highlight tones are derived from it, so silver, bronze, blackened iron or verdigris is one value, not a texture pack. A silver serpent or an iron rune band is two clicks apart. It rebakes while you watch.
+
+### 🎨 And Everything Else Is A Setting Too
+**Nothing cascades from one dial any more.** Window titles, sub-titles, the small gold labels, button text, list rows, footers and input fields each have **their own size**, on top of a single "everything a bit bigger" dial and a proportional zoom. If the body text is right but the titles are shouting, you change the titles.
+
+The same goes for colour. Set the **window background and how solid it is**, the **body and muted text colours**, and — if you would rather not have them worked out from the metal — the metal's **shadow and highlight** by hand. The background colour reaches **Valheim's own re-skinned panels** as well, and the buttons, list rows and text fields are derived from it, so lightening the interface lightens the things you *click* rather than leaving them black on a pale panel.
 
 > 🎛️ **Want the features but not the look?** One switch turns off everything VikingOS paints onto Valheim's own interface — the panel re-skin and the gilt frames — while leaving the chat window, emoji, item sharing and the entire layout editor exactly as they are. The two halves can also be turned off separately if you want one but not the other.
 

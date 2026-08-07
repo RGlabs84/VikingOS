@@ -27,6 +27,24 @@ namespace BarrkUI.ChatOverhaul
     {
         private static readonly ManualLogSource Log = BepInEx.Logging.Logger.CreateLogSource("VikingOS.EmojiPicker");
 
+        // ⚠️ THE BROWSE GRID MUST ANNOUNCE ITSELF TO UIFocus, AND FOR SEVEN MONTHS IT DID NOT.
+        //
+        // Reported by the first second tester (2026-08-07): "Bad developer, bad!", "Giddy up horsey",
+        // "Had to t-bag myself at least once" - keystrokes aimed at the picker were mounting his horse and
+        // crouching him, and "chat sorta sticks when using the emoji interface, have to toggle it off".
+        //
+        // Every other VikingOS window registers a token here; this one never did. Valheim decides whether to
+        // take gameplay input from Player.TakeInput(), which consults Chat.HasFocus(), which UIFocus
+        // postfixes - so a window that does not claim focus is a window the game happily types through. It
+        // went unnoticed because the grid is normally opened FROM a focused chat box, and vanilla's own chat
+        // focus was covering for us; the moment the tester clicked the grid (a uGUI deselect - see Insert
+        // below, which exists because of that exact deselect) the cover was gone and the keys went to the
+        // game.
+        //
+        // Claimed for as long as the grid is up, not just while something is typed into it: the grid IS the
+        // interaction, and the whole time it is on screen the player's keyboard belongs to it.
+        public const string WindowId = "VikingOS_EmojiPicker";
+
         private static bool _browseOpen;
         private static Vector2 _scroll;
         private static string _hoveredName;
@@ -46,6 +64,44 @@ namespace BarrkUI.ChatOverhaul
         {
             _browseOpen = false;
             _panelRect = default;
+            ReleaseFocus();
+        }
+
+        // Both tokens dropped together, from every path that can stop the grid being on screen - closing it,
+        // leaving the world (ChatOverhaulWindow.ResetSession), or Draw deciding not to draw. A claim that
+        // outlives its window is worse than never claiming at all: it locks the player out of their own game
+        // with no visible cause.
+        private static void ReleaseFocus()
+        {
+            UIFocus.SetWantsCursor(WindowId, false);
+            UIFocus.SetHasTextFocus(WindowId, false);
+        }
+
+        // ---- the watchdog ----------------------------------------------------------------------------
+
+        private static int _lastDrawnFrame = -1;
+
+        // ⚠️ THE ONE FAILURE THIS FEATURE CAN CAUSE, AND WHY IT IS POLICED FROM Update RATHER THAN OnGUI.
+        //
+        // Draw is reached through ChatOverhaulWindow, which returns early on several conditions - most
+        // notably `if (!_addonKnown) return;`, meaning the chat box has not been seen this session. The grid
+        // stays _browseOpen across that (the strip's own "in use" test counts BrowseOpen, so nothing closes
+        // it), so the picker can hold a focus claim while drawing nothing at all. The player would be left
+        // unable to move, with no window on screen to explain why and no way to dismiss it.
+        //
+        // A claim is therefore only good for the frames the grid actually paints. This runs from Plugin.
+        // Update, which has no chat gates at all, so it is reached even when every drawing path is not.
+        // Two frames of grace rather than one: OnGUI can run several times per Update (Layout and Repaint
+        // are separate events) but is not guaranteed to have run between two consecutive Updates.
+        public static void Watchdog()
+        {
+            if (!_browseOpen)
+            {
+                ReleaseFocus();
+                return;
+            }
+
+            if (Time.frameCount - _lastDrawnFrame > 2) CloseBrowse();
         }
 
         // ---- drawing ---------------------------------------------------------------------------------
@@ -59,9 +115,30 @@ namespace BarrkUI.ChatOverhaul
 
                 if (_browseOpen)
                 {
+                    // Claimed BEFORE the grid draws, so the very first frame it is up is already a frame the
+                    // game is not reading the keyboard on. The autocomplete strip deliberately claims
+                    // nothing: it only ever appears while the chat input is focused, and vanilla's own chat
+                    // focus is already stopping gameplay input for exactly as long as that is true.
+                    UIFocus.SetWantsCursor(WindowId, true);
+                    UIFocus.SetHasTextFocus(WindowId, true);
+                    _lastDrawnFrame = Time.frameCount;
+
+                    // Escape closes the grid instead of opening the game menu. Consumed, so the keypress that
+                    // dismissed the picker does not also reach whatever is behind it - and handled here
+                    // rather than in Update because the picker is IMGUI and this is where its events live.
+                    Event e = Event.current;
+                    if (e != null && e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape)
+                    {
+                        CloseBrowse();
+                        e.Use();
+                        return;
+                    }
+
                     DrawBrowse(anchor);
                     return;
                 }
+
+                ReleaseFocus();
 
                 if (chatFocused) DrawAutocomplete(anchor);
             }

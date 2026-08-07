@@ -20,7 +20,7 @@ namespace BarrkUI
         // server on either side of that change do not recognise each other at all.
         public const string PluginGUID = "wubarrk.VikingOS";
         public const string PluginName = "VikingOS";
-        public const string PluginVersion = "0.8.2";
+        public const string PluginVersion = "0.9.0";
 
         private readonly Harmony _harmony = new Harmony(PluginGUID);
 
@@ -150,6 +150,12 @@ namespace BarrkUI
             Trading.TradeRpc.Tick();
 
             if (!RunMode.HasUI) return;
+
+            // OUTSIDE the chat gate, deliberately, and it is the only picker call that is. It exists to
+            // notice that the emoji grid is holding the keyboard while drawing nothing, and every reason
+            // that can happen is a reason its own drawing path stopped being reached - so policing it from
+            // inside that path would be asking the thing that failed to report its own failure.
+            ChatOverhaul.EmojiPicker.Watchdog();
 
             // The server's chat switch gates the chat half and nothing else - the layout engine is not
             // the server's business and never asks it anything.

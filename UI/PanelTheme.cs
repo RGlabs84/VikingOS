@@ -455,13 +455,17 @@ namespace BarrkUI.UI
         // woodpanels so the border thickness reads in the same units theirs did.
         private static Sprite PanelSprite()
         {
-            Color gold = Configuration.ConfigManager.uiGoldColour != null
-                ? Configuration.ConfigManager.uiGoldColour.Value
-                : new Color(0.80f, 0.62f, 0.26f, 1f);
+            Color gold = ThemeGold();
+            Color fill = ThemeFill();
 
-            if (_panelSprite != null && _builtFor == gold) return _panelSprite;
+            // ⚠️ THE FILL IS PART OF THE CACHE KEY NOW. It used to be a constant, so the gold colour alone
+            // was a complete description of this sprite; with the panel colour a setting, keying on gold
+            // only would leave the old near-black on screen until something else happened to change the
+            // metal - which reads exactly like the setting doing nothing.
+            if (_panelSprite != null && _builtFor == gold && _panelFillBuiltFor == fill) return _panelSprite;
 
             _builtFor = gold;
+            _panelFillBuiltFor = fill;
 
             const int size = 96;
             const int border = 16;
@@ -476,9 +480,8 @@ namespace BarrkUI.UI
                 };
             }
 
-            var fill = new Color(0.075f, 0.062f, 0.045f, 0.94f);
             var goldDark = new Color(gold.r * 0.45f, gold.g * 0.45f, gold.b * 0.45f, 1f);
-            var edge = new Color(0.04f, 0.03f, 0.02f, 1f);
+            Color edge = EdgeSeam(fill);
 
             var pixels = new Color[size * size];
 
@@ -520,13 +523,13 @@ namespace BarrkUI.UI
         // 6px border - one gold line and a seam - so an 80x64 badge is still mostly interior.
         private static Sprite BadgeSprite()
         {
-            Color gold = Configuration.ConfigManager.uiGoldColour != null
-                ? Configuration.ConfigManager.uiGoldColour.Value
-                : new Color(0.80f, 0.62f, 0.26f, 1f);
+            Color gold = ThemeGold();
+            Color fill = ThemeFill();
 
-            if (_badgeSprite != null && _badgeBuiltFor == gold) return _badgeSprite;
+            if (_badgeSprite != null && _badgeBuiltFor == gold && _badgeFillBuiltFor == fill) return _badgeSprite;
 
             _badgeBuiltFor = gold;
+            _badgeFillBuiltFor = fill;
 
             const int size = 32;
             const int border = 6;
@@ -541,8 +544,7 @@ namespace BarrkUI.UI
                 };
             }
 
-            var fill = new Color(0.075f, 0.062f, 0.045f, 0.94f);
-            var edge = new Color(0.04f, 0.03f, 0.02f, 1f);
+            Color edge = EdgeSeam(fill);
 
             var pixels = new Color[size * size];
 
@@ -576,5 +578,46 @@ namespace BarrkUI.UI
         }
 
         private static Color _badgeBuiltFor;
+        private static Color _panelFillBuiltFor;
+        private static Color _badgeFillBuiltFor;
+
+        // ---- where these two sprites get their colours -------------------------------------------------
+        //
+        // THE PANELS VALHEIM ALREADY OWNS ARE THE BIGGEST DARK SURFACES ON SCREEN - the inventory, the
+        // container, the crafting box - and until 0.9.0 their fill was a constant in this file that no
+        // setting anywhere could reach. A player who lightened the VikingOS windows and found the inventory
+        // still pitch black would reasonably conclude the setting was broken, so both read the same entry.
+        //
+        // The re-skin keeps its own slightly lower opacity floor: these sit over the game world rather than
+        // over a window, and Valheim's own woodpanels are not fully opaque either.
+
+        private static Color ThemeGold()
+        {
+            return Configuration.ConfigManager.uiGoldColour != null
+                ? Configuration.ConfigManager.uiGoldColour.Value
+                : new Color(0.80f, 0.62f, 0.26f, 1f);
+        }
+
+        private static Color ThemeFill()
+        {
+            Color c = Configuration.ConfigManager.uiPanelColour != null
+                ? Configuration.ConfigManager.uiPanelColour.Value
+                : new Color(0.075f, 0.065f, 0.051f, 1f);
+
+            float a = Configuration.ConfigManager.uiPanelOpacity != null
+                ? Configuration.ConfigManager.uiPanelOpacity.Value
+                : 0.955f;
+
+            // 0.94 at the shipped 0.955 opacity, which is the constant this replaced.
+            return new Color(c.r, c.g, c.b, Mathf.Clamp01(a * 0.984f));
+        }
+
+        // The dark seam between the gold ring and the fill. Derived rather than constant so it stays a SEAM
+        // on a light panel instead of becoming a black bar drawn across it - the one place a fixed near-black
+        // would have survived the change and looked like a bug.
+        private static Color EdgeSeam(Color fill)
+        {
+            return new Color(fill.r * 0.45f, fill.g * 0.45f, fill.b * 0.45f, 1f);
+        }
     }
 }

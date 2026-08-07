@@ -1,5 +1,9 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
 using BepInEx.Configuration;
 using ServerSync;
+using SharedUI;
 using UnityEngine;
 
 namespace BarrkUI.Configuration
@@ -19,10 +23,33 @@ namespace BarrkUI.Configuration
         // any game state, so a server has no business dictating it. Those are BindLocal, and the saved
         // layout itself does not live in this file at all (see Layout/LayoutStore.cs).
         //
+        // ---- HOW THE FILE IS LAID OUT (reworked in 0.9.0) --------------------------------------------
+        //
+        // Sections are numbered because BepInEx sorts them as text, so the number IS the running order, and
+        // the order is the only documentation a .cfg gets. 0.8.x had four theme knobs in one "2 - UI Theme"
+        // section; 0.9.0 has twenty-one, and a single section of twenty-one is a wall rather than a menu.
+        // They are split by the QUESTION each one answers:
+        //
+        //   1 - General          the server's lock
+        //   2 - Theme            is the look on at all, and which frame
+        //   3 - Theme Colours    what colour everything is          <- "this is too dark / too bright"
+        //   4 - Text Sizes       how big each kind of text is       <- "not one size cascades here"
+        //   5 - Chat             the chat overhaul
+        //   6 - HUD Widgets      clock, weight, compass
+        //   7 - Layout           how the layout editor behaves
+        //   8 - Window Positions where VikingOS's own windows sit
+        //   9 - Compatibility    other mods
+        //  99 - Debug
+        //
+        // ⚠️ RENUMBERING A SECTION ORPHANS EVERY VALUE IN IT. BepInEx keys an entry by (section, key), so
+        // "2 - UI Theme"/"UITextScale" and "4 - Text Sizes"/"Text Scale" are unrelated as far as it is
+        // concerned, and an upgrading player would silently get defaults back for their whole theme. That is
+        // exactly the kind of thing this mod must not do - the creed is that the screen is the player's - so
+        // every moved entry carries its old address and is migrated. See LoadLegacy below.
+        private const string MinimumClientVersion = Plugin.PluginVersion;
+        //
         // ALL OR NOTHING: the client matches the server or it does not get in. Instructed in as many words
-        // - "it is all or nothing, versions match the server or bye bye" - and it reverses the earlier
-        // 0.0.0 / ModRequired=false stance, which existed to avoid hard-blocking a client one build behind
-        // over a handful of chat toggles.
+        // - "it is all or nothing, versions match the server or bye bye".
         //
         // ConfigSync's constructor auto-registers a VersionCheck (ServerSync.cs:183). With
         // MinimumRequiredVersion set to our own version, a client on an older build is refused; with
@@ -35,7 +62,6 @@ namespace BarrkUI.Configuration
         //   2. It is also what makes the handshake VISIBLE. ServerSync only logs "Received VikingOS version
         //      X from the client" when it is actually checking, so with this on, the server log proves the
         //      round trip instead of merely proving the server offered its version.
-        private const string MinimumClientVersion = Plugin.PluginVersion;
         //
         // Note that syncing does not mean seizing: ServerSync only overrides a client's value while the
         // admin has locked the configuration (serverConfigLocked below). An unlocked server leaves players
@@ -43,8 +69,7 @@ namespace BarrkUI.Configuration
         //
         // Taken from Plugin rather than typed again: this id is the name both halves of a connection look
         // each other up by, so a server on "wubarrk.BarrkUI" and a client on "wubarrk.VikingOS" would not
-        // see one another's settings at all. It changed once, at the 0.6.0 rename; deriving it here means
-        // it can never drift from the GUID again.
+        // see one another's settings at all.
         private static readonly ConfigSync configSync = new ConfigSync(Plugin.PluginGUID)
         {
             DisplayName = Plugin.PluginName,
@@ -57,50 +82,12 @@ namespace BarrkUI.Configuration
         public static ConfigEntry<bool> serverConfigLocked;
 
         // For CustomSyncedValues that ride the same handshake as the synced config - the emote catalogue.
-        // Internal rather than public: nothing outside this mod has business registering into our sync.
         internal static ConfigSync Sync => configSync;
 
-        // Emotes. Server-owned like every chat rule: the SERVER decides what emotes exist (it holds the
-        // files) and whether they are offered at all. Hidden from clients' config managers - see
-        // BindServerOwned - because a switch only the server can meaningfully flip is noise on a client.
+        // Emotes. Server-owned like every chat rule.
         public static ConfigEntry<bool> shareEmotes;
 
-        // Client-only visual preferences for the shared gilt-frame theme (libs-Tools/SharedUI/GiltFrameTheme.cs).
-        // Deliberately unsynced - a server has no business dictating another player's window scale or metal
-        // tint. Fatty and TortalPortal expose the same three knobs at the same defaults, so setting all three
-        // mods to matching values makes their windows read as one family.
-        public static ConfigEntry<Color> uiGoldColour;
-        public static ConfigEntry<float> uiTextScale;
-        public static ConfigEntry<int> uiFontSizeDelta;
-        public static ConfigEntry<int> uiHeadingSizeDelta;
-
-        // Where the chat control strip docks. Side is the original column; Top and Bottom are one
-        // horizontal row, which is what frees the width the column was spending on empty grey.
-        public enum ChatStripPlacement { Side, Top, Bottom }
-
-        public static ConfigEntry<ChatStripPlacement> chatStripPlacement;
-
-        // How deep LayoutDiscovery walks each UI root. See the bind for why this is the player's to set.
-        public static ConfigEntry<int> layoutDepth;
-
-        // The server's master switch, and the only setting a server really needs: chat is the one part of
-        // VikingOS that reaches other people, so the server decides whether it runs. Read once per session
-        // and then frozen - see ChatOverhaul.ChatFeatures for why that has to be a latch rather than a
-        // live poll, and for exactly what "off" does and does not turn off.
-        public static ConfigEntry<bool> chatEnabled;
-
-        // Chat overhaul. SERVER-SYNCED, per the rule above: chat reaches other people, so its rules belong
-        // to whoever runs the world. On an unlocked server these stay whatever the player set.
-        public static ConfigEntry<bool> alwaysShout;
-
-        // How big the vanilla chat text reads. Local: your eyes, your monitor, your call.
-        public static ConfigEntry<float> chatTextSize;
-
-        // The emoji library baked into the DLL - ~1,900 standard emojis plus an animated set. Local and
-        // client-side: it costs VRAM for the atlas pages, and that trade is the player's to make.
-        public static ConfigEntry<bool> embeddedEmoji;
-
-        // Theming. Local: how YOUR panels look is yours, like every other visual here.
+        // ---- 2 - Theme ---------------------------------------------------------------------------------
         //
         // goldTheme is the MASTER, asked for by name: "a client side config that disables our gold stuff
         // but we still let them have barrkchat and ui customization". It covers everything VikingOS paints
@@ -109,218 +96,428 @@ namespace BarrkUI.Configuration
         public static ConfigEntry<bool> goldTheme;
         public static ConfigEntry<bool> themePanels;
         public static ConfigEntry<bool> giltFrames;
+        // Internal rather than public because FrameStyle is: the whole SharedUI theme is internal, and this
+        // is the one config entry whose TYPE comes from it. Nothing outside the assembly reads it.
+        internal static ConfigEntry<FrameStyle> frameStyle;
 
-        // The chat transcript on disk, and the outbox that reads from the same folder. Local, because it
-        // is about what THIS machine writes to its own disk - a server logs what it relays, a client logs
-        // what it receives.
+        // ---- 3 - Theme Colours -------------------------------------------------------------------------
+        //
+        // Client-only, deliberately unsynced - a server has no business dictating another player's colours.
+        public static ConfigEntry<Color> uiGoldColour;
+        public static ConfigEntry<bool> uiDeriveTones;
+        public static ConfigEntry<Color> uiMetalShadow;
+        public static ConfigEntry<Color> uiMetalHighlight;
+        public static ConfigEntry<Color> uiPanelColour;
+        public static ConfigEntry<float> uiPanelOpacity;
+        public static ConfigEntry<Color> uiTextColour;
+        public static ConfigEntry<Color> uiMutedTextColour;
+
+        // ---- 4 - Text Sizes ----------------------------------------------------------------------------
+        //
+        // One proportional zoom, one flat delta for everything, and then a delta PER KIND OF TEXT. The last
+        // group is the answer to "not one size cascades here": before 0.9.0 there were two dials for twelve
+        // styles, so making buttons readable meant making the whole window bigger.
+        public static ConfigEntry<float> uiTextScale;
+        public static ConfigEntry<int> uiFontSizeDelta;
+        public static ConfigEntry<int> uiTitleSizeDelta;
+        public static ConfigEntry<int> uiSubTitleSizeDelta;
+        public static ConfigEntry<int> uiHeaderSizeDelta;
+        public static ConfigEntry<int> uiButtonSizeDelta;
+        public static ConfigEntry<int> uiRowSizeDelta;
+        public static ConfigEntry<int> uiFooterSizeDelta;
+        public static ConfigEntry<int> uiFieldSizeDelta;
+
+        // Where the chat control strip docks.
+        public enum ChatStripPlacement { Side, Top, Bottom }
+
+        public static ConfigEntry<ChatStripPlacement> chatStripPlacement;
+
+        // How deep LayoutDiscovery walks each UI root.
+        public static ConfigEntry<int> layoutDepth;
+
+        // The server's master switch for chat. Read once per session and then frozen.
+        public static ConfigEntry<bool> chatEnabled;
+        public static ConfigEntry<bool> alwaysShout;
+        public static ConfigEntry<float> chatTextSize;
+        public static ConfigEntry<bool> embeddedEmoji;
         public static ConfigEntry<bool> chatLog;
 
-        // Compatibility overrides. LOCAL, and this one is deliberately an exception to "chat is the
-        // server's": it does not change what chat DOES, it decides which chat implementation your own
-        // client draws. Syncing it would let a server running KG Marketplace force KG Chat back onto a
-        // player who wants VikingOS's - which is exactly the situation this setting exists to escape, since
-        // KG's own switch is server-side only. See Compat/KgChatOverride.cs.
+        // Compatibility overrides. LOCAL, and deliberately an exception to "chat is the server's": it does
+        // not change what chat DOES, it decides which chat implementation your own client draws.
         public static ConfigEntry<bool> killKgChat;
 
-        // The chat add-on strip has no geometry config since 0.4.1: it DOCKS to the vanilla chat box,
-        // whose position and size live in layout.json with every other element's. One window, one place
-        // its geometry is stored. (The VikingOS menu below still follows the Fatty window-position
-        // pattern - it is not attached to anything in the world.)
-
-        // The HUD widgets (clock and weight meter). Local, like every other visual: what sits on your
-        // screen and where is your call. Positions are stored as FRACTIONS of the screen so they hold
-        // through a resolution change - our own widgets cannot ride layout.json, but they can follow
-        // its philosophy.
+        // ---- 6 - HUD Widgets ---------------------------------------------------------------------------
+        //
+        // Positions are stored as FRACTIONS of the screen so they hold through a resolution change - our own
+        // widgets cannot ride layout.json, but they can follow its philosophy.
         public static ConfigEntry<bool> hudClock;
         public static ConfigEntry<bool> hudWeight;
+        public static ConfigEntry<bool> hudCompass;
         public static ConfigEntry<float> hudClockX;
         public static ConfigEntry<float> hudClockY;
         public static ConfigEntry<float> hudWeightX;
         public static ConfigEntry<float> hudWeightY;
+        public static ConfigEntry<float> hudCompassX;
+        public static ConfigEntry<float> hudCompassY;
         public static ConfigEntry<float> hudClockScale;
         public static ConfigEntry<float> hudWeightScale;
+        public static ConfigEntry<float> hudCompassScale;
 
-        // The item-share box. Same fractions-of-the-screen storage as the HUD widgets, with one extra
-        // state: NEGATIVE means "never moved", and a box that has never been moved DOCKS itself beside
-        // the character panel wherever the layout engine has put it. Once the player drags it, their
-        // placement wins outright - the one thing on screen that was not customizable is now the same
-        // as everything else. Set either of these back below zero to hand it back to the docker.
+        // The item-share box. NEGATIVE means "never moved", and an unmoved box docks itself.
         public static ConfigEntry<float> shareBoxX;
         public static ConfigEntry<float> shareBoxY;
 
-        // The trade window. Pixels rather than fractions, following the VikingOS menu: it is a window that
-        // opens on demand and is dragged by its title bar, not a HUD widget that lives on screen - and it
-        // clamps itself back on screen at every size, so a resolution change cannot strand it.
+        // The trade window. Pixels rather than fractions - it opens on demand and clamps itself on screen.
         public static ConfigEntry<float> tradeWindowX;
         public static ConfigEntry<float> tradeWindowY;
 
-        // Layout edit mode. Local: a keybind is as personal as it gets, and the layout it edits is itself
-        // never synced (see the "11 - Layout: *" sections, bound by LayoutEngine.Init).
+        // Layout edit mode.
         public static ConfigEntry<KeyboardShortcut> layoutEditorKey;
         public static ConfigEntry<bool> layoutTransformInPlace;
         public static ConfigEntry<bool> layoutReflowGrids;
         public static ConfigEntry<bool> layoutUprightText;
         public static ConfigEntry<bool> layoutSnap;
 
-        // Where the VikingOS menu sits and whether it is rolled up. Local and unsynced for the same reason
-        // as every other window position in this mod: it is your screen.
+        // Where the VikingOS menu sits and whether it is rolled up.
         public static ConfigEntry<float> layoutMenuX;
         public static ConfigEntry<float> layoutMenuY;
         public static ConfigEntry<bool> layoutMenuOpen;
 
-        // Diagnostics. Off by default and local - see Diagnostics.cs. Note that FEATURE-HEALTH warnings
-        // (a transpiler that matched nothing, an RPC that never registered) are deliberately NOT gated on
-        // this: those report a feature that has silently stopped existing, which the player needs to see
-        // whether or not they went looking for it.
+        // Diagnostics. Off by default and local. FEATURE-HEALTH warnings are deliberately NOT gated on this.
         public static ConfigEntry<bool> debugLogging;
         public static ConfigEntry<bool> debugOverlay;
 
         public static void Init(ConfigFile config)
         {
+            LoadLegacy(config);
+
             serverConfigLocked = config.Bind("1 - General", "Lock Configuration", true,
                 "If on, the configuration is locked and can be changed by server admins only.");
             configSync.AddLockingConfigEntry(serverConfigLocked);
 
-            uiGoldColour = BindLocal(config, "2 - UI Theme", "UIGoldColour", new Color(0.80f, 0.62f, 0.26f, 1f),
-                "The metal of the window frames. The deep shadow and bright highlight tones are derived from this one colour, so silver, bronze or verdigris is a single change. Applies live.");
-            uiTextScale = BindLocal(config, "2 - UI Theme", "UITextScale", 1.05f,
-                "Scales all text in VikingOS windows, and the layout around it. 1 is the theme's designed size.");
-            // The headings on their own. Shrinking the body text does not mean you wanted a window's gold
-            // title to stay a third of the panel, and until now there was no way to say so - every size in
-            // the theme moved as one block. Applies to the three gold heading styles only (window titles,
-            // sub-titles, and the small caps labels over the chat strip and the pickers); nothing else in
-            // the theme answers to it. 0 keeps the proportions the theme was designed at.
-            uiHeadingSizeDelta = BindLocal(config, "2 - UI Theme", "UIHeadingSizeDelta", 0,
-                "FLAT points added to HEADING text only - window titles, sub-titles and the small gold labels - on top of UIFontSizeDelta. Negative shrinks them. Use it when the body text is the size you want but the titles are not: 0 is the theme's designed proportion, -6 brings a window title down close to its body text. The title band resizes itself to match, so nothing clips.");
+            // ---- 2 - Theme -----------------------------------------------------------------------------
 
-            uiFontSizeDelta = BindLocal(config, "2 - UI Theme", "UIFontSizeDelta", 3,
-                "FLAT points added to every text size in VikingOS windows, applied after UITextScale. Fatty and TortalPortal share this theme and the same setting - match the number across mods for one consistent read. 0 = the theme's own base sizes.");
-
-            killKgChat = BindLocal(config, "4 - Compatibility", "Disable KG Chat", true,
-                "KG Chat (bundled inside KG Marketplace & Server NPCs) replaces Valheim's chat outright - it DESTROYS the vanilla Chat component, deactivates the vanilla input field and unregisters vanilla's ChatMessage RPC, then installs its own. VikingOS cannot skin, extend or coexist with what is no longer there. While this is on, VikingOS stops that swap from ever happening; the rest of KG Marketplace - the marketplace, NPCs, quests, everything else - is untouched and works normally. NOTE: if you run the server, the tidier fix is KG's own switch - set EnableKGChat=false in the server's MarketPlace.cfg (it defaults to true and is server-side only, so it cannot be set from a client). This setting is for when you are NOT the admin. Turn it OFF to keep KG Chat and give up VikingOS's chat features.");
-
-            chatEnabled = BindServerOwned(config, "3 - Chat", "Enable VikingOS Chat", true,
-                "The server's master switch for everything VikingOS does to chat: the shout and emoji strip, the emoji picker and autocomplete, drag-and-drop item sharing, emote rendering and Always Shout. Turn it off and every player on this server keeps Valheim's own chat, untouched - useful when the server already runs another chat mod. Server-owned and read ONCE, when a player joins, so a change here needs a SERVER RESTART to take effect; it cannot be flipped mid-session, because half the overhaul is installed while the game is starting up. Leave it at true unless you have a reason not to. Two things it deliberately does NOT switch off, because neither reaches another player: the fix that stops shouts being rewritten in CAPITALS (removed from the game's code at load, so there is nothing to put back) and each player's own Chat Text Size.");
-
-            shareEmotes = BindServerOwned(config, "3 - Chat", "Share Emotes", true,
-                "While on, PNG and GIF files the admin drops into config/VikingOS/emotes/ on the SERVER are offered to every player, who then type :filename: in chat to use them. Turning it off publishes an empty emote list. Server-owned, like every chat rule. Reload live with the 'vikingos_emotereload' console command (admins only).");
-
-            alwaysShout = BindServerOwned(config, "3 - Chat", "Always Shout", false,
-                "While on, every chat message you send goes out as Shout range regardless of typed /w or /s prefix, until you turn it back off. Server-owned: set it in wubarrk.VikingOS.cfg on the SERVER, the same way KG Chat is switched with EnableKGChat in MarketPlace.cfg.");
-
-            goldTheme = BindLocal(config, "2 - UI Theme", "Gold Theme", true,
-                "The master switch for everything VikingOS paints onto VALHEIM's own interface: the black-and-gold panel re-skin and the ornate gilt frames. Turn it off and the game's UI looks exactly as it did before you installed the mod - while KEEPING the chat window, emoji, item sharing and the whole layout editor, none of which are decoration. Toggles live. This is the setting for 'I want the features, not the look'.");
+            goldTheme = BindLocal(config, "2 - Theme", "Gold Theme",
+                Legacy("2 - UI Theme", "Gold Theme", true),
+                "The master switch for everything VikingOS paints onto VALHEIM's own interface: the black-and-gold panel re-skin and the ornate frames. Turn it off and the game's UI looks exactly as it did before you installed the mod - while KEEPING the chat window, emoji, item sharing and the whole layout editor, none of which are decoration. Toggles live. This is the setting for 'I want the features, not the look'.");
             goldTheme.SettingChanged += (_, __) => UI.PanelTheme.OnToggled();
 
-            themePanels = BindLocal(config, "2 - UI Theme", "Theme Inventory Panels", true,
-                "Re-skins the inventory, container, crafting and item-info panel backgrounds in VikingOS black and gold (whole panels, never a mix of vanilla and themed). The gold follows UIGoldColour. Toggles live, so you can compare in play. Bars, slots and icons are never touched. Ignored while Gold Theme is off.");
+            themePanels = BindLocal(config, "2 - Theme", "Theme Inventory Panels",
+                Legacy("2 - UI Theme", "Theme Inventory Panels", true),
+                "Re-skins the inventory, container, crafting and item-info panel backgrounds in the VikingOS colours (whole panels, never a mix of vanilla and themed). Toggles live, so you can compare in play. Bars, slots and icons are never touched. Ignored while Gold Theme is off.");
             themePanels.SettingChanged += (_, __) => UI.PanelTheme.OnToggled();
 
-            giltFrames = BindLocal(config, "2 - UI Theme", "Gilt Frames", true,
+            giltFrames = BindLocal(config, "2 - Theme", "Ornate Frames",
+                Legacy("2 - UI Theme", "Gilt Frames", true),
                 "Draws the ornate frame - rails, carved corners, crests, the same one the chat window wears - around the inventory and character screen, on the panels' own edges. Independent of the panel re-skin, so you can have the frames on vanilla wood or a themed panel with no frame. Ignored while Gold Theme is off.");
 
-            embeddedEmoji = BindLocal(config, "3 - Chat", "Embedded Emoji Library", true,
+            // FOUR CARVINGS, ONE SET OF METRICS. Every style uses the same rail thickness, corner tile and
+            // crest box, so switching never reflows a window - which is what makes this a look rather than a
+            // layout change, and why it can be flipped mid-game without anything moving under the cursor.
+            frameStyle = BindLocal(config, "2 - Theme", "Frame Style", FrameStyle.Gilt,
+                "Which carving the ornate frames are cut from. GILT is the original: a polished double rail with acanthus corners and a palmette crest. RUNIC is a broad chiselled band with square shoulders, a cut bind-rune at each corner and drilled pits along the edges - the most austere of the four. SERPENT braids two strands down every rail and resolves them into a beast head biting each corner. IRONBOUND is a heavy riveted strap with a bracket at each corner and a shield boss at the crest. All four are drawn at the same size, so switching moves nothing - and all four take their metal from the colours below, so a silver serpent or a black iron rune band is a second setting away.");
+
+            // ---- 3 - Theme Colours ---------------------------------------------------------------------
+
+            uiGoldColour = BindLocal(config, "3 - Theme Colours", "Metal Colour",
+                Legacy("2 - UI Theme", "UIGoldColour", new Color(0.80f, 0.62f, 0.26f, 1f)),
+                "The metal every frame, rail and heading is made of. Unless you turn off the derived tones below, the shadow and highlight are worked out from this one colour - so silver, bronze, verdigris or blued steel is a single change. Applies live.");
+
+            uiDeriveTones = BindLocal(config, "3 - Theme Colours", "Derive Metal Tones", true,
+                "While on, the metal's shadow and highlight are derived from Metal Colour, which is what keeps a recolour looking like one material. Turn it off to set both by hand below - useful for a metal that is not a simple tint of one colour, such as a dark iron with a cold blue sheen.");
+
+            uiMetalShadow = BindLocal(config, "3 - Theme Colours", "Metal Shadow", new Color(0.26f, 0.17f, 0.05f, 1f),
+                "The deep tone in the carved parts of the frame. Ignored unless Derive Metal Tones is off.");
+
+            uiMetalHighlight = BindLocal(config, "3 - Theme Colours", "Metal Highlight", new Color(1.00f, 0.94f, 0.72f, 1f),
+                "The bright tone where the light catches the frame, and the colour of window titles. Ignored unless Derive Metal Tones is off. THIS IS THE ONE TO BRING DOWN if the headings read as too bright.");
+
+            // THE ANSWER TO "this is too dark". Until 0.9.0 the window fill was a hardcoded near-black with
+            // no setting anywhere, and the only colour a player could reach was the metal on top of it.
+            uiPanelColour = BindLocal(config, "3 - Theme Colours", "Panel Colour", new Color(0.075f, 0.065f, 0.051f, 1f),
+                "The background of every VikingOS window and re-skinned panel. The default is the warm near-black the mod shipped with. Raise it for a lighter, parchment-ish interface; the buttons, list rows and text fields are all derived from it, so they lighten with it instead of staying black on a pale panel.");
+
+            uiPanelOpacity = BindLocalRanged(config, "3 - Theme Colours", "Panel Opacity", 0.955f,
+                "How solid the window backgrounds are. 1 is opaque; lower it to let the game show through. Below about 0.5 the text starts competing with whatever is behind it.", 0.15f, 1f);
+
+            uiTextColour = BindLocal(config, "3 - Theme Colours", "Text Colour", new Color(0.90f, 0.86f, 0.75f, 1f),
+                "The main body text in VikingOS windows - values, list rows, field contents.");
+
+            uiMutedTextColour = BindLocal(config, "3 - Theme Colours", "Muted Text Colour", new Color(0.60f, 0.56f, 0.48f, 1f),
+                "The quieter text: labels, hints, footers and notes. Keep it dimmer than Text Colour or the two stop being distinguishable, which is the whole job they do.");
+
+            // RE-SKINNING VALHEIM'S OWN PANELS IS NOT A PER-FRAME JOB, so unlike everything the theme draws
+            // itself these do not pick a colour change up on their own. PanelTheme swaps a sprite onto an
+            // Image once and then leaves it alone; the sprite rebuilds when it is next asked for, which
+            // without this is "whenever you happen to reopen the inventory". Both descriptions above promise
+            // the change applies live, and this is what makes that true.
+            //
+            // Deliberately NOT hooked on the text colours: those are GUIStyle fields the theme rebuilds
+            // every frame anyway, and re-skinning the whole inventory to change a label would be wasted work.
+            uiGoldColour.SettingChanged += (_, __) => UI.PanelTheme.OnToggled();
+            uiPanelColour.SettingChanged += (_, __) => UI.PanelTheme.OnToggled();
+            uiPanelOpacity.SettingChanged += (_, __) => UI.PanelTheme.OnToggled();
+
+            // ---- 4 - Text Sizes ------------------------------------------------------------------------
+
+            uiTextScale = BindLocal(config, "4 - Text Sizes", "Text Scale",
+                Legacy("2 - UI Theme", "UITextScale", 1.05f),
+                "Scales all text in VikingOS windows, and the layout around it. 1 is the theme's designed size. This is the proportional zoom - use it to make everything bigger at once, and the per-kind settings below to change the balance between them.");
+
+            uiFontSizeDelta = BindLocal(config, "4 - Text Sizes", "All Text Size",
+                Legacy("2 - UI Theme", "UIFontSizeDelta", 3),
+                "FLAT points added to every text size, applied after Text Scale. 0 = the theme's own base sizes. Every setting below is added ON TOP of this one, so this stays the single dial for 'a bit bigger everywhere'.");
+
+            // The old single heading delta fed all three heading styles, so it migrates into all three -
+            // anyone who had set it keeps exactly the proportions they had, and can now pull them apart.
+            int legacyHeading = Legacy("2 - UI Theme", "UIHeadingSizeDelta", 0);
+
+            uiTitleSizeDelta = BindLocal(config, "4 - Text Sizes", "Window Title Size", legacyHeading,
+                "FLAT points added to WINDOW TITLES only, on top of All Text Size. Negative shrinks them. The title band resizes itself to match, so nothing clips. Use it when the body text is right but the titles are shouting.");
+
+            uiSubTitleSizeDelta = BindLocal(config, "4 - Text Sizes", "Sub-Title Size", legacyHeading,
+                "FLAT points added to SUB-TITLES only - the larger gold headings inside a window - on top of All Text Size.");
+
+            uiHeaderSizeDelta = BindLocal(config, "4 - Text Sizes", "Small Label Size", legacyHeading,
+                "FLAT points added to the SMALL GOLD LABELS only - the caps headings over the chat strip, the pickers and each column of the trade window - on top of All Text Size.");
+
+            uiButtonSizeDelta = BindLocal(config, "4 - Text Sizes", "Button Text Size", 0,
+                "FLAT points added to BUTTON text only, on top of All Text Size. The chat button bar divides the width it has between five buttons, so this is the setting for 'the labels are too small to read' without enlarging the whole window.");
+
+            uiRowSizeDelta = BindLocal(config, "4 - Text Sizes", "List Row Size", 0,
+                "FLAT points added to LIST ROWS only - the layout editor's element list, the player list, the emoji footer - on top of All Text Size.");
+
+            uiFooterSizeDelta = BindLocal(config, "4 - Text Sizes", "Footer Size", 0,
+                "FLAT points added to the FOOTER line at the bottom of a window, on top of All Text Size. The footer band resizes itself to match.");
+
+            uiFieldSizeDelta = BindLocal(config, "4 - Text Sizes", "Input Field Size", 0,
+                "FLAT points added to TEXT FIELDS only - the layout editor's search and preset name boxes - on top of All Text Size.");
+
+            // ---- 5 - Chat ------------------------------------------------------------------------------
+
+            chatEnabled = BindServerOwned(config, "5 - Chat", "Enable VikingOS Chat",
+                Legacy("3 - Chat", "Enable VikingOS Chat", true),
+                "The server's master switch for everything VikingOS does to chat: the shout and emoji strip, the emoji picker and autocomplete, drag-and-drop item sharing, emote rendering and Always Shout. Turn it off and every player on this server keeps Valheim's own chat, untouched - useful when the server already runs another chat mod. Server-owned and read ONCE, when a player joins, so a change here needs a SERVER RESTART to take effect; it cannot be flipped mid-session, because half the overhaul is installed while the game is starting up. Leave it at true unless you have a reason not to. Two things it deliberately does NOT switch off, because neither reaches another player: the fix that stops shouts being rewritten in CAPITALS (removed from the game's code at load, so there is nothing to put back) and each player's own Chat Text Size.");
+
+            shareEmotes = BindServerOwned(config, "5 - Chat", "Share Emotes",
+                Legacy("3 - Chat", "Share Emotes", true),
+                "While on, PNG and GIF files the admin drops into config/VikingOS/emotes/ on the SERVER are offered to every player, who then type :filename: in chat to use them. Turning it off publishes an empty emote list. Server-owned, like every chat rule. Reload live with the 'vikingos_emotereload' console command (admins only).");
+
+            alwaysShout = BindServerOwned(config, "5 - Chat", "Always Shout",
+                Legacy("3 - Chat", "Always Shout", false),
+                "While on, every chat message you send goes out as Shout range regardless of typed /w or /s prefix, until you turn it back off. Server-owned: set it in wubarrk.VikingOS.cfg on the SERVER, the same way KG Chat is switched with EnableKGChat in MarketPlace.cfg.");
+
+            embeddedEmoji = BindLocal(config, "5 - Chat", "Embedded Emoji Library",
+                Legacy("3 - Chat", "Embedded Emoji Library", true),
                 "The standard emoji set built into VikingOS: ~1,900 emojis under their usual :shortcodes: (:joy:, :fire:, :sob: - the same names Discord uses) plus an animated set that takes priority over its static twins. Type :name: in chat. Costs some video memory for the atlas; turn it off to keep only server emotes and your own emojipacks folder.");
 
-            chatLog = BindLocal(config, "3 - Chat", "Chat Transcript", true,
+            chatLog = BindLocal(config, "5 - Chat", "Chat Transcript",
+                Legacy("3 - Chat", "Chat Transcript", true),
                 "Writes every chat message this machine sees to config/VikingOS/Chats/chat-YYYY-MM-DD.log, one file per day. On a SERVER that is every message it relays, which is the closest thing Valheim has to a shout log. The same folder holds outbox.txt: anything written into that file is broadcast to every player as a shout and the file is then emptied, which is how a headless server can talk without a console.");
 
-            // WHERE THE CONTROL STRIP DOCKS. Side is what shipped: a 180-wide column beside the chat box,
-            // as tall as it, with the buttons stacked down it. That column is mostly empty on a tall chat
-            // box, and the empty part is dead screen - which is what Top and Bottom are for. Horizontal
-            // puts the buttons in one row across the full width and hands the width the column was using
-            // back to the chat log.
-            chatStripPlacement = BindLocal(config, "3 - Chat", "Chat Button Bar", ChatStripPlacement.Top,
+            chatStripPlacement = BindLocal(config, "5 - Chat", "Chat Button Bar",
+                Legacy("3 - Chat", "Chat Button Bar", ChatStripPlacement.Top),
                 "Where the VikingOS chat buttons sit. Top is one row above the chat box, which puts them next to the emoji picker and gives the chat log the full width. Bottom is the same row underneath. Side is the original column beside the chat box. Switching to or from Side widens or narrows the chat box once to match, which you can then adjust like any other layout change.");
 
-            chatTextSize = BindLocalRanged(config, "3 - Chat", "Chat Text Size", 18f,
+            chatTextSize = BindLocalRanged(config, "5 - Chat", "Chat Text Size",
+                Legacy("3 - Chat", "Chat Text Size", 18f),
                 "Point size of the chat log and input text. Vanilla is 18, which reads small on a 1440p or 4K monitor. Applies live.", 12f, 40f);
             chatTextSize.SettingChanged += (_, __) => ChatOverhaul.ChatWindowFix.OnTextSizeChanged();
 
-            // A function key rather than a letter: Valheim binds most letters to something, and a modifier
-            // combination is awkward to describe in the one-line legend the editor draws. Rebind it to
-            // anything - including a combination, e.g. "LeftAlt + L" - or set it to None to disable the
-            // hotkey entirely and drive edit mode from the 'vikingos_layout edit' console command instead.
-            layoutEditorKey = BindLocal(config, "11 - Layout", "Edit Mode Key", new KeyboardShortcut(KeyCode.F10),
-                "Opens and closes layout edit mode, where you can drag any VikingOS-managed UI element to move it, scroll over it to resize it, and right-click it to reset it. Rebind freely - modifier combinations work, and None disables the hotkey in favour of the 'vikingos_layout edit' console command. Ignored while you are typing in chat, the console or a text field.");
+            // ---- 6 - HUD Widgets -----------------------------------------------------------------------
 
-            // HOW DEEP THE ELEMENT LIST GOES. 2 is the shipped default because it is where the list stops
-            // being a list of PANELS and starts being a list of the glyphs and bar fills inside them - at 3
-            // and beyond the useful entries are buried under things nobody moves on purpose. But "nobody"
-            // is not "no one", the whole point of this mod is that the screen is the player's, and the only
-            // honest way to draw that line is to let the player draw it. Raise it and the search box is how
-            // you cope with the extra rows.
-            //
-            // Changing it re-runs discovery immediately - saved offsets are keyed by path, so an element
-            // that disappears when you LOWER this keeps its entry in layout.json and comes back untouched
-            // when you raise it again.
-            layoutDepth = BindLocalRangedInt(config, "11 - Layout", "Element Depth", 2,
+            hudClock = BindLocal(config, "6 - HUD Widgets", "Clock",
+                Legacy("5 - HUD Widgets", "Clock", true),
+                "A small VikingOS clock on the HUD: your local time, server time (EST), and the in-game day and time of day. Drag it anywhere while the cursor is free (inventory, chat or edit mode). Hides with the HUD (Ctrl+F3).");
+
+            hudWeight = BindLocal(config, "6 - HUD Widgets", "Weight Meter",
+                Legacy("5 - HUD Widgets", "Weight Meter", true),
+                "A live carry-weight meter on the HUD - the 45/300 readout with a fill bar, without opening the inventory. Blinks red when overloaded, exactly like the inventory's own number. Drag it anywhere while the cursor is free. Hides with the HUD (Ctrl+F3).");
+
+            hudCompass = BindLocal(config, "6 - HUD Widgets", "Compass", true,
+                "A compass across the top of the screen: a sliding tape of the horizon centred on where you are looking, with the eight cardinal points and a bearing in degrees. North is lit, because north is the one you look for. It reads the CAMERA rather than your body, so it turns with the view rather than lagging behind it, and its bearings match the map's. Drag it anywhere while the cursor is free, and drag the corner grip to resize. Hides with the HUD (Ctrl+F3).");
+
+            hudClockX = BindLocal(config, "8 - Window Positions", "Clock X",
+                Legacy("10 - Window Positions", "Clock X", 0.45f),
+                "Where the clock sits, as a fraction of screen width (0 = left edge, 1 = right). Drag the widget to move it - this just remembers where you left it.");
+            hudClockY = BindLocal(config, "8 - Window Positions", "Clock Y",
+                Legacy("10 - Window Positions", "Clock Y", 0.005f),
+                "Where the clock sits, as a fraction of screen height (0 = top, 1 = bottom).");
+            hudWeightX = BindLocal(config, "8 - Window Positions", "Weight Meter X",
+                Legacy("10 - Window Positions", "Weight Meter X", 0.86f),
+                "Where the weight meter sits, as a fraction of screen width.");
+            hudWeightY = BindLocal(config, "8 - Window Positions", "Weight Meter Y",
+                Legacy("10 - Window Positions", "Weight Meter Y", 0.72f),
+                "Where the weight meter sits, as a fraction of screen height.");
+
+            // Clear of the clock's default (0.45, 0.005, about 70px tall) so a fresh install does not open
+            // with two widgets stacked on top of each other.
+            hudCompassX = BindLocal(config, "8 - Window Positions", "Compass X", 0.395f,
+                "Where the compass sits, as a fraction of screen width. Drag the widget to move it.");
+            hudCompassY = BindLocal(config, "8 - Window Positions", "Compass Y", 0.078f,
+                "Where the compass sits, as a fraction of screen height. The default clears the clock; set it to 0 to put the compass hard against the top edge.");
+
+            hudClockScale = BindLocalRanged(config, "8 - Window Positions", "Clock Size",
+                Legacy("10 - Window Positions", "Clock Size", 1f),
+                "How big the clock is. Drag the gold grip in its bottom-right corner to resize - this just remembers where you left it. The box measures itself around the text, so it grows and shrinks as one piece.", 0.5f, 3f);
+            hudWeightScale = BindLocalRanged(config, "8 - Window Positions", "Weight Meter Size",
+                Legacy("10 - Window Positions", "Weight Meter Size", 1f),
+                "How big the weight meter is. Drag the gold grip in its bottom-right corner to resize.", 0.5f, 3f);
+            hudCompassScale = BindLocalRanged(config, "8 - Window Positions", "Compass Size", 1f,
+                "How big the compass is. Drag the gold grip in its bottom-right corner to resize. A wider compass shows the same half-turn of horizon spread over more pixels, so the marks separate rather than the sweep changing.", 0.5f, 3f);
+
+            shareBoxX = BindLocal(config, "8 - Window Positions", "Share Item Box X",
+                Legacy("10 - Window Positions", "Share Item Box X", -1f),
+                "Where the Share Item box sits, as a fraction of screen width. Drag the box by its title bar to move it - this just remembers where you left it. Below zero means 'not placed yet', and an unplaced box docks itself beside your character panel wherever your layout puts it; set this back to -1 to get that behaviour again.");
+            shareBoxY = BindLocal(config, "8 - Window Positions", "Share Item Box Y",
+                Legacy("10 - Window Positions", "Share Item Box Y", -1f),
+                "Where the Share Item box sits, as a fraction of screen height. Below zero means 'not placed yet' - see Share Item Box X.");
+
+            tradeWindowX = BindLocal(config, "8 - Window Positions", "Trade Window X",
+                Legacy("10 - Window Positions", "Trade Window X", 320f),
+                "Where the trade window opens. Drag it by its title bar to move it - this just remembers where you left it.");
+            tradeWindowY = BindLocal(config, "8 - Window Positions", "Trade Window Y",
+                Legacy("10 - Window Positions", "Trade Window Y", 180f),
+                "Where the trade window opens. Drag it by its title bar to move it - this just remembers where you left it.");
+
+            layoutMenuX = BindLocal(config, "8 - Window Positions", "Layout Menu X",
+                Legacy("10 - Window Positions", "Layout Menu X", 24f),
+                "Drag the VikingOS menu by its title bar to move it - this just remembers where you left it.");
+            layoutMenuY = BindLocal(config, "8 - Window Positions", "Layout Menu Y",
+                Legacy("10 - Window Positions", "Layout Menu Y", 24f),
+                "Drag the VikingOS menu by its title bar to move it - this just remembers where you left it.");
+            layoutMenuOpen = BindLocal(config, "8 - Window Positions", "Layout Menu Open",
+                Legacy("10 - Window Positions", "Layout Menu Open", true),
+                "Whether the VikingOS menu is expanded or rolled up to its title pill. Click the arrow in its title bar to change it.");
+
+            // ---- 7 - Layout ----------------------------------------------------------------------------
+
+            layoutEditorKey = BindLocal(config, "7 - Layout", "Edit Mode Key",
+                Legacy("11 - Layout", "Edit Mode Key", new KeyboardShortcut(KeyCode.F10)),
+                "Opens and closes layout edit mode, where you can drag any VikingOS-managed UI element to move it, scroll over it to resize it, and right-click it to reset it. Rebind freely - modifier combinations work, and None disables the hotkey in favour of the 'vikingos_layout edit' console command. Ignored while you are typing in chat, the console or a text field - except for function keys, which type nothing and so have nothing to stand down for.");
+
+            layoutDepth = BindLocalRangedInt(config, "7 - Layout", "Element Depth",
+                Legacy("11 - Layout", "Element Depth", 2),
                 "How far into each UI panel the layout editor looks for things you can move. 2 lists panels and their major parts, which is what most screens want. 3 and 4 reach individual labels, icons and bar fills - far more entries, and the search box becomes the way you find anything. Nothing is lost by lowering it again: positions you have already set are remembered by name and return when you raise it.", 1, 5);
             layoutDepth.SettingChanged += (_, __) => Layout.LayoutEngine.RediscoverSoon();
 
-            hudClock = BindLocal(config, "5 - HUD Widgets", "Clock", true,
-                "A small VikingOS clock on the HUD: your local time, server time (EST), and the in-game day and time of day. Drag it anywhere while the cursor is free (inventory, chat or edit mode). Hides with the HUD (Ctrl+F3).");
-            hudWeight = BindLocal(config, "5 - HUD Widgets", "Weight Meter", true,
-                "A live carry-weight meter on the HUD - the 45/300 readout with a fill bar, without opening the inventory. Blinks red when overloaded, exactly like the inventory's own number. Drag it anywhere while the cursor is free. Hides with the HUD (Ctrl+F3).");
-
-            hudClockX = BindLocal(config, "10 - Window Positions", "Clock X", 0.45f,
-                "Where the clock sits, as a fraction of screen width (0 = left edge, 1 = right). Drag the widget to move it - this just remembers where you left it.");
-            hudClockY = BindLocal(config, "10 - Window Positions", "Clock Y", 0.005f,
-                "Where the clock sits, as a fraction of screen height (0 = top, 1 = bottom).");
-            hudWeightX = BindLocal(config, "10 - Window Positions", "Weight Meter X", 0.86f,
-                "Where the weight meter sits, as a fraction of screen width.");
-            hudWeightY = BindLocal(config, "10 - Window Positions", "Weight Meter Y", 0.72f,
-                "Where the weight meter sits, as a fraction of screen height.");
-
-            // Sizes rather than positions, but they live beside them for the same reason: the widget owns
-            // its own geometry and the gold grip in its corner is what actually sets these.
-            hudClockScale = BindLocalRanged(config, "10 - Window Positions", "Clock Size", 1f,
-                "How big the clock is. Drag the gold grip in its bottom-right corner to resize - this just remembers where you left it. The box measures itself around the text, so it grows and shrinks as one piece.", 0.5f, 3f);
-            hudWeightScale = BindLocalRanged(config, "10 - Window Positions", "Weight Meter Size", 1f,
-                "How big the weight meter is. Drag the gold grip in its bottom-right corner to resize.", 0.5f, 3f);
-
-            shareBoxX = BindLocal(config, "10 - Window Positions", "Share Item Box X", -1f,
-                "Where the Share Item box sits, as a fraction of screen width. Drag the box by its title bar to move it - this just remembers where you left it. Below zero means 'not placed yet', and an unplaced box docks itself beside your character panel wherever your layout puts it; set this back to -1 to get that behaviour again.");
-            shareBoxY = BindLocal(config, "10 - Window Positions", "Share Item Box Y", -1f,
-                "Where the Share Item box sits, as a fraction of screen height. Below zero means 'not placed yet' - see Share Item Box X.");
-
-            tradeWindowX = BindLocal(config, "10 - Window Positions", "Trade Window X", 320f,
-                "Where the trade window opens. Drag it by its title bar to move it - this just remembers where you left it.");
-            tradeWindowY = BindLocal(config, "10 - Window Positions", "Trade Window Y", 180f,
-                "Where the trade window opens. Drag it by its title bar to move it - this just remembers where you left it.");
-
-            layoutMenuX = BindLocal(config, "10 - Window Positions", "Layout Menu X", 24f,
-                "Drag the VikingOS menu by its title bar to move it - this just remembers where you left it.");
-            layoutMenuY = BindLocal(config, "10 - Window Positions", "Layout Menu Y", 24f,
-                "Drag the VikingOS menu by its title bar to move it - this just remembers where you left it.");
-            layoutMenuOpen = BindLocal(config, "10 - Window Positions", "Layout Menu Open", true,
-                "Whether the VikingOS menu is expanded or rolled up to its title pill. Click the arrow in its title bar to change it.");
-
-            layoutTransformInPlace = BindLocal(config, "11 - Layout", "Scale And Rotate In Place", true,
+            layoutTransformInPlace = BindLocal(config, "7 - Layout", "Scale And Rotate In Place",
+                Legacy("11 - Layout", "Scale And Rotate In Place", true),
                 "Unity scales and rotates a UI element around its PIVOT, and Valheim's pivots are rarely the centre - the health panel's is its top-left corner, so resizing it makes it slide down-right and rotating it swings it off the screen entirely. While this is on, VikingOS compensates so elements grow and turn about their own centre, which is what everyone means by 'make it bigger'. Turn it off only if you specifically want raw pivot behaviour.");
 
-            layoutReflowGrids = BindLocal(config, "11 - Layout", "Re-Flow Grids On Resize", true,
+            layoutReflowGrids = BindLocal(config, "7 - Layout", "Re-Flow Grids On Resize",
+                Legacy("11 - Layout", "Re-Flow Grids On Resize", true),
                 "Valheim positions the slots in the hotbar and in every inventory grid by hand in code rather than with a Unity layout group, so resizing one of those boxes would otherwise change the box and leave the slots exactly where they were. With this on, VikingOS re-flows them to fit: make the hotbar narrower and it wraps onto a second row, make it wider and it unwraps. Only containers whose children really are a uniform grid are ever touched, and only after you have resized one. Reset the size and the game's own arrangement comes back.");
 
-            layoutSnap = BindLocal(config, "11 - Layout", "Snap While Dragging", true,
+            layoutSnap = BindLocal(config, "7 - Layout", "Snap While Dragging",
+                Legacy("11 - Layout", "Snap While Dragging", true),
                 "While dragging in edit mode, elements snap to the screen's centre and edges and to the edges and centres of other panels, with a gold guide line showing what you aligned to. Hold Alt during a drag to suspend snapping for that drag.");
 
-            layoutUprightText = BindLocal(config, "11 - Layout", "Keep Text Upright When Rotated", true,
+            layoutUprightText = BindLocal(config, "7 - Layout", "Keep Text Upright When Rotated",
+                Legacy("11 - Layout", "Keep Text Upright When Rotated", true),
                 "Rotating an element rotates everything inside it, labels included - so turning the health bar on its side turns its numbers on their side too. With this on, VikingOS cancels the rotation back out of the text alone: the numbers keep the position the rotation gave them, so they still travel along a vertical bar, but they stay the right way up and readable. Turn it off if you actually want the text to turn with the panel.");
 
-            debugLogging = BindLocal(config, "99 - Debug", "Debug Logging", false,
+            // ---- 9 - Compatibility ---------------------------------------------------------------------
+
+            killKgChat = BindLocal(config, "9 - Compatibility", "Disable KG Chat",
+                Legacy("4 - Compatibility", "Disable KG Chat", true),
+                "KG Chat (bundled inside KG Marketplace & Server NPCs) replaces Valheim's chat outright - it DESTROYS the vanilla Chat component, deactivates the vanilla input field and unregisters vanilla's ChatMessage RPC, then installs its own. VikingOS cannot skin, extend or coexist with what is no longer there. While this is on, VikingOS stops that swap from ever happening; the rest of KG Marketplace - the marketplace, NPCs, quests, everything else - is untouched and works normally. NOTE: if you run the server, the tidier fix is KG's own switch - set EnableKGChat=false in the server's MarketPlace.cfg (it defaults to true and is server-side only, so it cannot be set from a client). This setting is for when you are NOT the admin. Turn it OFF to keep KG Chat and give up VikingOS's chat features.");
+
+            // ---- 99 - Debug ----------------------------------------------------------------------------
+
+            debugLogging = BindLocal(config, "99 - Debug", "Debug Logging",
+                Legacy("99 - Debug", "Debug Logging", false),
                 "Verbose per-message and per-action logging to the BepInEx console: item shares sent and received, link resolution and why anything was rejected, drag detection, and panel visibility. Off by default because it is noisy. Toggle it live with the 'vikingos_debug' console command, which also prints a status summary.");
-            debugOverlay = BindLocal(config, "99 - Debug", "Debug Overlay", false,
+            debugOverlay = BindLocal(config, "99 - Debug", "Debug Overlay",
+                Legacy("99 - Debug", "Debug Overlay", false),
                 "Draws a compact live state readout in the chat panel: visibility gates, drag state, cached share count. Independent of Debug Logging - useful when the question is 'why is nothing happening' rather than 'what happened'.");
+
+            _legacy = null;   // nothing reads it after Init, and it holds the whole old file
+        }
+
+        // ---- migrating the 0.8.x section names ---------------------------------------------------------
+        //
+        // Read the .cfg ONCE, raw, before anything is bound, and keep every (section, key) it holds. A moved
+        // entry then binds with its old value as its DEFAULT, which is the whole trick: BepInEx still reads
+        // the new key normally if it is already there, so this is idempotent - it does the work on the first
+        // 0.9.0 launch and is a no-op on every launch after it, with no "have I migrated yet" flag to get
+        // wrong.
+        //
+        // Parsed by hand rather than through BepInEx's own orphaned-entry table, which is internal and would
+        // need reflection into another mod loader's private state to reach. A .cfg is an INI file; twelve
+        // lines of parsing is cheaper than a reflection contract that breaks on a BepInEx update.
+        private static Dictionary<string, string> _legacy;
+
+        private static void LoadLegacy(ConfigFile config)
+        {
+            _legacy = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+            try
+            {
+                string path = config.ConfigFilePath;
+                if (string.IsNullOrEmpty(path) || !File.Exists(path)) return;
+
+                string section = string.Empty;
+
+                foreach (string raw in File.ReadAllLines(path))
+                {
+                    string line = raw.Trim();
+                    if (line.Length == 0 || line[0] == '#') continue;
+
+                    if (line[0] == '[' && line[line.Length - 1] == ']')
+                    {
+                        section = line.Substring(1, line.Length - 2).Trim();
+                        continue;
+                    }
+
+                    int eq = line.IndexOf('=');
+                    if (eq <= 0) continue;
+
+                    _legacy[LegacyKey(section, line.Substring(0, eq).Trim())] = line.Substring(eq + 1).Trim();
+                }
+            }
+            catch (Exception ex)
+            {
+                // A migration is a convenience, never a reason not to start. Worst case the player's old
+                // theme settings return to their defaults, which is visible and fixable; a throw here would
+                // take the whole mod down before a single window existed to explain it.
+                Plugin.Log.LogWarning($"could not read the existing config for migration (non-fatal, 0.8.x settings may return to defaults). Reason: {ex.Message}");
+            }
+        }
+
+        // U+0001 joins the two halves: a control character cannot appear in an INI section or key, so no
+        // section/key pair can collide with another. Spelled as an escape to keep this file pure ASCII.
+        private static string LegacyKey(string section, string key) => section + "\u0001" + key;
+
+        private static T Legacy<T>(string oldSection, string oldKey, T fallback)
+        {
+            if (_legacy == null) return fallback;
+            if (!_legacy.TryGetValue(LegacyKey(oldSection, oldKey), out string raw)) return fallback;
+
+            try
+            {
+                return (T)TomlTypeConverter.ConvertToValue(raw, typeof(T));
+            }
+            catch
+            {
+                // A value we cannot parse is a value we should not guess at - fall back to the new default
+                // rather than binding something arbitrary.
+                return fallback;
+            }
         }
 
         // ---- what a layout preset carries besides layout.json -----------------------------------------
         //
         // layout.json is only HALF a screen. It owns every vanilla element the engine moves, but VikingOS's
-        // own widgets are not vanilla elements and cannot ride it - the clock, the weight meter and the share
-        // box store screen FRACTIONS here instead, and the theme's text metrics decide how big every VikingOS
-        // window draws. A preset that restored only layout.json would move the panels and leave those exactly
-        // where they were, which reads as a preset that half worked.
+        // own widgets are not vanilla elements and cannot ride it - the clock, the weight meter, the compass
+        // and the share box store screen FRACTIONS here instead, and the theme's colours and text metrics
+        // decide how every VikingOS window draws. A preset that restored only layout.json would move the
+        // panels and leave those exactly where they were, which reads as a preset that half worked.
+        //
+        // 0.9.0 adds the compass and the whole colour/size set. THE FRAME STYLE TRAVELS WITH A PRESET and
+        // the frame TOGGLES do not: which carving you chose is part of what a saved screen looks like, while
+        // "ornate frames off entirely" is closer to a behaviour switch, and a preset that silently turned
+        // the frames back on would be fighting the player rather than dressing their screen.
         //
         // DELIBERATELY EXCLUDED, and the exclusions are the interesting part:
         //   - Anything server-owned (Always Shout, Share Emotes, Enable VikingOS Chat). A preset that fought
@@ -336,13 +533,21 @@ namespace BarrkUI.Configuration
         {
             return new ConfigEntryBase[]
             {
-                hudClock, hudWeight,
-                hudClockX, hudClockY, hudWeightX, hudWeightY,
-                hudClockScale, hudWeightScale,
+                hudClock, hudWeight, hudCompass,
+                hudClockX, hudClockY, hudWeightX, hudWeightY, hudCompassX, hudCompassY,
+                hudClockScale, hudWeightScale, hudCompassScale,
                 shareBoxX, shareBoxY,
                 layoutMenuX, layoutMenuY,
                 tradeWindowX, tradeWindowY,
-                uiGoldColour, uiTextScale, uiFontSizeDelta,
+
+                frameStyle,
+                uiGoldColour, uiDeriveTones, uiMetalShadow, uiMetalHighlight,
+                uiPanelColour, uiPanelOpacity, uiTextColour, uiMutedTextColour,
+
+                uiTextScale, uiFontSizeDelta,
+                uiTitleSizeDelta, uiSubTitleSizeDelta, uiHeaderSizeDelta,
+                uiButtonSizeDelta, uiRowSizeDelta, uiFooterSizeDelta, uiFieldSizeDelta,
+
                 chatTextSize
             };
         }
@@ -356,13 +561,7 @@ namespace BarrkUI.Configuration
         // they cannot change it.
         //
         // Browsable=false removes it from the config screen entirely. The value stays live, is still read
-        // from the .cfg and is still synced - only the client-side UI for it is gone. ServerSync concatenates
-        // onto the existing tag array rather than replacing it (ServerSync.cs:191), so the attributes object
-        // passed in here survives being registered and the config manager merges the fields from both.
-        //
-        // The admin edits these in wubarrk.VikingOS.cfg on the server. Note the consequence for a LISTEN
-        // server: the host is a client process, so these are hidden from them too and they must edit the
-        // file rather than use the in-game screen.
+        // from the .cfg and is still synced - only the client-side UI for it is gone.
         private static ConfigEntry<T> BindServerOwned<T>(ConfigFile config, string section, string key, T defaultValue, string description)
         {
             ConfigEntry<T> entry = config.Bind(section, key, defaultValue,
@@ -386,14 +585,33 @@ namespace BarrkUI.Configuration
         // knob gets added to four of them and quietly skipped in the other two - the window you did not
         // update simply keeps rebuilding the shared style set with the old value, and the two fight for it
         // every frame (see GiltFrameTheme's consumer-conflict warning, which is what that looks like from
-        // the inside).
+        // the inside). With twenty-one knobs in 0.9.0 that argument is no longer close.
         public static void ApplyTheme()
         {
-            SharedUI.GiltFrameTheme.EnsureBuilt(
-                uiGoldColour.Value,
-                uiTextScale.Value,
-                uiFontSizeDelta.Value,
-                uiHeadingSizeDelta.Value);
+            ThemeOptions o = ThemeOptions.Default;
+
+            o.Frame = frameStyle != null ? frameStyle.Value : FrameStyle.Gilt;
+
+            o.Metal = uiGoldColour.Value;
+            o.DeriveTones = uiDeriveTones == null || uiDeriveTones.Value;
+            o.Deep = uiMetalShadow != null ? uiMetalShadow.Value : o.Deep;
+            o.Bright = uiMetalHighlight != null ? uiMetalHighlight.Value : o.Bright;
+            o.Panel = uiPanelColour != null ? uiPanelColour.Value : o.Panel;
+            o.PanelOpacity = uiPanelOpacity != null ? uiPanelOpacity.Value : o.PanelOpacity;
+            o.Text = uiTextColour != null ? uiTextColour.Value : o.Text;
+            o.MutedText = uiMutedTextColour != null ? uiMutedTextColour.Value : o.MutedText;
+
+            o.Scale = uiTextScale.Value;
+            o.BodyDelta = uiFontSizeDelta.Value;
+            o.TitleDelta = uiTitleSizeDelta != null ? uiTitleSizeDelta.Value : 0;
+            o.SubTitleDelta = uiSubTitleSizeDelta != null ? uiSubTitleSizeDelta.Value : 0;
+            o.HeaderDelta = uiHeaderSizeDelta != null ? uiHeaderSizeDelta.Value : 0;
+            o.ButtonDelta = uiButtonSizeDelta != null ? uiButtonSizeDelta.Value : 0;
+            o.RowDelta = uiRowSizeDelta != null ? uiRowSizeDelta.Value : 0;
+            o.FooterDelta = uiFooterSizeDelta != null ? uiFooterSizeDelta.Value : 0;
+            o.FieldDelta = uiFieldSizeDelta != null ? uiFieldSizeDelta.Value : 0;
+
+            GiltFrameTheme.EnsureBuilt(o);
         }
 
         // Local/unsynced entries - deliberately never registered with configSync. Used for per-client
@@ -405,12 +623,14 @@ namespace BarrkUI.Configuration
 
         private static ConfigEntry<float> BindLocalRanged(ConfigFile config, string section, string key, float defaultValue, string description, float min, float max)
         {
-            return config.Bind(section, key, defaultValue, new ConfigDescription(description, new AcceptableValueRange<float>(min, max)));
+            return config.Bind(section, key, Mathf.Clamp(defaultValue, min, max),
+                new ConfigDescription(description, new AcceptableValueRange<float>(min, max)));
         }
 
         private static ConfigEntry<int> BindLocalRangedInt(ConfigFile config, string section, string key, int defaultValue, string description, int min, int max)
         {
-            return config.Bind(section, key, defaultValue, new ConfigDescription(description, new AcceptableValueRange<int>(min, max)));
+            return config.Bind(section, key, Mathf.Clamp(defaultValue, min, max),
+                new ConfigDescription(description, new AcceptableValueRange<int>(min, max)));
         }
     }
 }
