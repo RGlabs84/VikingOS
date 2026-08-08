@@ -154,8 +154,19 @@ namespace BarrkUI.Layout
             // Screens that only exist while something is open. Null the rest of the time, which Discover
             // skips - so they appear in the list exactly when they are on screen and can be arranged.
             ("Trader", () => StoreGui.instance != null ? StoreGui.instance.transform : null),
-            ("Skills", () => InGui("SkillsDialog")),
-            ("Texts", () => InGui("TextsDialog")),
+
+            // ⚠️ NO ENTRY HERE FOR THE SKILLS OR COMPENDIUM DIALOGS, AND THAT IS DELIBERATE.
+            //
+            // 0.8.1 listed them as `InGui("SkillsDialog")` and `InGui("TextsDialog")`, which never resolved
+            // to anything: those are the COMPONENT names. The GameObjects are called `Skills` and `Texts`,
+            // and they are not children of IngameGui at all - they hang off `Inventory_screen/root`, which
+            // means the Inventory root above has been walking them the whole time as `root/Skills` and
+            // `root/Texts`. Two dead lambdas, silently resolving to null on every discovery pass.
+            //
+            // Re-pointing them at the real objects would be worse than deleting them: an element's id is
+            // its PATH FROM ITS ROOT, so the same Compendium would be registered twice under two different
+            // ids, and whichever one the player happened to drag is the only one their layout.json would
+            // remember. Deleted instead. (0.9.2.)
             ("Texts", () => InGui("TextViewer")),
             ("Barber", () => InGui("BarberGui")),
             ("Menus", () => InGui("Menu")),

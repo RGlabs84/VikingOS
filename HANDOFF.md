@@ -1,38 +1,169 @@
 # HANDOFF — VikingOS
 
-**Last written 2026-08-07, at the end of the session that built 0.9.1.**
+**Last written 2026-08-08, at the end of the session that built 0.9.2.**
 Read this first. Rewrite it at wrap-up.
 
-> ⚠️ **THIS FILE SKIPS 0.9.0.** It was last rewritten for 0.8.2; the 0.9.0 session shipped four frame
-> styles, the compass, per-style text sizes, the colour set and the config reorganisation **without
-> updating this file**. The commit message on `185a243` is the only prose account of that release and is
-> worth reading in full — `git show 185a243`. Everything below 0.9.1 is 0.8.x-era and still true unless
-> the 0.9.x sections say otherwise.
+> ⚠️ **THIS FILE SKIPS 0.9.0.** It was rewritten for 0.8.2, then 0.9.1, then this; the 0.9.0 session
+> shipped four frame styles, the compass, per-style text sizes, the colour set and the config
+> reorganisation **without updating this file**. The commit message on `185a243` is the only prose account
+> of that release and is worth reading in full — `git show 185a243`. Everything below the 0.9.x sections
+> is 0.8.x-era and still true unless a 0.9.x section says otherwise.
 
 ---
 
 ## Where things stand
 
-**v0.9.1 is built and verified in the assembly. It has NOT been deployed, packaged or run in game.**
-Neither has 0.9.0 — the frames, the compass, the per-style text sizes and the colour set have never been
-seen working. **That is now two releases of unverified UI work stacked on each other.**
+**v0.9.2 is built and verified in the assembly. It has NOT been deployed, packaged, wired or run in
+game.** Neither has 0.9.1, and neither has 0.9.0 — the frames, the compass, the per-style text sizes and
+the colour set have still never been seen working. **That is now three releases of unverified UI work
+stacked on each other, and 0.9.2 is the first of the three that is mostly BUG FIXES for things a tester
+reported, so it is also the one where running it settles the most questions.**
 
 **Of the three 0.8.0 features, TRADING's settlement path is tested and passing** — `vikingos_tradetest`,
 32 checks, which found and fixed one real bug on its first run. **Presets passed in game. Whisper has a
 harness (`vikingos_whispertest`) that has never been run**, and trading's negotiation half still needs a
-second client that does not exist.
+second client.
+
+> ⚠️ **THE STATE TABLE IN THE 0.9.1 HANDOFF WAS WRONG IN THREE PLACES**, all of them checked on disk this
+> session rather than carried forward. It claimed no 0.9.x zip existed (four do), it put the Wonderland
+> client on 0.9.0 (it is on 0.9.1) and it gave that profile's plugin folder as `VikingOS_BETA` (it is
+> `Wubarrk-VikingOS_BETA`). **Verify this table against disk before trusting it** — `Get-Item ...
+> .VersionInfo.FileVersion` on each dll takes ten seconds and this is the second handoff in a row where
+> the table drifted.
 
 | | |
 |---|---|
-| Version | `0.9.1` — bumped in the three places that must agree: `Plugin.PluginVersion`, csproj `<Version>`, `HexiumDist/manifest.json` |
-| DLL | `0.9.1.0`, md5 `93406e81ee7c5b3c03ed316c279cb927` — **`bin/Release` and `HexiumDist/plugins` identical. The two Gale profiles are still on 0.9.0 and the server is still wired to 0.8.2.** |
-| Client | Gale profile `Barrk UI - Tester` → `BepInEx/plugins/VikingOS.dll` — **on 0.9.0, NOT 0.9.1.** A second profile also carries it: `Wonderland Client` → `BepInEx/plugins/VikingOS_BETA/VikingOS.dll`, also 0.9.0. That one is not described anywhere else in this file — **find out what server it plays on before bumping it**, because `MinimumRequiredVersion` locks it out of anything running an older build. |
-| Server | `profile-vikingos` — **STOPPED, wired to 0.8.2 and therefore two releases behind the client.** Mirrors **76 mods / 78 dlls** (the script mirrors whatever is live in the Gale profile the moment it runs). Doorstop points here. |
-| Package | **No 0.9.x zip exists.** The last one on disk is `HexiumDist/VikingOS_v0.8.2.zip`. |
-| Docs | README and CHANGELOG updated to 0.9.1. **0.9.1's CHANGELOG heading is `— Start of public beta`**, by instruction, and it is the first heading that is not `— Closed Beta`; 0.7.x used to say "Selective Beta". The README badge and callout already said "Open Beta" and needed no change. |
-| Git | **[RGlabs84/VikingOS](https://github.com/RGlabs84/VikingOS) — PRIVATE.** Tags `v0.7.0` and `v0.7.1`. **0.9.0 is committed and pushed** — `185a243` on `master`. **0.9.1 is UNCOMMITTED at the time of writing.** |
+| Version | `0.9.2` — bumped in the three places that must agree: `Plugin.PluginVersion`, csproj `<Version>`, `HexiumDist/manifest.json` |
+| DLL | `0.9.2.0`, md5 `92ce4a4e5fbb46d277c980978cce6a91` — **`bin/Release` and `HexiumDist/plugins` identical (the csproj copies on build). Neither Gale profile has it and the server does not have it.** |
+| Client | Gale profile `Barrk UI - Tester` → `BepInEx/plugins/VikingOS.dll` — **on 0.9.0.** A second profile carries it too: `Wonderland Client` → `BepInEx/plugins/Wubarrk-VikingOS_BETA/VikingOS.dll` — **on 0.9.1.** That one is not described anywhere else in this file — **find out what server it plays on before bumping it**, because `MinimumRequiredVersion` locks it out of anything running an older build. Not touched this session for exactly that reason. |
+| Server | `profile-vikingos` — **STOPPED, wired to 0.8.2, four releases behind.** Mirrors **76 mods / 78 dlls** (the script mirrors whatever is live in the Gale profile the moment it runs). Doorstop points here. `profile-vikingos-min` (the two-mod rig) holds 0.9.0. |
+| Package | Zips on disk through **`HexiumDist/VikingOS_v0.9.1.zip`**. **No 0.9.2 zip.** |
+| Docs | README and CHANGELOG updated to 0.9.2. **0.9.1's CHANGELOG heading is `— Start of public beta`**, by instruction, and it is the first heading that is not `— Closed Beta`; 0.9.2's is `— Public beta`. The README badge and callout already said "Open Beta". |
+| Git | **[RGlabs84/VikingOS](https://github.com/RGlabs84/VikingOS) — PRIVATE.** Tags `v0.7.0` and `v0.7.1`. **0.9.1 is committed and pushed** — `5d94249` on `master`. **0.9.2 is UNCOMMITTED at the time of writing.** |
 | Thunderstore name | `VikingOS_BETA` (in `manifest.json`) — the package identity; renaming it would create a separate listing |
 | Test server | **stopped.** World `VikingDedi`, port 2486, password `barrktest` |
+
+### 0.9.2 — six reported bugs and two features (2026-08-08). UNTESTED in game.
+
+The whole list, verbatim: *"when trying to move ui elements the player is constantly attacking and
+moving"*, *"emjois work but emjoi button in chat is broken and does nothing"*, *"comendium has no ui
+applied to it"*, *"background color selction does nothing"*, *"background opacity does nothing"*,
+*"audit all color and ui user options for correctness and function"*, *"make it easier to lock on to and
+move whole sections at once"*, *"better snapping"*.
+
+**1. Edit mode never took the game's input, only the cursor.** `SetActive` called
+`UIFocus.SetWantsCursor` and stopped there — so every drag was a held left mouse button the game read as
+an attack, every nudge was an arrow key, and the camera turned under the pointer. **`e.Use()` cannot fix
+this and it is worth knowing why**: IMGUI events and ZInput are two independent readings of the same
+physical button, so consuming one tells the game nothing. `Chat.HasFocus()` is the single gate both
+`Player.TakeInput` (17774) and `PlayerController.TakeInput` (22606) open with, and UIFocus already
+patches it.
+
+- **`UIFocus` gained a THIRD registry, `SetBlocksGameInput`, rather than reusing `SetHasTextFocus`.** Both
+  reach the same postfix, but they answer different questions and one caller needs them apart: the gate
+  that stands a hotkey down while the player is typing. Nobody is typing in edit mode, and claiming text
+  focus would jam that gate on for as long as the overlay was up — for an overlay whose only way out IS a
+  hotkey, that is being locked in.
+- **`LayoutEditor.TypingSomewhere` no longer calls `Chat.HasFocus()`.** It spells vanilla's own three
+  lines out instead, because the standing rule bit again: once you patch a predicate you cannot use it to
+  ask the original question, and edit mode is now one of the things that makes it true. A rebound LETTER
+  key would otherwise open the editor and never close it.
+- **Tab and M are handled BY the editor while it is up** (`HandlePanelKeys`), because the same gate is
+  what vanilla's own panel hotkeys hang off — blocking input would otherwise have traded one bug for
+  another, and "F10, then open the inventory and arrange it" is the entire workflow. Two keys only: the
+  Compendium, Skills and Trophies are uGUI BUTTONS on the inventory screen and those never went through
+  `TakeInput` at all. Gated on the same stand-downs vanilla applies, or Tab typed into the console would
+  open the inventory behind it.
+
+**2. The ☺ Emoji button had done nothing since 0.9.0, and the 0.9.0 watchdog is why.** `Watchdog` closes
+the grid if it has not drawn in two frames; `ToggleBrowse` set `_browseOpen` without stamping
+`_lastDrawnFrame`, which is `-1`. Unity runs Update before OnGUI, so the click landed in OnGUI of frame
+N and Update of frame N+1 computed `N+1 - (-1)` and shot it before it had ever been given a frame to
+paint in. Every click, forever, with no log line. One line: stamp the clock when the grid OPENS, not when
+it first paints — two different moments and only one of them is under the watchdog's control.
+
+**3. The Compendium is `InventoryGui.m_textsDialog`** — the object is `Inventory_screen/root/Texts`, its
+component is `TextsDialog` and its own title reads "Valheim Compendium". Its background is
+`Texts_frame/bkg`, sprite `woodpanel_texts`, an ordinary member of the family `PanelTheme` already
+recognises. **It was never skipped by a rule; it was never walked**, because `Roots(gui)` named four
+fields and it is a fifth. Skills, Trophies and Variants had the identical omission and are added with it.
+
+> **THE FRAME NEEDED A DIFFERENT RULE FROM THE RE-SKIN, and this is the interesting half.** All four
+> dialogs draw a full-screen `darken` Image and then their own panel over the inventory. `PanelFrame`
+> merges OVERLAPPING boxes unconditionally — there is no way to draw two frames through each other and
+> read them as two windows — so a 1200x800 dialog over the inventory would have produced ONE frame around
+> the union of the dialog and everything it was covering. A gilt rectangle with a great deal of nothing
+> inside it: the exact failure the coverage gate exists for, in its fifth disguise. So `Roots` (what we
+> re-skin) and `CollectBackgrounds` (what is a box on screen right now) are now separate questions, and
+> while a dialog is up it is the only thing framed. `PanelFrame` also had to learn to rescan the moment
+> the active overlay CHANGES — its 0.25s timer plus dead-entry check cannot see it, because the old
+> backgrounds are all still perfectly alive.
+
+**4 and 5. Panel Colour and Panel Opacity did nothing to Valheim's panels, and it was one bug with two
+names.** `Apply` re-ran on every colour change and changed nothing: its first pass only accepted an Image
+whose sprite name began `woodpanel`, and after the first Apply every one of them is called
+`VikingOS_Panel`; the second pass skips anything already in the ledger. Several hundred Images walked,
+zero changed. Three fixes, and the middle one is the real one:
+
+- **A ledgered Image is re-swapped**, with its recorded `Original` left alone — overwriting that with what
+  we drew last time is the "never let a restore record its own output as the original" trap from 0.8.2.
+  The ledger is asked BEFORE the sprite, so a null sprite cannot hide a panel we own from its own re-apply.
+- **`PanelSprite`/`BadgeSprite` repaint in place and never destroy the Sprite.** Every argument to
+  `Sprite.Create` there is a constant; only the pixels change, and they live in a texture every Image
+  already points at THROUGH that sprite. So a repaint reaches panels this pass will not walk — closed
+  tabs, another mod's copies, anything the ledger has forgotten. Destroying and re-creating was also
+  actively unsafe: the first Image re-swapped in a pass killed the sprite every later Image was still
+  holding, and `image.sprite` came back as Unity's fake-null.
+- **The colour entries hook `OnColourChanged`, not `OnToggled`.** `OnToggled` was wrong in both
+  directions: with the theme ON it took the (broken) Apply path, and with it OFF it took the Restore path —
+  so dragging an opacity slider with the theme off swept the whole inventory tree and wrote a
+  FEATURE-HEALTH line per notch, to undo work that had not been done. **A colour change can never mean
+  "switch the theme off".**
+
+**6. The audit found one systematic fault and one piece of dead code.**
+
+- **Nine hardcoded `new Color(1f, 0.85f, 0.4f, a)` literals** — every corner grip in edit mode and on the
+  HUD widgets, the hover and drag highlights, the pin outline and halo, the emoji grid's hover tint. All
+  of them are the SHIPPED gold, so setting Metal Colour to silver recoloured the frames and left every
+  handle on the screen gold. `GiltFrameTheme` gained `Metal(a)` / `MetalBright(a)` / `MetalDeep(a)` and
+  everything tinted with the metal goes through them. **The green "you changed this" tint and the red
+  group border deliberately did NOT move**: those are meanings, not decoration, and a player who recoloured
+  their frames green would lose the only mark that separates changed from unchanged.
+- **`LayoutDiscovery` had two roots that never resolved**, added in 0.8.1: `InGui("SkillsDialog")` and
+  `InGui("TextsDialog")` are COMPONENT names, and those objects are not children of IngameGui anyway.
+  Deleted rather than repointed — the Inventory root has been walking them the whole time as `root/Skills`
+  and `root/Texts`, and fixing the lambdas would have registered the same Compendium twice under two ids,
+  so whichever one the player dragged is the only one `layout.json` would remember.
+- Everything else checked out. Every entry in `4 - Text Sizes` reaches its own style through
+  `ApplyTheme` → `BuildStyles`; Metal Shadow/Highlight correctly apply only with Derive Metal Tones off;
+  the compass pin entries, the layout switches and the chat entries all have live consumers.
+
+**7. Grab Whole Sections** (`7 - Layout`, default ON — a behaviour change for anyone upgrading). Before
+this the only way to pick a panel up by pointing was its 10px red border: the pick rule is
+smallest-box-wins and a panel's interior is wall-to-wall children. Now the interior grabs the panel and
+**Ctrl reaches the piece inside**; Ctrl INVERTS the setting, so neither behaviour is ever unreachable.
+
+> **Promotion walks UP from the exact hit rather than picking "the biggest group containing the cursor".**
+> That was the first attempt and it is a worse rule: large groups overlap (the large minimap covers the
+> screen, build mode sits over the HUD) so it hands you whichever giant box happens to be there. Walking
+> up the hit's own ancestry — by id prefix, since an id IS a path — cannot make that mistake. And the
+> border band is SKIPPED while sections are on, or the one place on a panel that would not give you the
+> panel is its own outside edge, which is exactly where you would aim for it.
+
+**8. Snapping moved into `Layout/LayoutSnap.cs` and now covers three gestures instead of one.** Corner-grip
+resizing snaps the edge under the cursor (only that edge — the opposite one is being held still on
+purpose), and the clock, weight meter and compass both snap and ARE snap targets. `Snap Distance` is a new
+setting. The resize path had to be rewritten from frame-to-frame deltas to start-anchored totals with a
+running `_resizeApplied`, for the reason the file already gave about moves: a per-frame delta pipeline
+feeds each frame's snap correction into the next frame's input and the edge fights the guide.
+
+> The widget rect registry is **double buffered**, and that is not fussiness. A widget handles its own
+> MouseDown as it draws, and it draws before the widgets after it in the pass — so a gesture starting
+> mid-pass that read the working list would see only the widgets ahead of it. Guides read the last
+> COMPLETE pass.
+
+**What has NOT been done for 0.9.2:** not deployed to either Gale profile, not packaged, not mirrored to
+the server, not committed, not run. The state table above is the truth on disk.
 
 ### 0.9.1 — the compass reads the map (2026-08-07). UNTESTED in game.
 
@@ -220,9 +351,30 @@ first behaviour change since 0.6.7, and it touches only the share box's placemen
 
 ### The next thing
 
-**0. OWED FOR 0.9.2 — detect HUDCompass (Neobotics) in code.** 0.9.1 marks it a hard incompatibility in
-the README and the CHANGELOG and **does nothing about it at runtime**, which was the right scope for that
-session and is not the right place to leave it. A player running both gets two heading strips with the
+**0. RUN 0.9.2, BEFORE ANYTHING ELSE ON THIS LIST.** Six of its eight items are fixes for things a tester
+reported, so every one of them is a yes/no question that one session in game answers. In rough order of
+"if this is wrong, nothing else matters":
+
+- **F10, then drag something.** The character must not swing, walk or spin the camera. Then, still in edit
+  mode, press **Tab** — the inventory must open — and **M** — the map must open and close. Then press F10
+  and confirm you are out and the game responds normally again. **If you get STUCK unable to move with no
+  overlay on screen, that is this change and the way out is F10**; say so, because it means a release path
+  is not dropping the token.
+- **Click ☺ Emoji.** The grid must appear and stay. It has not since 0.9.0.
+- **Open the Compendium** (inventory → the book button). Black and gold, one ornate frame around the
+  dialog and none around the inventory behind it. Then the same for Skills and Trophies, and the variant
+  picker on a craftable that has variants.
+- **Change Panel Colour, then Panel Opacity, with the inventory OPEN.** Both must change the inventory,
+  container and crafting boxes live, not just the VikingOS windows. Then set Metal Colour to something
+  obviously not gold — silver or green — and check the edit-mode grips, the selection outline and the
+  emoji hover tint changed with the frames.
+- **Drag inside the inventory panel**: the whole panel moves. **Ctrl+drag**: one slot moves. Then drag a
+  corner grip and watch for a gold rule when the edge lines up with something, and drag the clock into
+  line with the compass and watch for the same.
+
+**1. OWED — detect HUDCompass (Neobotics) in code.** 0.9.1 marked it a hard incompatibility in the README
+and the CHANGELOG and **does nothing about it at runtime**; 0.9.2 spent its session on the reported bugs
+instead and did not get to it either. That is now owed twice. A player running both gets two heading strips with the
 same pins on them, across the same band of screen, and **nothing on screen says which mod either belongs
 to** — that is a bug report about VikingOS drawing twice, and it will be a confusing one.
 
@@ -242,8 +394,8 @@ What it should do, in `Compat/`, on the `KgChatOverride` pattern:
   its `BepInPlugin` attribute before writing the string. A wrong GUID is a check that silently never fires,
   which is worse than no check because it looks like it is working.
 
-**1. Run 0.8.1 and 0.8.2 in game. Nothing in either has been seen working.** Four things to look at, all
-quick:
+**2. Run 0.8.1 and 0.8.2 in game. Nothing in either has been seen working.** Four things to look at, all
+quick, and item 0 above puts you in the right screens for all of them anyway:
 - Turn the **Gold Theme off** and confirm the crafting/character panel goes fully vanilla. That is the
   0.8.2 gilt fix, and the crafting panel is the one AzuEPI copies — the exact case that broke.
 - Press **F10 while typing in chat**. It should open, and the chat box should stay on screen for as long
@@ -253,17 +405,17 @@ quick:
   window's `TRADE —` title, `✔ Confirmed`, the `×` close button, the HUD clock's `·`). If any shows as
   `â˜º`-style mojibake, the encoding repair did not take.
 
-**2. Run `vikingos_whispertest`.** Built, deployed, never executed. Solo, one line, no second client
+**3. Run `vikingos_whispertest`.** Built, deployed, never executed. Solo, one line, no second client
 needed.
 
-**3. The shipping default is still owed.** The standing ask was: arrange the UI, save it as a preset, name
+**4. The shipping default is still owed.** The standing ask was: arrange the UI, save it as a preset, name
 it, and that file becomes the first-run default (applied when no `layout.json` exists). Nothing has been
 baked in — waiting on the arrangement being finished.
 
-**4. MP whisper and trade** need the second tester. Start the server for a join code; they need the **full
+**5. MP whisper and trade** need the second tester. Start the server for a join code; they need the **full
 mod set**, not just `VikingOS_v0.8.2.zip`, now that the server mirrors 76 mods.
 
-**5. Sweep the other project folders for the CP1252 damage** — see the warning above. Not urgent for
+**6. Sweep the other project folders for the CP1252 damage** — see the warning above. Not urgent for
 VikingOS, which is clean, but every other repo shares the toolchain that caused it.
 
 ### ⚠️ THE TEST PROBLEM — read before planning any 0.8.0 testing
@@ -728,6 +880,27 @@ KG Marketplace trades with KG Chat dead · a share between two clients showing i
 Shared code lives in `libs-Tools` via `<Compile Include>`, never copied. Chat rules are the server's, the
 screen is the player's. KG Chat dies, KG Marketplace lives. Whole panels or nothing. Only UI *elements*
 are sync candidates, never window positions. Config writes never happen per-frame during a drag.
+
+**Freeing the CURSOR is not taking the INPUT, and `e.Use()` cannot close the gap.** IMGUI events and
+ZInput are two independent readings of the same physical button, so consuming an IMGUI event stops our
+own other handlers seeing it and tells the game nothing at all. Any window that wants a held mouse button
+or the arrow keys has to claim `UIFocus.SetBlocksGameInput` as well as the cursor, or the game reads the
+same gesture as an attack and a walk. (0.9.2, and it had shipped that way since the layout editor
+existed.)
+
+**Anything a config entry paints has to be REACHED by that entry's own change, not merely rebuilt for
+new work.** A cache keyed on what the value USED to produce silently stops matching the moment we have
+written our own output over the input — `Apply` looked for `woodpanel*` and, having renamed every one of
+them to `VikingOS_Panel`, could never find one again. The cheapest safe answer is to repaint the shared
+texture in place and never replace the object every consumer already points at: it reaches the ones this
+pass will not walk, and it cannot leave a destroyed reference behind mid-pass. (0.9.2, and it is the
+0.6.7 "a sprite is not an identity" lesson arriving from a third direction.)
+
+**A watchdog has to start its clock when the thing it is watching OPENS, not when it first draws.** Those
+are two different moments and only one of them is under the watchdog's control — Unity runs Update before
+OnGUI, so a window opened from an IMGUI click is always at least one Update old before it has ever
+painted. Miss it and the guard fires on the very first frame, every time, and the feature simply never
+happens. (`EmojiPicker`, 0.9.2; shipped broken in 0.9.0 and 0.9.1.)
 
 **An item must exist in exactly one place at every instant.** Valheim has no server-authoritative
 inventory, so there is no atomic swap to be had and every design that pretends otherwise has a window in

@@ -110,10 +110,53 @@ namespace BarrkUI.UI
             }
         }
 
+        // What the COLOUR entries hook, as opposed to the on/off ones.
+        //
+        // They used to hook OnToggled, which is wrong in both directions. With the theme on it took the
+        // Apply path, which before 0.9.2 re-skinned nothing (see the note in Apply) - so the colour never
+        // arrived. With the theme OFF it took the Restore path, which walks every panel root and writes a
+        // FEATURE-HEALTH line: a config screen slider fires SettingChanged on every notch, so dragging
+        // Panel Opacity with the theme off swept the whole inventory tree and logged a line per notch, to
+        // undo work that had not been done.
+        //
+        // A colour change can never mean "switch the theme off". This is the whole of what it means.
+        public static void OnColourChanged()
+        {
+            try
+            {
+                if (!Wanted) return;
+
+                InventoryGui gui = InventoryGui.instance;
+
+                if (gui != null)
+                {
+                    Apply(gui);
+                    return;
+                }
+
+                // No panels to walk yet - in the main menu, or before the first world. The sprites are
+                // still brought up to date, because every panel built later this session is handed these
+                // same two objects and would otherwise be born in the old colour.
+                PanelSprite();
+                BadgeSprite();
+            }
+            catch (Exception ex)
+            {
+                Log.LogError($"re-colouring the panel theme failed (non-fatal). Reason: {ex}");
+            }
+        }
+
         private static void Apply(InventoryGui gui)
         {
             int swapped = 0;
             int adopted = 0;
+
+            // Repainted BEFORE the walk rather than lazily from the first Swap, so a colour change lands
+            // even on a pass that finds nothing to swap - an Apply that walks an empty inventory screen
+            // must still leave the sprites showing the colour the player just chose, because every panel
+            // built later in the session will be handed these same two objects.
+            PanelSprite();
+            BadgeSprite();
 
             foreach (RectTransform root in Roots(gui))
             {
@@ -130,14 +173,39 @@ namespace BarrkUI.UI
 
                 foreach (Image image in images)
                 {
-                    if (image == null || image.sprite == null) continue;
-                    if (!image.sprite.name.StartsWith("woodpanel", StringComparison.Ordinal)) continue;
+                    if (image == null) continue;
+
+                    // ⚠️ AN IMAGE WE HAVE ALREADY SWAPPED IS STILL A PANEL, AND MISSING THAT IS WHY THE
+                    // COLOUR SETTINGS DID NOTHING.
+                    //
+                    // Reported as *"background color selection does nothing"* and *"background opacity does
+                    // nothing"*, and both were the same three lines. Apply is re-run on every colour change
+                    // (ConfigManager hooks Panel Colour, Panel Opacity and Metal Colour to OnColourChanged
+                    // above) - but the only thing it would accept was an Image whose sprite name began
+                    // "woodpanel", and after the first Apply every one of them is called VikingOS_Panel. So
+                    // the first pass matched nothing, the second pass skips anything already in the ledger,
+                    // and the whole re-apply walked several hundred Images to change zero of them. The dial
+                    // moved, the .cfg was written, the VikingOS windows repainted, and Valheim's own panels
+                    // - the biggest dark surfaces on the screen - kept the colour they were born with.
+                    //
+                    // A ledgered Image is therefore re-swapped, and its recorded Original is NOT touched:
+                    // that entry is the vanilla dressing this panel has to go back to, and overwriting it
+                    // with what we drew last time is the "never let a restore record its own output as the
+                    // original" trap that cost 0.8.2 a release.
+                    bool known = _swapped.ContainsKey(image);
 
                     // woodpanel_flik_mask is not a panel - it is the tab-selected HIGHLIGHT, drawn tinted
                     // gold over the active tab. Swapping it for an opaque panel blacked the selection out.
-                    if (image.sprite.name.EndsWith("_mask", StringComparison.Ordinal)) continue;
+                    //
+                    // The ledger is asked FIRST and the sprite second, so a null sprite can never hide a
+                    // panel we already own from its own re-apply.
+                    bool vanillaPanel = image.sprite != null
+                                        && image.sprite.name.StartsWith("woodpanel", StringComparison.Ordinal)
+                                        && !image.sprite.name.EndsWith("_mask", StringComparison.Ordinal);
 
-                    if (!_swapped.ContainsKey(image))
+                    if (!known && !vanillaPanel) continue;
+
+                    if (!known)
                     {
                         _swapped[image] = new Original
                         {
@@ -316,12 +384,77 @@ namespace BarrkUI.UI
             return strays;
         }
 
+        // Everything the RE-SKIN touches: the four panels of the inventory screen, and the four dialogs
+        // that open on top of it.
+        //
+        // ⚠️ THE DIALOGS WERE MISSING UNTIL 0.9.2, WHICH IS THE *"compendium has no ui applied to it"*
+        // REPORT. The Compendium is `Inventory_screen/root/Texts` (the TextsDialog component; its own title
+        // reads "Valheim Compendium") and its background is `Texts_frame/bkg`, sprite `woodpanel_texts` -
+        // an ordinary member of the family this class already recognises. It was never skipped by a rule.
+        // It was simply never walked, because this list named four fields and it is a fifth. Skills,
+        // Trophies and Variants sat behind exactly the same omission and are added with it: they are
+        // siblings in the same parent, drawn from the same woodpanel set, one screen away from the same
+        // report.
+        //
+        // INACTIVE ROOTS COST NOTHING HERE. Apply walks with GetComponentsInChildren<Image>(true), and all
+        // four of these start their session switched off (InventoryGui.Awake, decompile 41380-41383) - so
+        // theming them at Awake is the only way they are already dressed the first time they are opened.
         private static IEnumerable<RectTransform> Roots(InventoryGui gui)
         {
             yield return gui.m_player;
             yield return gui.m_crafting;
             yield return gui.m_info;
             yield return gui.m_container;
+
+            foreach (RectTransform overlay in Overlays(gui)) yield return overlay;
+        }
+
+        // The dialogs that take over the inventory screen. Each one carries its own full-screen `darken`
+        // Image, which is what makes it an overlay rather than another panel - see CollectBackgrounds.
+        //
+        // Typed as their components rather than as transforms in vanilla, hence the four spellings: three
+        // are MonoBehaviours (TextsDialog, SkillsDialog, VariantDialog) and m_trophiesPanel is a bare
+        // GameObject.
+        private static IEnumerable<RectTransform> Overlays(InventoryGui gui)
+        {
+            yield return AsRect(gui.m_textsDialog);
+            yield return AsRect(gui.m_skillsDialog);
+            yield return AsRect(gui.m_variantDialog);
+            yield return gui.m_trophiesPanel != null ? gui.m_trophiesPanel.transform as RectTransform : null;
+        }
+
+        private static RectTransform AsRect(Component component)
+        {
+            return component != null ? component.transform as RectTransform : null;
+        }
+
+        // The four panels alone - what the FRAME is built from when no dialog is up. Kept separate from
+        // Roots so the two questions ("what do we re-skin" and "what is a box on screen right now") cannot
+        // be silently answered with each other's list.
+        private static IEnumerable<RectTransform> PanelRoots(InventoryGui gui)
+        {
+            yield return gui.m_player;
+            yield return gui.m_crafting;
+            yield return gui.m_info;
+            yield return gui.m_container;
+        }
+
+        // Whichever overlay dialog is currently up, or null. First one wins: vanilla opens them one at a
+        // time and closes each on Escape before the next (InventoryGui.Update, 41462-41487).
+        //
+        // Public because PanelFrame has to notice the moment this CHANGES: its background list is rescanned
+        // on a 0.25s timer, and a quarter second of the inventory's frames drawn over an open Compendium is
+        // a quarter second of exactly the mismatch this whole file exists to prevent.
+        public static RectTransform ActiveOverlay(InventoryGui gui)
+        {
+            if (gui == null) return null;
+
+            foreach (RectTransform overlay in Overlays(gui))
+            {
+                if (overlay != null && overlay.gameObject.activeInHierarchy) return overlay;
+            }
+
+            return null;
         }
 
         // ---- where the panel BOXES are ---------------------------------------------------------------
@@ -344,16 +477,39 @@ namespace BarrkUI.UI
             into.Clear();
             if (gui == null) return;
 
-            foreach (RectTransform root in Roots(gui))
+            // ⚠️ AN OPEN DIALOG OWNS THE SCREEN, AND HAS TO BE THE ONLY THING FRAMED WHILE IT IS UP.
+            //
+            // The Compendium, Skills, Trophies and Variants each draw a full-screen `darken` Image and then
+            // their own panel over the top of the inventory - so while one is open the panels behind it are
+            // not boxes the player can see, they are a dimmed backdrop. Feeding them into the same cluster
+            // pool would be worse than merely wrong: PanelFrame merges OVERLAPPING boxes unconditionally
+            // (there is no way to draw two frames through each other and read them as two windows), and a
+            // 1200x800 dialog sitting over the whole inventory overlaps every one of them. The result is a
+            // single frame stretched around the union of the dialog and everything it is covering - a gilt
+            // rectangle with a great deal of nothing inside it, which is the exact failure the coverage gate
+            // was written for and the one this feature keeps rediscovering in new disguises.
+            //
+            // So the dialog is framed alone. That is also simply what it looks like: one window, on its own,
+            // over a darkened screen.
+            RectTransform overlay = ActiveOverlay(gui);
+            if (overlay != null)
             {
-                if (root == null || !root.gameObject.activeInHierarchy) continue;
+                Collect(overlay, into);
+                return;
+            }
 
-                // Active only: an inactive panel is not a box on screen, and a frame around one would be a
-                // gilt rectangle floating over nothing.
-                foreach (Image image in root.GetComponentsInChildren<Image>(false))
-                {
-                    if (IsPanelBackground(image)) into.Add(image.rectTransform);
-                }
+            foreach (RectTransform root in PanelRoots(gui)) Collect(root, into);
+        }
+
+        private static void Collect(RectTransform root, List<RectTransform> into)
+        {
+            if (root == null || !root.gameObject.activeInHierarchy) return;
+
+            // Active only: an inactive panel is not a box on screen, and a frame around one would be a
+            // gilt rectangle floating over nothing.
+            foreach (Image image in root.GetComponentsInChildren<Image>(false))
+            {
+                if (IsPanelBackground(image)) into.Add(image.rectTransform);
             }
         }
 
@@ -437,8 +593,8 @@ namespace BarrkUI.UI
                 && !name.EndsWith("_mask", StringComparison.Ordinal);   // the tab highlight, not a panel
         }
 
-        // By reference first, and by name as well because a change of gold colour rebuilds the sprite and
-        // destroys the old one - a copy left holding that destroyed sprite is still a copy of ours.
+        // By reference first, and by name as well, because a sprite that came from an earlier session of
+        // this class (a world reload rebuilds the Images, not necessarily us) is still unmistakably ours.
         private static bool IsOurSprite(Image image)
         {
             if (image == null || image.sprite == null) return false;
@@ -509,12 +665,27 @@ namespace BarrkUI.UI
             _panelTexture.SetPixels(pixels);
             _panelTexture.Apply(updateMipmaps: false);
 
-            if (_panelSprite != null) UnityEngine.Object.Destroy(_panelSprite);
-
-            _panelSprite = Sprite.Create(_panelTexture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f),
-                pixelsPerUnit: 50f, extrude: 0, meshType: SpriteMeshType.FullRect,
-                border: new Vector4(border, border, border, border));
-            _panelSprite.name = "VikingOS_Panel";
+            // ⚠️ THE SPRITE IS REPAINTED, NEVER REPLACED, and that is what makes a colour change reach
+            // panels this pass will not walk.
+            //
+            // Every argument Sprite.Create takes here is a constant - the same texture, the full rect, a
+            // centre pivot, 50 ppu, a 16px border - so a rebuild would produce an object identical to the
+            // one it replaced in everything except identity. The pixels are the only thing that changed,
+            // and they live in _panelTexture, which every Image already points at THROUGH this sprite. Blit
+            // the texture and every panel in the game repaints on the next frame, including the ones behind
+            // a closed tab, the ones another mod copied, and the ones our own ledger has forgotten.
+            //
+            // Destroying and re-creating it, which is what this used to do, was also actively unsafe: the
+            // first Image re-swapped in a pass would kill the sprite that every LATER Image in the same
+            // pass was still holding, so `image.sprite` came back as Unity's fake-null and the guards above
+            // read those panels as having no sprite at all.
+            if (_panelSprite == null)
+            {
+                _panelSprite = Sprite.Create(_panelTexture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f),
+                    pixelsPerUnit: 50f, extrude: 0, meshType: SpriteMeshType.FullRect,
+                    border: new Vector4(border, border, border, border));
+                _panelSprite.name = "VikingOS_Panel";
+            }
 
             return _panelSprite;
         }
@@ -567,12 +738,14 @@ namespace BarrkUI.UI
             _badgeTexture.SetPixels(pixels);
             _badgeTexture.Apply(updateMipmaps: false);
 
-            if (_badgeSprite != null) UnityEngine.Object.Destroy(_badgeSprite);
-
-            _badgeSprite = Sprite.Create(_badgeTexture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f),
-                pixelsPerUnit: 50f, extrude: 0, meshType: SpriteMeshType.FullRect,
-                border: new Vector4(border, border, border, border));
-            _badgeSprite.name = "VikingOS_Badge";
+            // Repainted in place, for the reasons spelled out in PanelSprite above.
+            if (_badgeSprite == null)
+            {
+                _badgeSprite = Sprite.Create(_badgeTexture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f),
+                    pixelsPerUnit: 50f, extrude: 0, meshType: SpriteMeshType.FullRect,
+                    border: new Vector4(border, border, border, border));
+                _badgeSprite.name = "VikingOS_Badge";
+            }
 
             return _badgeSprite;
         }

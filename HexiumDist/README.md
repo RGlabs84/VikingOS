@@ -70,6 +70,7 @@ Every frame VikingOS draws is generated in code. No textures ship with this mod,
   - [🧭 When Something Is Not Working](#when-something-is-not-working)
 - [🤝 Multiplayer](#multiplayer)
 - [🧩 Compatibility](#compatibility)
+- [⚙️ Settings](#settings)
 - [📦 Dependencies](#dependencies)
 
 </details>
@@ -85,15 +86,19 @@ Press **F10**. Everything adjustable on screen gets an outline.
 
 | | |
 |---|---|
-| **Drag** | move it — it snaps to the screen and to other panels, with a gold guide line (**Alt** suspends) |
-| **Corner grip** | resize the box — contents re-flow to fit |
+| **Drag** | move the whole panel — it snaps to the screen, to other panels and to your HUD widgets, with a gold guide line (**Alt** suspends) |
+| **Ctrl + drag** | move just the piece under your cursor instead |
+| **Corner grip** | resize the box — the edge you are dragging snaps too, and the contents re-flow to fit |
 | **Scroll**, or **+** / **−** | scale it |
 | **`[`** / **`]`** | turn it a quarter turn — hold **Shift** for 15° |
 | **Arrow keys** | nudge by a single unit |
 | **Right-click** | put that one back |
 | **Click empty screen** | let go of whatever is selected |
+| **Tab** / **M** | still open the inventory and the map, so you can arrange those too |
 
-VikingOS does not work from a list of the dozen panels somebody thought of. It **walks the interface and offers everything it finds** — which means the pieces *inside* panels are adjustable too, and panels added by **other mods** show up without VikingOS knowing they exist. When elements overlap, the smallest one under your cursor wins, so a thing nested inside another thing is still reachable.
+VikingOS does not work from a list of the dozen panels somebody thought of. It **walks the interface and offers everything it finds** — which means the pieces *inside* panels are adjustable too, and panels added by **other mods** show up without VikingOS knowing they exist.
+
+**A drag picks up the whole panel**, because that is nearly always what you meant — a click inside the inventory should not hand you one slot. Hold **Ctrl** and the exact piece under your cursor is yours instead, however deeply it is nested. If you would rather have it the other way round, one setting swaps them and Ctrl still reverses whichever you chose.
 
 It walks the HUD, the inventory, the chat box, the dialogue and message panels, the trader, the skills and text windows, the barber and the menus — and **how deep it goes is yours to set.** The default lists panels and their major parts, which is what most screens want; turn it up and it reaches individual labels, icons and bar fills. Far more rows, so the search box becomes how you find anything — and nothing is lost by turning it back down, because positions you have already set are remembered by name and return when you raise it again.
 
@@ -130,6 +135,7 @@ They are ordinary files in `config/VikingOS/presets/`, in the same format as you
 ### 🧲 Snapping, Re-Flow, And The Details
 The parts that make the engine feel like a desktop instead of a debug tool:
 
+- **Snapping is everywhere, not just when moving.** Edges and centres line up with the screen, with other panels, and with the VikingOS clock, weight meter and compass — which are snap targets in their own right, so a vanilla panel can be squared up against your compass and the compass against it. Dragging a corner grip snaps the edge you are pulling; dragging a HUD widget snaps the widget. A gold rule runs across the screen showing exactly what you matched, **Alt** suspends it while you hold it, and how close counts is a setting.
 - **Grids re-flow.** Valheim positions hotbar and inventory slots by hand in code, once — resize the box and vanilla would leave the slots where they were. VikingOS re-flows any uniform grid to fit its new box: narrow the hotbar and it wraps onto a second row; reset it and the game's own arrangement returns. The *shape* is detected, not the name, so modded bars re-flow too — and a re-flowed grid holds its arrangement when a status effect expires or an item moves.
 - **Stat bars widen without breaking.** A bar's width IS the game's readout of your maximum — write it directly and it stops growing when you eat. VikingOS adds your adjustment *inside* the game's own calculation instead, so a wider health bar still grows with max health.
 - **Scale and rotate happen in place.** Unity transforms around an element's pivot, and Valheim's pivots are rarely the middle — left alone, enlarging the health panel slides it away and rotating it swings it off screen. VikingOS compensates so things grow and turn about their own centre.
@@ -221,7 +227,9 @@ The stats are worked out **on the reader's machine**, not baked into the message
 Every message your machine sees is written to a dated text file, one per day. On a **server** that is every message it relays — the closest thing Valheim has to a shout log, and the thing to reach for when somebody asks who said what three evenings ago. It is plain text; nothing needs to be running to read it.
 
 ### ⬛ The Inventory In Black And Gold
-The inventory, container, crafting and item-info panel backgrounds re-skin in VikingOS black and gold — **whole panels, never a half-themed seam** — following your chosen metal colour, and toggling **live** so you can compare. Bars, slots and icons are deliberately never touched: the game redraws bars from cached values every frame, and fighting that produces flicker, not theming.
+The inventory, container, crafting and item-info panel backgrounds re-skin in VikingOS black and gold — **whole panels, never a half-themed seam** — following your chosen metal colour, and toggling **live** so you can compare. **The Compendium, your skills, your trophies and the variant picker come with them**, so nothing you open from the inventory screen drops back to vanilla wood halfway through. Bars, slots and icons are deliberately never touched: the game redraws bars from cached values every frame, and fighting that produces flicker, not theming.
+
+The background colour and its opacity are yours, and they reach these panels as well as the VikingOS windows — so "lighter" means lighter everywhere, not just on the mod's own boxes.
 
 ### 🕰️ The Clock, The Compass And The Weight Meter
 A small clock — **your local time, server time, and the in-game day and time of day** — and a live **carry-weight meter** with a fill bar that blinks red when you are overloaded, so you can read `45/300` without opening anything. Drag either one anywhere while the cursor is free, and **drag the gold grip in its bottom-right corner to resize it**. Both remember their place as a fraction of the screen, so a resolution change cannot strand them, and both hide with the HUD.
@@ -367,6 +375,37 @@ Checked against, and specifically built to coexist with:
 - **Fatty**, **TortalPortal** — share VikingOS's frame. See the colour-matching note above.
 
 Chat patches are surgical: the forced-case rewrite is removed by editing exactly the two instructions that perform it. Vanilla's guard against players typing rich-text markup into chat is **not** weakened; item cards and emojis get past it by routes that never put markup on the wire in the first place.
+
+---
+
+## ⚙️ Settings
+
+All of it is safe to leave alone. Change it in-game with **Configuration Manager** (`F1`), or in `BepInEx/config/wubarrk.VikingOS.cfg`. Everything is yours alone except the three chat rules marked below, which belong to the server.
+
+<details>
+<summary>📋 <b>Every setting, by section</b></summary>
+
+**1 – General** · `Lock Configuration` — server admins only may change synced settings.
+
+**2 – Theme** · `Gold Theme` master switch for everything painted onto Valheim's own UI · `Theme Inventory Panels` the panel re-skin · `Ornate Frames` the carved borders · `Frame Style` Gilt / Runic / Serpent / Ironbound.
+
+**3 – Theme Colours** · `Metal Colour` every frame, rail and heading · `Derive Metal Tones` work the next two out from it · `Metal Shadow` · `Metal Highlight` (turn this down if headings read too bright) · `Panel Colour` window and panel background · `Panel Opacity` 0.15–1 · `Text Colour` · `Muted Text Colour` labels and hints.
+
+**4 – Text Sizes** · `Text Scale` proportional zoom · `All Text Size` flat points on everything · then `Window Title Size`, `Sub-Title Size`, `Small Label Size`, `Button Text Size`, `List Row Size`, `Footer Size`, `Input Field Size` — each added on top of All Text Size.
+
+**5 – Chat** · `Embedded Emoji Library` the ~1,900 built-in emojis · `Chat Transcript` the daily log file · `Chat Button Bar` Top / Bottom / Side · `Chat Text Size` 12–40. **Server-owned** (set on the server, hidden on clients): `Enable VikingOS Chat` — needs a server restart · `Share Emotes` · `Always Shout`.
+
+**6 – HUD Widgets** · `Clock` · `Weight Meter` · `Compass` · `Compass Map Pins` · `Compass Players` · `Compass Pin Names` · `Compass Pin Range` metres, 0 = no limit · `Compass Pin Limit` 1–100 · `Compass Pin Size` 0.4–2.
+
+**7 – Layout** · `Edit Mode Key` default F10 · `Element Depth` 1–5, how far into each panel the editor looks · `Scale And Rotate In Place` grow and turn about the centre, not the pivot · `Re-Flow Grids On Resize` slots refit their box · `Snap While Dragging` · `Snap Distance` 1–30 px · `Grab Whole Sections` drag moves the panel, Ctrl the piece · `Keep Text Upright When Rotated`.
+
+**8 – Window Positions** — all set by dragging; listed only so you can reset one by hand. `Clock X/Y`, `Weight Meter X/Y`, `Compass X/Y` (screen fractions) · `Clock Size`, `Weight Meter Size`, `Compass Size` 0.5–3 · `Share Item Box X/Y` — **below zero means "never moved"**, and an unmoved box docks itself beside your character panel · `Trade Window X/Y` · `Layout Menu X/Y`, `Layout Menu Open`.
+
+**9 – Compatibility** · `Disable KG Chat` stops KG Marketplace replacing the chat window. See [🧩 Compatibility](#compatibility).
+
+**99 – Debug** · `Debug Logging` · `Debug Overlay`.
+
+</details>
 
 ---
 

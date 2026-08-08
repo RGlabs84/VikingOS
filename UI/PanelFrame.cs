@@ -126,6 +126,7 @@ namespace BarrkUI.UI
             _nextRescan = 0f;
             _builtOnFrame = -1;
             _tracedFrameCount = -1;
+            _scannedOverlay = null;
         }
 
         public static void Draw()
@@ -177,15 +178,21 @@ namespace BarrkUI.UI
                 _backgrounds.Clear();
                 _nextRescan = 0f;
                 _tracedFrameCount = -1;
+                _scannedOverlay = null;
                 return;
             }
 
             RescanIfDue(gui);
 
+            // While a dialog is up it is the only thing framed (see PanelTheme.CollectBackgrounds), so
+            // m_player is not a box on screen and must not claim a frame or seed the fallback below.
+            bool overlayUp = PanelTheme.ActiveOverlay(gui) != null;
+
             // The character column is identified afterwards by asking which cluster contains m_player's
             // own rect - that field is a poor guide to the panel's EXTENT (see the header) but a perfectly
             // good guide to which side of the screen it is on.
-            bool havePlayer = TryGuiRect(gui.m_player, out Rect playerRect);
+            Rect playerRect = default;
+            bool havePlayer = !overlayUp && TryGuiRect(gui.m_player, out playerRect);
 
             for (int i = 0; i < _backgrounds.Count; i++)
             {
@@ -199,8 +206,9 @@ namespace BarrkUI.UI
             }
 
             // Fallback for a UI whose panels carry no recognisable background - better a frame built from
-            // the panel roots than no frame at all.
-            if (_clusters.Count == 0)
+            // the panel roots than no frame at all. Never while a dialog is up: those panels are behind a
+            // darken layer, so this would draw four frames over a screen that is showing one window.
+            if (_clusters.Count == 0 && !overlayUp)
             {
                 if (TryGuiRect(gui.m_player, out Rect a)) AddCluster(a);
                 if (TryGuiRect(gui.m_container, out Rect b)) AddCluster(b);
@@ -247,12 +255,24 @@ namespace BarrkUI.UI
             _clusters.Add(new Cluster { Bounds = r, Filled = r.width * r.height });
         }
 
+        // What CollectBackgrounds was last answering for. An overlay dialog changes the whole answer rather
+        // than adding to it, so the identity of the one that is up is part of the cache key.
+        private static RectTransform _scannedOverlay;
+
         // Rescan on a timer, and immediately whenever an entry has died - a panel destroyed on a tab
         // switch leaves a Unity null behind, and waiting a quarter second to notice would flash a frame
         // around nothing.
         private static void RescanIfDue(InventoryGui gui)
         {
-            bool stale = _backgrounds.Count == 0 || Time.unscaledTime >= _nextRescan;
+            RectTransform overlay = PanelTheme.ActiveOverlay(gui);
+
+            // An opening or closing dialog replaces the entire background set, and the old set is still
+            // perfectly alive - no null appears for the check below to catch. Without this the inventory's
+            // frames stay drawn over the Compendium for up to a quarter of a second every time it opens,
+            // which is long enough to see and exactly what it looks like when a frame is wrong.
+            bool stale = _scannedOverlay != overlay
+                         || _backgrounds.Count == 0
+                         || Time.unscaledTime >= _nextRescan;
 
             if (!stale)
             {
@@ -265,6 +285,7 @@ namespace BarrkUI.UI
             if (!stale) return;
 
             _nextRescan = Time.unscaledTime + RescanSeconds;
+            _scannedOverlay = overlay;
             PanelTheme.CollectBackgrounds(gui, _backgrounds);
         }
 

@@ -60,6 +60,13 @@ namespace BarrkUI.UI
         {
             try
             {
+                // Cleared here rather than on a frame counter: OnGUI runs several times per frame (Layout
+                // and Repaint are separate events) and each pass republishes, so a frame-stamped clear
+                // would let the second pass stack a duplicate of everything the first one registered.
+                // Before every early return below, so a hidden HUD publishes nothing rather than stale
+                // rects from the last frame it was visible on.
+                Layout.LayoutSnap.BeginWidgetRects();
+
                 if (!SessionState.PlayerReady) return;
                 if (Hud.instance == null || Hud.IsUserHidden()) return;
 
@@ -73,6 +80,12 @@ namespace BarrkUI.UI
                 if (clockOn) DrawClock();
                 if (weightOn) DrawWeight();
                 if (compassOn) DrawCompass();
+
+                // Drawn here as well as by the layout editor, because a widget can be dragged with nothing
+                // but the inventory open - the editor is not running then and its overlay would never show
+                // the guide the widget just landed on. Both paths read the same one line of state, so with
+                // edit mode up the ruler is simply drawn twice in the same place.
+                if (_dragging != 0) Layout.LayoutSnap.DrawGuides();
             }
             catch (Exception ex)
             {
@@ -589,6 +602,12 @@ namespace BarrkUI.UI
 
         private static void DrawShell(Rect r, float scale)
         {
+            // Published so the layout editor can snap vanilla panels to these three, and so the other two
+            // widgets can be snapped to this one. They are IMGUI rectangles, not RectTransforms, so they
+            // can never appear in LayoutEngine.Targets - but they are boxes on the same screen and lining
+            // the compass up with the health bar is exactly the thing a player is trying to do.
+            Layout.LayoutSnap.RegisterWidgetRect(r);
+
             GiltFrameTheme.DrawPanelFill(r);
             GiltFrameTheme.DrawOutline(r, new Color(GiltFrameTheme.Gold.r, GiltFrameTheme.Gold.g, GiltFrameTheme.Gold.b, 0.55f), 1f);
 
@@ -597,8 +616,10 @@ namespace BarrkUI.UI
             if (!Cursor.visible) return;
 
             Rect grip = GripRect(r, scale);
-            GiltFrameTheme.DrawFill(grip, new Color(1f, 0.85f, 0.4f, 0.45f));
-            GiltFrameTheme.DrawOutline(grip, new Color(0.15f, 0.11f, 0.06f, 0.9f), 1f);
+            // The player's metal, not the shipped gold - see GiltFrameTheme.Metal for what this used to be
+            // and why it made Metal Colour look half-applied.
+            GiltFrameTheme.DrawFill(grip, GiltFrameTheme.Metal(0.45f));
+            GiltFrameTheme.DrawOutline(grip, GiltFrameTheme.MetalDeep(0.9f), 1f);
         }
 
         private static Rect GripRect(Rect r, float scale)
@@ -663,6 +684,10 @@ namespace BarrkUI.UI
                         _dragging = id;
                         _dragOffset = e.mousePosition - new Vector2(r.x, r.y);
                         _dragPos = new Vector2(r.x, r.y);
+
+                        // Its own rect is excluded, or the widget snaps to where it already is and cannot
+                        // be nudged a few pixels off its own edge.
+                        Layout.LayoutSnap.Build(null, r);
                     }
 
                     e.Use();
@@ -670,13 +695,29 @@ namespace BarrkUI.UI
                 }
 
                 case EventType.MouseDrag when _dragging == id:
-                    _dragPos = e.mousePosition - _dragOffset;
-                    _dragPos.x = Mathf.Clamp(_dragPos.x, 0f, Mathf.Max(0f, Screen.width - r.width));
-                    _dragPos.y = Mathf.Clamp(_dragPos.y, 0f, Mathf.Max(0f, Screen.height - r.height));
+                {
+                    // Where the widget would land with no snapping. A pure function of the mouse position
+                    // - _dragOffset is fixed for the gesture - which is exactly the property snapping
+                    // needs: a per-frame delta pipeline feeds each frame's correction back into the next
+                    // frame's input and the widget fights the guide instead of resting on it.
+                    Vector2 want = e.mousePosition - _dragOffset;
+
+                    Layout.LayoutSnap.Clear();
+
+                    if (Layout.LayoutSnap.Wanted(e))
+                    {
+                        want += Layout.LayoutSnap.ForBox(new Rect(want.x, want.y, r.width, r.height));
+                    }
+
+                    // Snap first, then clamp. The screen edges are guides in their own right, so the two
+                    // agree at the boundary and the clamp only ever has the last word off screen.
+                    _dragPos.x = Mathf.Clamp(want.x, 0f, Mathf.Max(0f, Screen.width - r.width));
+                    _dragPos.y = Mathf.Clamp(want.y, 0f, Mathf.Max(0f, Screen.height - r.height));
                     r.x = _dragPos.x;
                     r.y = _dragPos.y;
                     e.Use();
                     break;
+                }
 
                 case EventType.MouseDrag when _resizing == id:
                     _liveScale = Mathf.Clamp(
@@ -687,6 +728,7 @@ namespace BarrkUI.UI
 
                 case EventType.MouseUp when _dragging == id:
                     _dragging = 0;
+                    Layout.LayoutSnap.Clear();
                     cx.Value = Mathf.Clamp01(_dragPos.x / Screen.width);
                     cy.Value = Mathf.Clamp01(_dragPos.y / Screen.height);
                     e.Use();

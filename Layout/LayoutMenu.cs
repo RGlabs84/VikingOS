@@ -343,8 +343,16 @@ namespace BarrkUI.Layout
             DrawDetails(new Rect(body.x, y, body.width, detailsH), rowH, gap, notice, noticeH);
 
             // ---- footer ------------------------------------------------------------------------------
+            // The footer is the only documentation edit mode has, so it names the two modifiers as well as
+            // the gestures: without that, "Ctrl reaches the piece inside a panel" is a setting description
+            // nobody reads and a behaviour that looks like the editor refusing to select anything small.
+            bool sections = ConfigManager.layoutSectionMode == null || ConfigManager.layoutSectionMode.Value;
+
             GiltFrameTheme.DrawShadowed(GiltFrameTheme.FooterLine(win),
-                $"Drag to move  ·  gold corners resize  ·  red borders move a whole panel  ·  click empty space to deselect  ·  {ConfigManager.layoutEditorKey.Value} closes",
+                (sections
+                    ? "Drag moves the whole panel  ·  Ctrl+drag the piece inside it"
+                    : "Drag moves a piece  ·  Ctrl+drag the whole panel  ·  red borders too")
+                + $"  ·  gold corners resize  ·  Alt suspends snapping  ·  click empty space to deselect  ·  {ConfigManager.layoutEditorKey.Value} closes",
                 GiltFrameTheme.Footer);
         }
 
@@ -645,14 +653,36 @@ namespace BarrkUI.Layout
 
             float y = area.y;
 
-            // The Deselect button sits on the NAME row rather than in the button row below, which is
-            // already three wide: a fourth column there would squeeze "Reset all 137" until the theme's
-            // clipping ate it, and this is the more discoverable place for it anyway - right beside the
-            // thing it stops selecting.
+            // Deselect and Whole panel sit on the NAME row rather than in the button row below, which is
+            // already three wide: two more columns there would squeeze "Reset all 137" until the theme's
+            // clipping ate it, and this is the more discoverable place for both anyway - right beside the
+            // thing they act on.
             float deselectW = GiltFrameTheme.S(96f);
+            float sectionW = GiltFrameTheme.S(112f);
 
-            GiltFrameTheme.DrawShadowed(new Rect(area.x, y, area.width - deselectW - gap, rowH),
+            // ⚠️ THE PANEL BUTTON IS THE LIST'S HALF OF "grab whole sections".
+            //
+            // In the world, clicking inside a panel picks the whole panel up (Grab Whole Sections, on by
+            // default). Through the SEARCH BOX there is no such gesture: you type "health", get the label
+            // inside the health panel, and drag one number away from the bar it belongs to. This promotes
+            // whatever is selected to the outermost panel it is part of, which is the same answer the
+            // world gives - one definition of "section", reached two ways.
+            LayoutTarget section = LayoutEditor.SectionOf(_selected);
+            bool canPromote = section != null && section != _selected;
+
+            GiltFrameTheme.DrawShadowed(
+                new Rect(area.x, y, area.width - deselectW - sectionW - gap * 2f, rowH),
                 _selected.Label, GiltFrameTheme.Header);
+
+            GUI.enabled = canPromote;
+            if (GUI.Button(new Rect(area.xMax - deselectW - sectionW - gap, y, sectionW, rowH),
+                    canPromote ? "▣ " + Shorten(section.Label, 12) : "▣ Whole panel", GiltFrameTheme.Button))
+            {
+                SelectFromList(section);
+                GUI.enabled = true;
+                return;
+            }
+            GUI.enabled = true;
 
             if (GUI.Button(new Rect(area.xMax - deselectW, y, deselectW, rowH), "Deselect", GiltFrameTheme.Button))
             {
@@ -786,6 +816,14 @@ namespace BarrkUI.Layout
             _fieldText[fieldKey] = edited;
 
             return float.TryParse(edited, out float value) ? value : current;
+        }
+
+        // The theme's Button style clips rather than wraps, so a long panel name is cut off mid-glyph.
+        // Ellipsised here instead, the same way the chat strip shortens a player name into its column.
+        private static string Shorten(string value, int max)
+        {
+            if (string.IsNullOrEmpty(value)) return string.Empty;
+            return value.Length <= max ? value : value.Substring(0, max - 1) + "…";
         }
 
         private static void Commit()

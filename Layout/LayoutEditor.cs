@@ -41,6 +41,10 @@ namespace BarrkUI.Layout
 
         // How far in from a group's edge still counts as grabbing the group rather than what is inside it.
         // Generous enough to hit without care, narrow enough that a small panel still has an interior.
+        //
+        // Still 10 rather than wider, because it is no longer load-bearing: with Grab Whole Sections on
+        // (the default since 0.9.2) the whole interior grabs the panel anyway, and widening the band would
+        // only eat into the interior of the SMALL groups, which are the ones that need theirs.
         private const float GroupGrabBand = 10f;
 
         private static bool _active;
@@ -60,7 +64,6 @@ namespace BarrkUI.Layout
         private static int _resizeV;   // 0 = the bottom edge is moving, 1 = the top edge
         private static LayoutTarget _dragging;
         private static LayoutTarget _lastTouched;
-        private static Vector2 _dragLastMouse;
         private static bool _pendingCommit;
 
         // Where the VikingOS menu is this frame. Held here because HandleMouse has to let the menu swallow
@@ -69,18 +72,22 @@ namespace BarrkUI.Layout
 
         // ---- snapping state ----
         //
-        // A drag is measured from its START, not frame to frame, precisely because of snapping: a
-        // per-frame delta pipeline would feed each frame's snap correction into the next frame's input
-        // and the element would fight the guide. Anchored to the start, "where should it be" is a pure
-        // function of the total mouse travel, and releasing a snap is just moving past the threshold.
-        private const float SnapDistance = 7f;        // screen px
+        // Every gesture here is measured from its START, not frame to frame, precisely because of
+        // snapping: a per-frame delta pipeline would feed each frame's snap correction into the next
+        // frame's input and the element would fight the guide. Anchored to the start, "where should it be"
+        // is a pure function of the total mouse travel, and releasing a snap is just moving past the
+        // threshold. The guides themselves live in LayoutSnap, which the HUD widgets share.
         private static Vector2 _dragStartMouse;
         private static Vector2 _dragStartOffset;      // the element's Offset when the drag began
         private static Rect _dragStartRect;           // its GUI rect when the drag began
-        private static readonly List<float> _guidesX = new List<float>();   // vertical guide lines (x positions)
-        private static readonly List<float> _guidesY = new List<float>();   // horizontal guide lines
-        private static float _snappedX = float.NaN;   // guide actually snapped to this frame, for drawing
-        private static float _snappedY = float.NaN;
+
+        // The same discipline for a corner-grip resize, which had no snapping at all before 0.9.2 and was
+        // written as a frame-to-frame delta because of it. _resizeApplied is the running total already
+        // handed to LayoutEngine.Resize, so each frame can ask for an absolute size and pay only the
+        // difference - which is what lets the dragged edge sit still on a guide instead of creeping.
+        private static Vector2 _resizeStartMouse;
+        private static Rect _resizeStartRect;
+        private static Vector2 _resizeApplied;
 
         // Rebuilt once per frame and reused by hit-testing and drawing so both agree within a frame.
         private static readonly List<Handle> _handles = new List<Handle>();
@@ -155,6 +162,27 @@ namespace BarrkUI.Layout
             // captured and the pointer never actually moves over anything.
             UIFocus.SetWantsCursor(WindowId, active);
 
+            // ⚠️ AND THE GAME HAS TO STAND DOWN WHILE IT IS UP, which for seven versions it did not.
+            //
+            // Reported as *"when trying to move ui elements the player is constantly attacking and
+            // moving"*, and that is exactly what was happening: freeing the CURSOR is not the same as
+            // taking the INPUT. Every drag is a held left mouse button and every nudge is an arrow key,
+            // and with nothing claimed here Player.TakeInput() went on answering true - so arranging the
+            // health bar swung an axe at whatever was in front of you, WASD walked you away from the
+            // screen you were arranging, and the camera turned under the pointer.
+            //
+            // e.Use() cannot fix this and it is worth saying why, because it looks like it should: IMGUI
+            // events and ZInput are two separate readings of the same physical button. Consuming an IMGUI
+            // event stops OUR other handlers seeing it and tells the game nothing. The one place both
+            // vanilla gates agree on is Chat.HasFocus() - Player.TakeInput (decompile 17774) and
+            // PlayerController.TakeInput (22606) each open with it - which is precisely what UIFocus
+            // patches, so ONE token switches off movement, attacking and mouse-look together.
+            //
+            // Not SetHasTextFocus, deliberately: nobody is typing, and claiming text focus would jam the
+            // "stand down while typing" gate that the edit-mode key itself has to get through. See the
+            // note on SetBlocksGameInput.
+            UIFocus.SetBlocksGameInput(WindowId, active);
+
             if (!active)
             {
                 LayoutMenu.ForgetTextFocus();
@@ -194,8 +222,55 @@ namespace BarrkUI.Layout
 
             UIFocus.SetHasTextFocus(WindowId, false);
 
+            HandlePanelKeys();
             HandleScroll();
             HandleKeys();
+        }
+
+        // ---- opening the screens you came here to arrange -------------------------------------------------
+        //
+        // Standing the game's input down (see SetActive) takes vanilla's own panel hotkeys with it, because
+        // they hang off the very gate we are holding: InventoryGui.Update (decompile 41462) and
+        // Minimap.Update (47165) each open with `!Chat.instance.HasFocus()`. Left alone, that trades one bug
+        // for another - "F10, then open the inventory and arrange it" is the whole workflow, and Tab would
+        // do nothing.
+        //
+        // TWO KEYS, DELIBERATELY, and this is not the start of reimplementing vanilla's input. Everything
+        // else worth arranging is reachable once one of these is up: the Compendium, Skills and Trophies are
+        // BUTTONS on the inventory screen, and a uGUI button is driven by the EventSystem and never went
+        // through TakeInput at all. These two are the only screens with no door except a key.
+        //
+        // ResetButtonStatus for the same reason vanilla calls it on the same button (41487): without it the
+        // press is still pending when the editor closes on the very next frame, and the panel toggles twice.
+        private static void HandlePanelKeys()
+        {
+            // The same stand-downs vanilla applies to these two keys, minus the one we are holding
+            // ourselves. Without them, Tab typed into the console or into a sign would open the inventory
+            // behind it - we would have re-created the keystroke leak of 0.6.5 in a new place. (The menu's
+            // own text focus was already answered by an early return in Tick.)
+            if (ChatInputFocused() || Console.IsVisible() || TextInput.IsVisible()
+                || Minimap.InTextInput() || Menu.IsVisible()) return;
+
+            if (ZInput.GetButtonDown("Inventory"))
+            {
+                ZInput.ResetButtonStatus("Inventory");
+
+                InventoryGui gui = InventoryGui.instance;
+                if (gui != null)
+                {
+                    if (InventoryGui.IsVisible()) gui.Hide();
+                    else gui.Show(null);
+                }
+            }
+
+            if (ZInput.GetButtonDown("Map") && Minimap.instance != null)
+            {
+                ZInput.ResetButtonStatus("Map");
+
+                Minimap.instance.SetMapMode(Minimap.instance.m_mode == Minimap.MapMode.Large
+                    ? Minimap.MapMode.Small
+                    : Minimap.MapMode.Large);
+            }
         }
 
         // A hotkey that fires while you are typing would insert its letter AND toggle the editor. Vanilla
@@ -239,13 +314,33 @@ namespace BarrkUI.Layout
             if (!ProducesNoCharacter(ConfigManager.layoutEditorKey.Value.MainKey))
             {
                 if (UIFocus.HasTextFocus) return true;
-                if (Chat.instance != null && Chat.instance.HasFocus()) return true;
+                if (ChatInputFocused()) return true;
                 if (Console.IsVisible()) return true;
                 if (TextInput.IsVisible()) return true;
                 if (Minimap.InTextInput()) return true;
             }
 
             return false;
+        }
+
+        // Vanilla's own HasFocus() (decompile 34259-34266) spelled out rather than called, and the standing
+        // rule says why: ONCE YOU PATCH A VANILLA PREDICATE YOU CAN NO LONGER USE IT TO ASK VANILLA'S
+        // QUESTION. UIFocus postfixes Chat.HasFocus to report true whenever any VikingOS window holds the
+        // input - which, since 0.9.2, includes edit mode itself. Calling it here would mean a rebound
+        // LETTER key could open the editor and then never close it, because the editor's own claim would
+        // read back as "the player is typing". The same trap the 0.6.6 and 0.8.0 fixes each hit once.
+        //
+        // ChatOverhaulWindow.ChatInputFocused is the same three lines for the same reason; kept local
+        // rather than shared because the chat half of the mod can be switched off by the server and the
+        // layout editor cannot depend on it being installed.
+        private static bool ChatInputFocused()
+        {
+            Chat chat = Chat.instance;
+            return chat != null
+                   && chat.m_chatWindow != null
+                   && chat.m_chatWindow.gameObject.activeInHierarchy
+                   && chat.m_input != null
+                   && chat.m_input.isFocused;
         }
 
         // Function keys, and nothing else. Deliberately a whitelist rather than "is it not a letter":
@@ -440,21 +535,30 @@ namespace BarrkUI.Layout
                 _hovered = null;
                 _hoveredIsGroupGrab = false;
 
-                float band = GiltFrameTheme.S(GroupGrabBand);
+                bool sections = SectionModeWanted(e);
                 float bestArea = float.MaxValue;
 
-                for (int i = 0; i < _handles.Count; i++)
+                // THE BORDER BAND ONLY RUNS WHEN THE PICK IS BEING PRECISE. It exists to reach a specific,
+                // possibly nested, group; with Grab Whole Sections on, the whole interior already reaches
+                // the panel, and running the band first would mean the one place on a panel where you do
+                // NOT get the panel is its own outside edge - the exact spot you would aim at for it.
+                if (!sections)
                 {
-                    if (!_handles[i].Target.IsGroup) continue;
-                    if (!OnBorder(_handles[i].GuiRect, mouse, band)) continue;
+                    float band = GiltFrameTheme.S(GroupGrabBand);
 
-                    // Innermost group wins, so a panel inside a panel is still reachable by its own edge.
-                    float area = _handles[i].GuiRect.width * _handles[i].GuiRect.height;
-                    if (area >= bestArea) continue;
+                    for (int i = 0; i < _handles.Count; i++)
+                    {
+                        if (!_handles[i].Target.IsGroup) continue;
+                        if (!OnBorder(_handles[i].GuiRect, mouse, band)) continue;
 
-                    bestArea = area;
-                    _hovered = _handles[i].Target;
-                    _hoveredIsGroupGrab = true;
+                        // Innermost group wins, so a panel inside a panel is still reachable by its own edge.
+                        float area = _handles[i].GuiRect.width * _handles[i].GuiRect.height;
+                        if (area >= bestArea) continue;
+
+                        bestArea = area;
+                        _hovered = _handles[i].Target;
+                        _hoveredIsGroupGrab = true;
+                    }
                 }
 
                 if (_hovered == null)
@@ -471,6 +575,27 @@ namespace BarrkUI.Layout
                         bestArea = area;
                         _hovered = _handles[i].Target;
                     }
+
+                    // ---- GRAB WHOLE SECTIONS -------------------------------------------------------
+                    //
+                    // *"make it easier to lock on to and move whole sections at once"*. The pass above
+                    // finds the precise thing under the cursor, and inside a panel that is a slot, a
+                    // label or a bar fill - almost never the thing anybody was pointing at. So it is
+                    // PROMOTED to the outermost panel it belongs to, and the whole panel moves.
+                    //
+                    // Promoted from the exact hit rather than picked directly as "the biggest group
+                    // containing the cursor", which was the first attempt and is a worse rule: several
+                    // large groups overlap (the minimap's large mode covers the screen, build mode sits
+                    // over the HUD), so "biggest containing the point" hands you whichever giant box
+                    // happens to be there rather than the section the thing under your cursor is part
+                    // of. Starting from the precise hit and walking UP its own ancestry cannot make that
+                    // mistake - the answer is always the section of the thing you were pointing at.
+                    //
+                    // Ctrl reaches back inside for the individual piece. Ctrl rather than Shift or Alt:
+                    // Shift is already the fine-rotation modifier and Alt already suspends snapping.
+                    if (sections) _hovered = SectionOf(_hovered);
+
+                    _hoveredIsGroupGrab = _hovered != null && _hovered.IsGroup;
                 }
 
                 // A menu selection outranks both passes wherever the cursor is inside it. Without this a
@@ -499,11 +624,10 @@ namespace BarrkUI.Layout
                     _draggingIsGroupGrab = _hoveredIsGroupGrab;
                     _lastTouched = _hovered;
                     LayoutMenu.Select(_hovered);
-                    _dragLastMouse = mouse;
                     _dragStartMouse = mouse;
                     _dragStartOffset = LayoutEngine.GetOffset(_hovered);
                     _dragStartRect = HandleFor(_hovered).GuiRect;
-                    BuildGuides(_hovered);
+                    LayoutSnap.Build(_hovered, null);
                     e.Use();
                     break;
 
@@ -533,17 +657,14 @@ namespace BarrkUI.Layout
                     // Snap in screen pixels, on the rect the element WOULD occupy - edges and centre
                     // against the guides gathered at drag start. Alt suspends it for the times you
                     // genuinely want 2 pixels off-centre.
-                    _snappedX = float.NaN;
-                    _snappedY = float.NaN;
+                    LayoutSnap.Clear();
 
-                    bool snap = (ConfigManager.layoutSnap == null || ConfigManager.layoutSnap.Value) && !e.alt;
-                    if (snap)
+                    if (LayoutSnap.Wanted(e))
                     {
-                        Rect wouldBe = new Rect(_dragStartRect.x + travel.x, _dragStartRect.y + travel.y,
+                        var wouldBe = new Rect(_dragStartRect.x + travel.x, _dragStartRect.y + travel.y,
                             _dragStartRect.width, _dragStartRect.height);
 
-                        travel.x += SnapAxis(_guidesX, wouldBe.xMin, wouldBe.center.x, wouldBe.xMax, out _snappedX);
-                        travel.y += SnapAxis(_guidesY, wouldBe.yMin, wouldBe.center.y, wouldBe.yMax, out _snappedY);
+                        travel += LayoutSnap.ForBox(wouldBe);
                     }
 
                     Handle handle = HandleFor(_dragging);
@@ -567,8 +688,7 @@ namespace BarrkUI.Layout
                     Diagnostics.Trace(() => $"layout editor: moved {_dragging.Label} to offset {LayoutEngine.GetOffset(_dragging)}");
                     Touch(_dragging);
                     _dragging = null;
-                    _snappedX = float.NaN;
-                    _snappedY = float.NaN;
+                    LayoutSnap.Clear();
                     Commit();
                     e.Use();
                     break;
@@ -614,8 +734,15 @@ namespace BarrkUI.Layout
                     _resizing = owner;
                     _resizeH = h;
                     _resizeV = v;
-                    _dragLastMouse = mouse;
                     _lastTouched = owner;
+
+                    // Anchored to the start, exactly as a move is, and for the same reason - the snap
+                    // correction below has to be a pure function of total travel or the edge fights the
+                    // guide it is trying to sit on.
+                    _resizeStartMouse = mouse;
+                    _resizeStartRect = handle.GuiRect;
+                    _resizeApplied = Vector2.zero;
+                    LayoutSnap.Build(owner, null);
                     return true;
                 }
             }
@@ -629,19 +756,43 @@ namespace BarrkUI.Layout
             {
                 case EventType.MouseDrag:
                 {
-                    Vector2 deltaPixels = mouse - _dragLastMouse;
-                    _dragLastMouse = mouse;
+                    Vector2 travel = mouse - _resizeStartMouse;
+
+                    // ⚠️ A RESIZE SNAPS TOO, SINCE 0.9.2, AND ONLY THE EDGE UNDER THE CURSOR IS A
+                    // CANDIDATE. The opposite edge is being held still on purpose (see the pivot
+                    // compensation below), so offering it as a snap target would resize the box to a
+                    // width nobody asked for the moment the far side happened to pass a guide.
+                    LayoutSnap.Clear();
+
+                    if (LayoutSnap.Wanted(e))
+                    {
+                        // Which edge the grip is dragging, in GUI space. `v` is in CANVAS terms where 1 is
+                        // the top, and GUI y grows downward, so the top edge is the rect's MINIMUM y.
+                        float edgeX = (_resizeH == 1 ? _resizeStartRect.xMax : _resizeStartRect.xMin) + travel.x;
+                        float edgeY = (_resizeV == 1 ? _resizeStartRect.yMin : _resizeStartRect.yMax) + travel.y;
+
+                        travel += LayoutSnap.ForEdges(edgeX, edgeY);
+                    }
 
                     Handle handle = HandleFor(_resizing);
 
                     // Screen pixels to canvas units, and GUI's downward y to the canvas's upward y.
-                    float dx = deltaPixels.x * handle.UnitsPerPixel.x;
-                    float dy = -deltaPixels.y * handle.UnitsPerPixel.y;
+                    float dx = travel.x * handle.UnitsPerPixel.x;
+                    float dy = -travel.y * handle.UnitsPerPixel.y;
 
                     // Dragging a right/top edge grows the box by the movement; dragging a left/bottom edge
                     // grows it by the opposite, because moving left makes it wider.
-                    float dw = _resizeH == 1 ? dx : -dx;
-                    float dh = _resizeV == 1 ? dy : -dy;
+                    //
+                    // These are TOTALS measured from the start of the gesture, so what is applied this
+                    // frame is the total minus whatever has already been handed over.
+                    var wanted = new Vector2(_resizeH == 1 ? dx : -dx, _resizeV == 1 ? dy : -dy);
+                    Vector2 delta = wanted - _resizeApplied;
+
+                    if (delta == Vector2.zero)
+                    {
+                        e.Use();
+                        break;
+                    }
 
                     // Hold the opposite corner still. Growth spreads around the pivot in proportion to where
                     // the pivot sits, so the edge we are NOT dragging moves by pivot-many units unless we
@@ -650,11 +801,13 @@ namespace BarrkUI.Layout
                     // needs the full -dw to stop the right edge running away.
                     if (!LayoutEngine.TryGetRectInfo(_resizing, out Vector2 pivot, out _)) break;
 
-                    var compensation = new Vector2(
-                        dw * (_resizeH == 1 ? pivot.x : -(1f - pivot.x)),
-                        dh * (_resizeV == 1 ? pivot.y : -(1f - pivot.y)));
+                    _resizeApplied = wanted;
 
-                    LayoutEngine.Resize(_resizing, new Vector2(dw, dh), compensation);
+                    var compensation = new Vector2(
+                        delta.x * (_resizeH == 1 ? pivot.x : -(1f - pivot.x)),
+                        delta.y * (_resizeV == 1 ? pivot.y : -(1f - pivot.y)));
+
+                    LayoutEngine.Resize(_resizing, delta, compensation);
 
                     _pendingCommit = true;
                     e.Use();
@@ -665,77 +818,56 @@ namespace BarrkUI.Layout
                     Diagnostics.Trace(() => $"layout editor: resized {_resizing.Label} to {LayoutEngine.GetSize(_resizing)}");
                     Touch(_resizing);
                     _resizing = null;
+                    _resizeApplied = Vector2.zero;
+                    LayoutSnap.Clear();
                     Commit();
                     e.Use();
                     break;
             }
         }
 
-        // ---- snapping -------------------------------------------------------------------------------
+        // ---- whole sections -----------------------------------------------------------------------------
 
-        // The lines worth aligning to, gathered ONCE at drag start: the screen's centre and edges, and
-        // the edges and centres of every other top-level element and group currently on screen. Not
-        // rebuilt during the drag - the guides are where things WERE, which is what you are aligning to;
-        // a guide that followed a reflowing element mid-drag would be aiming at a moving target.
-        private static void BuildGuides(LayoutTarget dragged)
+        // Ctrl INVERTS the setting rather than only ever switching sections off, so whichever way the
+        // player has it, the other behaviour is one modifier away and neither is unreachable.
+        private static bool SectionModeWanted(Event e)
         {
-            _guidesX.Clear();
-            _guidesY.Clear();
-
-            _guidesX.Add(Screen.width * 0.5f);
-            _guidesX.Add(0f);
-            _guidesX.Add(Screen.width);
-            _guidesY.Add(Screen.height * 0.5f);
-            _guidesY.Add(0f);
-            _guidesY.Add(Screen.height);
-
-            foreach (Handle handle in _handles)
-            {
-                LayoutTarget t = handle.Target;
-                if (t == dragged) continue;
-
-                // Only the things a player thinks of as units: top-level elements and groups. Every
-                // depth-2 icon as a guide would make everywhere a snap point, which is the same as
-                // nowhere being one. And nothing from the dragged element's own subtree - it moves WITH
-                // the drag, so it can never be a reference.
-                if (t.Depth != 0 && !t.IsGroup) continue;
-                if (t.Id.StartsWith(dragged.Id + "/", System.StringComparison.Ordinal)) continue;
-                if (dragged.Id.StartsWith(t.Id + "/", System.StringComparison.Ordinal)) continue;
-
-                Rect r = handle.GuiRect;
-                _guidesX.Add(r.xMin);
-                _guidesX.Add(r.center.x);
-                _guidesX.Add(r.xMax);
-                _guidesY.Add(r.yMin);
-                _guidesY.Add(r.center.y);
-                _guidesY.Add(r.yMax);
-            }
+            bool on = ConfigManager.layoutSectionMode == null || ConfigManager.layoutSectionMode.Value;
+            bool inverted = e != null && e.control;
+            return on != inverted;
         }
 
-        // The correction that puts the nearest of (min, centre, max) exactly on the nearest guide, or 0
-        // when nothing is within SnapDistance. Centre wins ties via ordering: it is tested last with <=,
-        // so at equal distance an element centres rather than edge-aligns - the more common intent.
-        private static float SnapAxis(List<float> guides, float min, float centre, float max, out float snappedGuide)
+        // The outermost group this element belongs to - what a player means by "the panel it is part of".
+        //
+        // Ancestry is read off the ids, which are hierarchy PATHS from a discovery root, so a proper
+        // prefix ending in '/' is an ancestor and nothing else can be. Outermost means lowest Depth; the
+        // root itself is never registered, so on the HUD that lands on `healthpanel` rather than on
+        // `hudroot`, and on the inventory screen it lands on `Player`, `Crafting` or `Texts`. Exactly the
+        // granularity the element list already calls a panel.
+        //
+        // Returns the element itself when it has no group ancestor, so this is always safe to apply.
+        //
+        // Public because the menu offers the same promotion as a button: an element found through the
+        // search box is found by NAME, and a name is exactly the case where you cannot see that the thing
+        // you asked for is one slot of a panel you meant to move whole.
+        public static LayoutTarget SectionOf(LayoutTarget target)
         {
-            snappedGuide = float.NaN;
-            float best = SnapDistance;
-            float correction = 0f;
+            if (target == null) return null;
 
-            for (int i = 0; i < guides.Count; i++)
+            LayoutTarget best = target.IsGroup ? target : null;
+
+            for (int i = 0; i < _handles.Count; i++)
             {
-                float g = guides[i];
+                LayoutTarget t = _handles[i].Target;
 
-                float d = Mathf.Abs(g - min);
-                if (d < best) { best = d; correction = g - min; snappedGuide = g; }
+                if (t == target || !t.IsGroup) continue;
+                if (!target.Id.StartsWith(t.Id + "/", System.StringComparison.Ordinal)) continue;
+                if (best != null && t.Depth >= best.Depth) continue;
 
-                d = Mathf.Abs(g - max);
-                if (d < best) { best = d; correction = g - max; snappedGuide = g; }
-
-                d = Mathf.Abs(g - centre);
-                if (d <= best) { best = d; correction = g - centre; snappedGuide = g; }
+                best = t;
             }
 
-            return correction;
+            return best ?? target;
         }
 
         // Inside the rect, but within `band` of any edge. Deliberately the border BAND rather than an
@@ -776,11 +908,14 @@ namespace BarrkUI.Layout
                     Rect grip = GripRect(handle.GuiRect, h, v);
                     bool active = _resizing == owner && _resizeH == h && _resizeV == v;
 
+                    // The METAL, not a literal gold: these are the same ornament as the frames, and before
+                    // 0.9.2 they were spelled out as constants - so a player who set Metal Colour to silver
+                    // got silver frames and gold grips. See GiltFrameTheme.Metal.
                     GiltFrameTheme.DrawFill(grip, active
-                        ? new Color(1f, 0.9f, 0.5f, 0.95f)
-                        : new Color(1f, 0.85f, 0.4f, 0.55f));
+                        ? GiltFrameTheme.MetalBright(0.95f)
+                        : GiltFrameTheme.Metal(0.55f));
 
-                    GiltFrameTheme.DrawOutline(grip, new Color(0.15f, 0.11f, 0.06f, 0.9f), 1f);
+                    GiltFrameTheme.DrawOutline(grip, GiltFrameTheme.MetalDeep(0.9f), 1f);
                 }
             }
         }
@@ -796,12 +931,17 @@ namespace BarrkUI.Layout
                 // Unselected elements are drawn very faintly: with every vanilla element discovered there
                 // are hundreds of boxes on screen at once, and at any stronger weight the overlay becomes an
                 // unreadable grid rather than something you can pick out of.
-                Color tint = isHot ? new Color(1f, 0.85f, 0.4f, 0.30f)
-                    : isHover ? new Color(1f, 0.85f, 0.4f, 0.18f)
+                //
+                // The two attention colours ride the player's metal; the CUSTOMISED green and the plain
+                // white do not, and that is the line. Green says "you have changed this" and red says "this
+                // is a grab handle" - they are meanings, not decoration, and a player who recoloured their
+                // frames to green would otherwise lose the only mark that tells changed from unchanged.
+                Color tint = isHot ? GiltFrameTheme.Metal(0.30f)
+                    : isHover ? GiltFrameTheme.Metal(0.18f)
                     : isCustomised ? new Color(0.4f, 0.9f, 0.5f, 0.08f)
                     : new Color(1f, 1f, 1f, 0.02f);
 
-                Color line = isHot || isHover ? new Color(1f, 0.85f, 0.4f, 0.95f)
+                Color line = isHot || isHover ? GiltFrameTheme.Metal(0.95f)
                     : isCustomised ? new Color(0.4f, 0.9f, 0.5f, 0.45f)
                     : new Color(1f, 1f, 1f, 0.14f);
 
@@ -829,14 +969,7 @@ namespace BarrkUI.Layout
 
             // The guide actually snapped to, full-height/width, so an alignment reads as a ruler across
             // the screen rather than a mystery halt.
-            if (!float.IsNaN(_snappedX))
-            {
-                GiltFrameTheme.DrawFill(new Rect(_snappedX - 0.5f, 0f, 1f, Screen.height), new Color(1f, 0.85f, 0.4f, 0.85f));
-            }
-            if (!float.IsNaN(_snappedY))
-            {
-                GiltFrameTheme.DrawFill(new Rect(0f, _snappedY - 0.5f, Screen.width, 1f), new Color(1f, 0.85f, 0.4f, 0.85f));
-            }
+            LayoutSnap.DrawGuides();
 
             // The menu-selected element, drawn after every box so no other handle can paint over it. The
             // solid outline STAYS for as long as the selection does - it is the answer to "which one is
@@ -847,15 +980,15 @@ namespace BarrkUI.Layout
                 Handle pin = HandleFor(_pinned);
                 if (pin.GuiRect.width > 0f)
                 {
-                    GiltFrameTheme.DrawFill(pin.GuiRect, new Color(1f, 0.85f, 0.4f, 0.18f));
-                    GiltFrameTheme.DrawOutline(pin.GuiRect, new Color(1f, 0.92f, 0.60f, 1f), 4f);
+                    GiltFrameTheme.DrawFill(pin.GuiRect, GiltFrameTheme.Metal(0.18f));
+                    GiltFrameTheme.DrawOutline(pin.GuiRect, GiltFrameTheme.MetalBright(1f), 4f);
 
                     if (Time.unscaledTime < _pinnedFlashUntil)
                     {
                         float pulse = 0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * 8f);
                         var halo = new Rect(pin.GuiRect.x - 9f, pin.GuiRect.y - 9f,
                             pin.GuiRect.width + 18f, pin.GuiRect.height + 18f);
-                        GiltFrameTheme.DrawOutline(halo, new Color(1f, 0.85f, 0.4f, pulse), 3f);
+                        GiltFrameTheme.DrawOutline(halo, GiltFrameTheme.Metal(pulse), 3f);
                     }
 
                     // Below the box rather than above it, so it cannot be hidden by the hover caption the

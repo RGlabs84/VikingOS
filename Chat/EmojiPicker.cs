@@ -58,7 +58,25 @@ namespace BarrkUI.ChatOverhaul
         private static Rect _panelRect;
         public static Rect PanelRect => _panelRect;
 
-        public static void ToggleBrowse() => _browseOpen = !_browseOpen;
+        // ⚠️ OPENING THE GRID MUST STAMP THE WATCHDOG, AND FORGETTING TO IS WHAT BROKE THE ☺ BUTTON.
+        //
+        // Reported as *"emojis work but the emoji button in chat is broken and does nothing"*, and it was
+        // doing nothing in the most literal way available: the grid opened and the watchdog shot it before
+        // it had ever been given a frame to draw in.
+        //
+        // Unity runs Update before OnGUI. The button is an IMGUI control, so the click lands in OnGUI of
+        // frame N and sets _browseOpen - but _lastDrawnFrame is still -1, because nothing has drawn yet.
+        // Update of frame N+1 then asks "has this drawn in the last two frames", gets N+1 minus -1, and
+        // closes it. Every click, forever, with no log line and nothing on screen.
+        //
+        // The watchdog itself is right and stays: a grid holding the keyboard while drawing nothing locks
+        // the player out of their own game. It just has to start its clock when the grid opens rather than
+        // when it first paints, which are two different moments and only one of them is under its control.
+        public static void ToggleBrowse()
+        {
+            _browseOpen = !_browseOpen;
+            if (_browseOpen) _lastDrawnFrame = Time.frameCount;
+        }
 
         public static void CloseBrowse()
         {
@@ -224,7 +242,7 @@ namespace BarrkUI.ChatOverhaul
                     {
                         _hoveredName = p.Name;
                         _hoveredAnimated = p.Animated;
-                        GiltFrameTheme.DrawFill(box, new Color(1f, 0.85f, 0.4f, 0.25f));
+                        GiltFrameTheme.DrawFill(box, GiltFrameTheme.Metal(0.25f));
                     }
 
                     DrawPreview(box, p);
@@ -308,7 +326,7 @@ namespace BarrkUI.ChatOverhaul
                 if (hover)
                 {
                     _hoveredName = p.Name;
-                    GiltFrameTheme.DrawFill(box, new Color(1f, 0.85f, 0.4f, 0.25f));
+                    GiltFrameTheme.DrawFill(box, GiltFrameTheme.Metal(0.25f));
                 }
 
                 DrawPreview(box, p);

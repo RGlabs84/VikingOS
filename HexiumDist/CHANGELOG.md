@@ -1,5 +1,19 @@
 # Changelog — VikingOS
 
+## [0.9.2] — Public beta
+
+### 🩹 Fixes
+- **⚠️ Arranging your UI no longer swings your axe.** Every drag in edit mode is a held mouse button and every nudge is an arrow key, and the game was reading all of it — so laying out the HUD attacked whatever was in front of you, walked you away from the screen you were arranging and turned the camera under the cursor. Edit mode now takes the input for as long as it is open. **Tab and M still work while it is up**, so you can open the inventory or the map and arrange those too.
+- **The ☺ Emoji button works again.** It has done nothing at all since 0.9.0: a safety check added that version was closing the grid one frame after it opened, before it had ever been drawn. Typing `:name:` in chat was unaffected throughout.
+- **Background Colour and Panel Opacity now actually change Valheim's panels.** Both settings applied instantly to the VikingOS windows and did nothing whatsoever to the inventory, container and crafting boxes — which are the biggest surfaces on the screen and the reason anyone reaches for the setting. The re-skin now repaints in place, so a change reaches every panel including ones that are closed at the time.
+- **The Compendium is themed.** So are the Skills, Trophies and Variants dialogs. All four open on top of the inventory screen and all four were being walked straight past, so they kept their vanilla wood while everything behind them was black and gold. Each is framed on its own while it is up, since it covers the screen it opens over.
+- **Everything the layout editor draws follows your Metal Colour.** The corner grips, the highlight round whatever the cursor is on, the selection outline, the emoji grid's hover tint and the HUD widget grips were all painted in the shipped gold as a fixed value, so choosing silver or verdigris recoloured the frames and left every handle behind.
+
+### ✨ Added
+- **Drag anywhere on a panel to move the whole panel.** Previously the only way to pick one up by pointing at it was its ten-pixel red border, because a click anywhere inside landed on whichever slot or label was under the cursor. Now the interior moves the whole thing, and **holding Ctrl reaches the individual piece inside**. Turn it off under Layout if you preferred it the other way round; Ctrl then does the reverse.
+- **A ▣ Whole panel button** beside the selection in the layout menu, which promotes whatever you found through the search box to the panel it belongs to — the same answer the world gives, for the times you found something by name rather than by pointing.
+- **Snapping works everywhere now**, not only when moving an element: dragging a corner grip to resize snaps the edge you are dragging, and the clock, weight meter and compass snap as you drag them. **Those three are snap targets in their own right**, so a vanilla panel can be lined up with your compass and vice versa. **Snap Distance** is a new setting for how close is close enough.
+
 ## [0.9.1] — Start of public beta
 
 ### ✨ Added

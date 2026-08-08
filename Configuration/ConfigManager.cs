@@ -186,6 +186,8 @@ namespace BarrkUI.Configuration
         public static ConfigEntry<bool> layoutReflowGrids;
         public static ConfigEntry<bool> layoutUprightText;
         public static ConfigEntry<bool> layoutSnap;
+        public static ConfigEntry<float> layoutSnapDistance;
+        public static ConfigEntry<bool> layoutSectionMode;
 
         // Where the VikingOS menu sits and whether it is rolled up.
         public static ConfigEntry<float> layoutMenuX;
@@ -256,16 +258,21 @@ namespace BarrkUI.Configuration
                 "The quieter text: labels, hints, footers and notes. Keep it dimmer than Text Colour or the two stop being distinguishable, which is the whole job they do.");
 
             // RE-SKINNING VALHEIM'S OWN PANELS IS NOT A PER-FRAME JOB, so unlike everything the theme draws
-            // itself these do not pick a colour change up on their own. PanelTheme swaps a sprite onto an
-            // Image once and then leaves it alone; the sprite rebuilds when it is next asked for, which
-            // without this is "whenever you happen to reopen the inventory". Both descriptions above promise
-            // the change applies live, and this is what makes that true.
+            // itself these do not pick a colour change up on their own. PanelTheme paints a sprite once and
+            // then leaves it alone; without this the new colour arrives "whenever you happen to reopen the
+            // inventory". All three descriptions above promise the change applies live, and this is what
+            // makes that true.
+            //
+            // ⚠️ OnColourChanged, NOT OnToggled - see the note on it. Hooking the on/off handler meant a
+            // colour change with the theme SWITCHED OFF ran a full restore-and-sweep once per slider notch,
+            // and a colour change with it ON ran an Apply that (until 0.9.2) re-skinned nothing at all.
+            // That second half is the *"background color selection does nothing"* report.
             //
             // Deliberately NOT hooked on the text colours: those are GUIStyle fields the theme rebuilds
             // every frame anyway, and re-skinning the whole inventory to change a label would be wasted work.
-            uiGoldColour.SettingChanged += (_, __) => UI.PanelTheme.OnToggled();
-            uiPanelColour.SettingChanged += (_, __) => UI.PanelTheme.OnToggled();
-            uiPanelOpacity.SettingChanged += (_, __) => UI.PanelTheme.OnToggled();
+            uiGoldColour.SettingChanged += (_, __) => UI.PanelTheme.OnColourChanged();
+            uiPanelColour.SettingChanged += (_, __) => UI.PanelTheme.OnColourChanged();
+            uiPanelOpacity.SettingChanged += (_, __) => UI.PanelTheme.OnColourChanged();
 
             // ---- 4 - Text Sizes ------------------------------------------------------------------------
 
@@ -438,7 +445,20 @@ namespace BarrkUI.Configuration
 
             layoutSnap = BindLocal(config, "7 - Layout", "Snap While Dragging",
                 Legacy("11 - Layout", "Snap While Dragging", true),
-                "While dragging in edit mode, elements snap to the screen's centre and edges and to the edges and centres of other panels, with a gold guide line showing what you aligned to. Hold Alt during a drag to suspend snapping for that drag.");
+                "While arranging, things snap to the screen's centre and edges, to the edges and centres of other panels, and to the VikingOS clock, weight meter and compass - with a gold guide line across the screen showing what you lined up with. Applies to moving an element, to dragging a corner grip to resize one, and to dragging the HUD widgets. Hold Alt to suspend it for as long as you hold it.");
+
+            layoutSnapDistance = BindLocalRanged(config, "7 - Layout", "Snap Distance", 8f,
+                "How close, in screen pixels, an edge has to come to a guide before it snaps to it. Small values make snapping feel precise but hard to catch; large ones make it hard to place something deliberately NEAR an edge without landing on it. Raise it on a 4K screen, where the same distance is a smaller part of the picture.", 1f, 30f);
+
+            // ⚠️ DEFAULT ON, AND THAT IS A CHANGE OF BEHAVIOUR FOR ANYONE UPGRADING - deliberately.
+            //
+            // Asked for as *"make it easier to lock on to and move whole sections at once"*. Before this,
+            // the ONLY way to grab a whole panel by pointing at it was its 10-pixel red border band: the
+            // pick rule is smallest-box-wins, and a panel's interior is wall to wall children, so aiming at
+            // the inventory got you a slot. That band is still there and still works; it is just no longer
+            // the only way in, because a ten-pixel target is a ten-pixel target.
+            layoutSectionMode = BindLocal(config, "7 - Layout", "Grab Whole Sections", true,
+                "While on, clicking anywhere inside a panel in edit mode picks up the WHOLE panel - everything in it moves together, which is almost always what you want. Hold Ctrl while you click to reach the individual piece under the cursor instead. Turn this off to go back to the reverse: pieces by default, and the panel only by its red border. Either way, choosing a row from the list above always selects exactly that row.");
 
             layoutUprightText = BindLocal(config, "7 - Layout", "Keep Text Upright When Rotated",
                 Legacy("11 - Layout", "Keep Text Upright When Rotated", true),
