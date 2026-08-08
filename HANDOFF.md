@@ -24,10 +24,10 @@ reported, so it is also the one where running it settles the most questions.**
 harness (`vikingos_whispertest`) that has never been run**, and trading's negotiation half still needs a
 second client.
 
-> ⚠️ **THE STATE TABLE IN THE 0.9.1 HANDOFF WAS WRONG IN THREE PLACES**, all of them checked on disk this
-> session rather than carried forward. It claimed no 0.9.x zip existed (four do), it put the Wonderland
-> client on 0.9.0 (it is on 0.9.1) and it gave that profile's plugin folder as `VikingOS_BETA` (it is
-> `Wubarrk-VikingOS_BETA`). **Verify this table against disk before trusting it** — `Get-Item ...
+> ⚠️ **THE STATE TABLE IN THE 0.9.1 HANDOFF WAS WRONG IN FOUR PLACES**, all of them checked on disk this
+> session rather than carried forward. It claimed no 0.9.x zip existed (four did), it put the Wonderland
+> client on 0.9.0 (it is on 0.9.1), it gave that profile's plugin folder as `VikingOS_BETA` (it is
+> `Wubarrk-VikingOS_BETA`), and it listed only two git tags (`v0.9.1` was there too). **Verify this table against disk before trusting it** — `Get-Item ...
 > .VersionInfo.FileVersion` on each dll takes ten seconds and this is the second handoff in a row where
 > the table drifted.
 
@@ -37,9 +37,9 @@ second client.
 | DLL | `0.9.2.0`, md5 `92ce4a4e5fbb46d277c980978cce6a91` — **`bin/Release` and `HexiumDist/plugins` identical (the csproj copies on build). Neither Gale profile has it and the server does not have it.** |
 | Client | Gale profile `Barrk UI - Tester` → `BepInEx/plugins/VikingOS.dll` — **on 0.9.0.** A second profile carries it too: `Wonderland Client` → `BepInEx/plugins/Wubarrk-VikingOS_BETA/VikingOS.dll` — **on 0.9.1.** That one is not described anywhere else in this file — **find out what server it plays on before bumping it**, because `MinimumRequiredVersion` locks it out of anything running an older build. Not touched this session for exactly that reason. |
 | Server | `profile-vikingos` — **STOPPED, wired to 0.8.2, four releases behind.** Mirrors **76 mods / 78 dlls** (the script mirrors whatever is live in the Gale profile the moment it runs). Doorstop points here. `profile-vikingos-min` (the two-mod rig) holds 0.9.0. |
-| Package | Zips on disk through **`HexiumDist/VikingOS_v0.9.1.zip`**. **No 0.9.2 zip.** |
+| Package | **`HexiumDist/VikingOS_v0.9.2.zip`** — 4,973,238 bytes, md5 `257b610cdbb117c4331d6b9fed491080`. Six entries, FORWARD-SLASH paths (`plugins/VikingOS.dll`), built with `zipfile` rather than `Compress-Archive` for the reason in the standing rules. Gitignored; it is a RELEASE ASSET, not a commit. |
 | Docs | README and CHANGELOG updated to 0.9.2. **0.9.1's CHANGELOG heading is `— Start of public beta`**, by instruction, and it is the first heading that is not `— Closed Beta`; 0.9.2's is `— Public beta`. The README badge and callout already said "Open Beta". |
-| Git | **[RGlabs84/VikingOS](https://github.com/RGlabs84/VikingOS) — PRIVATE.** Tags `v0.7.0` and `v0.7.1`. **0.9.1 is committed and pushed** — `5d94249` on `master`. **0.9.2 is UNCOMMITTED at the time of writing.** |
+| Git | **[RGlabs84/VikingOS](https://github.com/RGlabs84/VikingOS) — PRIVATE.** Tags `v0.7.0`, `v0.7.1`, `v0.9.1`, `v0.9.2`. **0.9.2 is committed, tagged and pushed** — `56f95dc` on `master` — and published as a GitHub release with the zip attached: <https://github.com/RGlabs84/VikingOS/releases/tag/v0.9.2>. Not on Thunderstore/Hexium; uploading there is still the user's call and has never been given. |
 | Thunderstore name | `VikingOS_BETA` (in `manifest.json`) — the package identity; renaming it would create a separate listing |
 | Test server | **stopped.** World `VikingDedi`, port 2486, password `barrktest` |
 
@@ -162,8 +162,10 @@ feeds each frame's snap correction into the next frame's input and the edge figh
 > mid-pass that read the working list would see only the widgets ahead of it. Guides read the last
 > COMPLETE pass.
 
-**What has NOT been done for 0.9.2:** not deployed to either Gale profile, not packaged, not mirrored to
-the server, not committed, not run. The state table above is the truth on disk.
+**What has NOT been done for 0.9.2:** **not deployed to either Gale profile, not mirrored to the server,
+and NOT RUN.** Packaged, committed, tagged and released — see the table. The two Gale profiles were left
+alone on purpose: `MinimumRequiredVersion` moves with the version, so bumping the Wonderland client locks
+it out of whatever server it plays on, and this file has never recorded which server that is.
 
 ### 0.9.1 — the compass reads the map (2026-08-07). UNTESTED in game.
 
