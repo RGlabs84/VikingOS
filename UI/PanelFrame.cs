@@ -127,6 +127,7 @@ namespace BarrkUI.UI
             _builtOnFrame = -1;
             _tracedFrameCount = -1;
             _scannedOverlay = null;
+            _scannedPanels = -1;
         }
 
         public static void Draw()
@@ -179,6 +180,7 @@ namespace BarrkUI.UI
                 _nextRescan = 0f;
                 _tracedFrameCount = -1;
                 _scannedOverlay = null;
+                _scannedPanels = -1;
                 return;
             }
 
@@ -259,18 +261,37 @@ namespace BarrkUI.UI
         // than adding to it, so the identity of the one that is up is part of the cache key.
         private static RectTransform _scannedOverlay;
 
-        // Rescan on a timer, and immediately whenever an entry has died - a panel destroyed on a tab
-        // switch leaves a Unity null behind, and waiting a quarter second to notice would flash a frame
-        // around nothing.
+        // What the four panel roots were doing when the set was last collected - see PanelsSignature.
+        private static int _scannedPanels = -1;
+
+        // ⚠️ VALHEIM DOES NOT DESTROY A PANEL IT CLOSES, IT DEACTIVATES IT, AND THE STALENESS TEST ONLY
+        // KNEW ABOUT DESTRUCTION. This is the "borders lag on opening and closing" report, and the delay is
+        // exactly RescanSeconds.
+        //
+        // A chest opening switches m_container on; a chest closing switches it off. Either way every
+        // RectTransform in _backgrounds is still a perfectly live object, so the null sweep below finds
+        // nothing and the only thing left is the quarter-second timer. For up to a quarter of a second
+        // after you open a chest the frame is still wrapped around just the character column; for up to a
+        // quarter of a second after you close one it is still wrapped around a box that is not on screen.
+        // Then it jumps. That is a frame arriving late and in the wrong place, which is the one failure
+        // this whole file exists to prevent - and it was being caused by the cache rather than the merge.
+        //
+        // So the set is now keyed on WHAT IS ON SCREEN as well as on what is alive. Both tests are kept and
+        // neither is redundant: the null sweep catches an object genuinely destroyed under us (a tab switch
+        // rebuilding its contents), the signature catches the far commoner case of one being switched off.
+        // The timer stays as the backstop for everything neither of them can see - a sub-box appearing
+        // inside a panel that was already active, another mod hanging a box off the inventory.
         private static void RescanIfDue(InventoryGui gui)
         {
             RectTransform overlay = PanelTheme.ActiveOverlay(gui);
+            int panels = PanelsSignature(gui);
 
             // An opening or closing dialog replaces the entire background set, and the old set is still
             // perfectly alive - no null appears for the check below to catch. Without this the inventory's
             // frames stay drawn over the Compendium for up to a quarter of a second every time it opens,
             // which is long enough to see and exactly what it looks like when a frame is wrong.
             bool stale = _scannedOverlay != overlay
+                         || _scannedPanels != panels
                          || _backgrounds.Count == 0
                          || Time.unscaledTime >= _nextRescan;
 
@@ -278,7 +299,12 @@ namespace BarrkUI.UI
             {
                 for (int i = 0; i < _backgrounds.Count; i++)
                 {
-                    if (_backgrounds[i] == null) { stale = true; break; }
+                    // Two different questions, and the second is the one that was missing: has this been
+                    // destroyed (Unity's == null overload), and is it still a box on screen. A background
+                    // that has been switched off inside a root that is still active - the crafting panel's
+                    // upgrade box, a container's own sub-strip - shows up here and nowhere else.
+                    RectTransform rt = _backgrounds[i];
+                    if (rt == null || !rt.gameObject.activeInHierarchy) { stale = true; break; }
                 }
             }
 
@@ -286,7 +312,26 @@ namespace BarrkUI.UI
 
             _nextRescan = Time.unscaledTime + RescanSeconds;
             _scannedOverlay = overlay;
+            _scannedPanels = panels;
             PanelTheme.CollectBackgrounds(gui, _backgrounds);
+        }
+
+        // Which of the four panels are on screen right now, as one int. Deliberately the ROOTS rather than
+        // the backgrounds: this has to be answerable without walking anything, because it is asked on every
+        // frame in order to decide whether the walk is needed at all.
+        private static int PanelsSignature(InventoryGui gui)
+        {
+            int bits = 0;
+            if (IsUp(gui.m_player)) bits |= 1;
+            if (IsUp(gui.m_crafting)) bits |= 2;
+            if (IsUp(gui.m_info)) bits |= 4;
+            if (IsUp(gui.m_container)) bits |= 8;
+            return bits;
+        }
+
+        private static bool IsUp(RectTransform rt)
+        {
+            return rt != null && rt.gameObject.activeInHierarchy;
         }
 
         private static readonly Vector3[] _corners = new Vector3[4];

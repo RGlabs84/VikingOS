@@ -28,9 +28,11 @@ namespace BarrkUI.UI
     {
         private static readonly ManualLogSource Log = BepInEx.Logging.Logger.CreateLogSource("VikingOS.HudWidgets");
 
-        private const int ClockId = 1;
-        private const int WeightId = 2;
-        private const int CompassId = 3;
+        // Public so LayoutDefaults can name the same three widgets when it arranges them - it needs their
+        // measured boxes, and a measurement filed under a number nobody else can spell is no use.
+        public const int ClockId = 1;
+        public const int WeightId = 2;
+        public const int CompassId = 3;
 
         public const float MinScale = 0.5f;
         public const float MaxScale = 3f;
@@ -81,6 +83,11 @@ namespace BarrkUI.UI
                 if (weightOn) DrawWeight();
                 if (compassOn) DrawCompass();
 
+                // AFTER the three draws, because it arranges them from the boxes they just measured
+                // themselves into - a size that is not knowable until the styles they draw with exist. It
+                // answers itself in one comparison on every frame but the first. See LayoutDefaults.
+                Layout.LayoutDefaults.ApplyIfDue();
+
                 // Drawn here as well as by the layout editor, because a widget can be dragged with nothing
                 // but the inventory open - the editor is not running then and its overlay would never show
                 // the guide the widget just landed on. Both paths read the same one line of state, so with
@@ -130,7 +137,9 @@ namespace BarrkUI.UI
             float w = pad * 2f + labelW + gutter + valueW;
             float h = pad * 2f + rowH * 3f;
 
-            Rect r = WidgetRect(Configuration.ConfigManager.hudClockX, Configuration.ConfigManager.hudClockY, w, h);
+            Layout.LayoutDefaults.Measured(ClockId, w, h);
+
+            Rect r = WidgetRect(ClockId, Configuration.ConfigManager.hudClockX, Configuration.ConfigManager.hudClockY, w, h);
             HandleInput(ClockId, ref r,
                 Configuration.ConfigManager.hudClockX, Configuration.ConfigManager.hudClockY,
                 Configuration.ConfigManager.hudClockScale, w / Mathf.Max(0.01f, scale));
@@ -206,7 +215,9 @@ namespace BarrkUI.UI
             float w = pad * 2f + l.x + gutter + v.x;
             float h = pad * 2f + rowH + barH + Px(3f, scale);
 
-            Rect r = WidgetRect(Configuration.ConfigManager.hudWeightX, Configuration.ConfigManager.hudWeightY, w, h);
+            Layout.LayoutDefaults.Measured(WeightId, w, h);
+
+            Rect r = WidgetRect(WeightId, Configuration.ConfigManager.hudWeightX, Configuration.ConfigManager.hudWeightY, w, h);
             HandleInput(WeightId, ref r,
                 Configuration.ConfigManager.hudWeightX, Configuration.ConfigManager.hudWeightY,
                 Configuration.ConfigManager.hudWeightScale, w / Mathf.Max(0.01f, scale));
@@ -290,7 +301,9 @@ namespace BarrkUI.UI
             float w = pad * 2f + Mathf.Max(tapeW, b.x);
             float h = pad * 2f + headH + Px(4f, scale) + tapeH + labelGap + labelH;
 
-            Rect r = WidgetRect(Configuration.ConfigManager.hudCompassX, Configuration.ConfigManager.hudCompassY, w, h);
+            Layout.LayoutDefaults.Measured(CompassId, w, h);
+
+            Rect r = WidgetRect(CompassId, Configuration.ConfigManager.hudCompassX, Configuration.ConfigManager.hudCompassY, w, h);
             HandleInput(CompassId, ref r,
                 Configuration.ConfigManager.hudCompassX, Configuration.ConfigManager.hudCompassY,
                 Configuration.ConfigManager.hudCompassScale, w / Mathf.Max(0.01f, scale));
@@ -636,14 +649,88 @@ namespace BarrkUI.UI
 
         // Position is the widget's top-left as a fraction of the screen, clamped so it can never be
         // parked out of reach - the same reason the VikingOS menu clamps.
-        private static Rect WidgetRect(ConfigEntry<float> cx, ConfigEntry<float> cy, float w, float h)
+        // ---- anchors -----------------------------------------------------------------------------------
+        //
+        // ⚠️ THE STORED FRACTION USED TO BE THE BOX'S TOP-LEFT CORNER, AND THAT IS WHY NOTHING EVER LINED UP.
+        //
+        // Reported for 0.9.4 as needing "a better base layout that all the pieces are actually in line with
+        // each other", and no set of default fractions could have delivered it. Every box in this file is
+        // MEASURED from the text it contains - that is the whole point of the rewrite this file's header
+        // describes - so the clock, the compass and the weight meter are three different widths, and three
+        // different widths again the moment UI Text Scale, any of the seven size deltas, or Compass Pin Size
+        // moves. Two boxes pinned by their left corners are two boxes whose centres are somewhere else, and
+        // whose centres move apart whenever the text does.
+        //
+        // So the fraction now names an ANCHOR POINT ON THE BOX rather than always its corner, and each
+        // widget declares which point it is hung from. A top-centre widget grows symmetrically about the
+        // line it was left on, so the clock and the compass share a centre line permanently and for free -
+        // at any resolution, at any text size, with pins on or off. A top-right widget grows leftwards from
+        // a fixed right edge, which is what something parked near the screen edge has to do or it walks off
+        // it as the text grows.
+        //
+        // THE ANCHOR IS FIXED IN CODE, NOT A SETTING. It is a property of what the widget IS - a horizon
+        // tape belongs on a centre line, a readout tucked against the right edge belongs on that edge - and
+        // three more knobs in a section that already carries twenty would be asking the player to solve this.
+        //
+        // Dragging still writes wherever you dropped it: HandleInput converts the dropped corner back
+        // through the same anchor, so "leave it where I put it" and "keep it in line as it grows" are the
+        // same stored number.
+        private enum Anchor
         {
-            float x = Mathf.Clamp01(cx.Value) * Screen.width;
+            TopLeft,
+            TopCentre,
+            TopRight
+        }
+
+        private static Anchor AnchorOf(int id)
+        {
+            switch (id)
+            {
+                // Both hang from their own centre so they share one vertical line down the middle of the
+                // screen. This is the entire mechanism behind "in line with each other".
+                case ClockId:
+                case CompassId:
+                    return Anchor.TopCentre;
+
+                // Right edge: the default arrangement parks it near the right of the screen, and a growing
+                // box pinned by its LEFT corner there is a box that grows off the edge.
+                case WeightId:
+                    return Anchor.TopRight;
+
+                default:
+                    return Anchor.TopLeft;
+            }
+        }
+
+        // How far the anchor point sits to the right of the box's left edge.
+        private static float AnchorInset(Anchor anchor, float w)
+        {
+            switch (anchor)
+            {
+                case Anchor.TopCentre: return w * 0.5f;
+                case Anchor.TopRight: return w;
+                default: return 0f;
+            }
+        }
+
+        private static Rect WidgetRect(int id, ConfigEntry<float> cx, ConfigEntry<float> cy, float w, float h)
+        {
+            float inset = AnchorInset(AnchorOf(id), w);
+
+            float x = Mathf.Clamp01(cx.Value) * Screen.width - inset;
             float y = Mathf.Clamp01(cy.Value) * Screen.height;
 
             x = Mathf.Clamp(x, 0f, Mathf.Max(0f, Screen.width - w));
             y = Mathf.Clamp(y, 0f, Mathf.Max(0f, Screen.height - h));
             return new Rect(x, y, w, h);
+        }
+
+        // The inverse, used on release: the fraction that would put this box back exactly here. Kept beside
+        // WidgetRect because the two must stay each other's inverse or a widget creeps a little every time
+        // it is picked up and put down again.
+        private static float AnchorFraction(int id, float left, float w)
+        {
+            return Mathf.Clamp01((left + AnchorInset(AnchorOf(id), w)) / Mathf.Max(1f, Screen.width));
         }
 
         // Manual drag rather than GUI.Window: while the cursor is locked to the camera no mouse event
@@ -729,7 +816,11 @@ namespace BarrkUI.UI
                 case EventType.MouseUp when _dragging == id:
                     _dragging = 0;
                     Layout.LayoutSnap.Clear();
-                    cx.Value = Mathf.Clamp01(_dragPos.x / Screen.width);
+
+                    // Through the anchor, not straight off the corner - see AnchorFraction. Written from
+                    // r.width rather than a remembered width because the box is measured fresh every frame
+                    // and this is the width it was actually dropped at.
+                    cx.Value = AnchorFraction(id, _dragPos.x, r.width);
                     cy.Value = Mathf.Clamp01(_dragPos.y / Screen.height);
                     e.Use();
                     break;

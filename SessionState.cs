@@ -167,6 +167,11 @@ namespace BarrkUI
                 UIFocus.SetWantsCursor(ChatOverhaul.ChatOverhaulWindow.WindowId, false);
                 UIFocus.SetHasTextFocus(ChatOverhaul.ChatOverhaulWindow.WindowId, false);
 
+                // And the same for the input token added in 0.9.4. A standing BlocksGameInput is worse than
+                // a standing cursor request: it leaves the next world unable to move, attack or turn, with
+                // nothing on screen at all.
+                UIFocus.SetBlocksGameInput(ChatOverhaul.ChatOverhaulWindow.WindowId, false);
+
                 Diagnostics.Trace(() => $"session reset ({reason}); dropped {cached} cached item share(s).");
             }
             catch (Exception ex)

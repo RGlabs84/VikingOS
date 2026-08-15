@@ -450,7 +450,7 @@ namespace BarrkUI.Layout
             if (GUI.Button(new Rect(x, y, arrowW, rowH), "◀", GiltFrameTheme.Button)) CyclePreset(-1);
             x += arrowW + small;
 
-            float fieldW = area.xMax - x - arrowW - small - (buttonW + small) * 3f;
+            float fieldW = area.xMax - x - arrowW - small - (buttonW + small) * 4f;
 
             GUI.enabled = true;
 
@@ -502,6 +502,24 @@ namespace BarrkUI.Layout
             {
                 Say(LayoutPresets.Delete(_presetName, out string deleted), deleted);
                 _presetIndex = -1;
+            }
+            x += buttonW + small;
+
+            // The way back to the shipped screen, and it lives on the PRESET row rather than beside "Reset
+            // all" for two reasons: that row needs an element selected before it is drawn at all, and this
+            // is a preset in every sense that matters - if a preset called "Default" exists it is what this
+            // button applies. Says which of the two it used, because "Default arrangement" meaning the
+            // built-in one and meaning your own saved screen are worth telling apart.
+            GUI.enabled = true;
+            if (GUI.Button(new Rect(x, y, buttonW, rowH), "Default", GiltFrameTheme.Button))
+            {
+                bool own = LayoutDefaults.OverridePresetPresent();
+                LayoutDefaults.Reapply();
+                _fieldText.Clear();
+
+                Say(true, own
+                    ? $"Applying your saved \"{LayoutDefaults.OverridePresetName}\" preset."
+                    : "Applying the shipped arrangement. Save a preset named \"Default\" to use your own instead.");
             }
 
             GUI.enabled = true;

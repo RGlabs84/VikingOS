@@ -1,49 +1,203 @@
 # HANDOFF — VikingOS
 
-**Last written 2026-08-08, at the end of the session that built 0.9.2.**
-Read this first. Rewrite it at wrap-up.
+**Last written 2026-08-14, pausing a session that changed NO code.** It recorded the 0.9.4 in-game
+verdict, read `CHECK-ON-THIS.md` in full, and designed the Wonderland popup feature — see the 2026-08-14
+section and items 0b/0c of "The next thing". Read this first. Rewrite it at wrap-up.
 
-> ⚠️ **THIS FILE SKIPS 0.9.0.** It was rewritten for 0.8.2, then 0.9.1, then this; the 0.9.0 session
-> shipped four frame styles, the compass, per-style text sizes, the colour set and the config
+> ⚠️ **THIS FILE SKIPS 0.9.0.** It was rewritten for 0.8.2, then 0.9.1, then 0.9.2, then this; the 0.9.0
+> session shipped four frame styles, the compass, per-style text sizes, the colour set and the config
 > reorganisation **without updating this file**. The commit message on `185a243` is the only prose account
 > of that release and is worth reading in full — `git show 185a243`. Everything below the 0.9.x sections
 > is 0.8.x-era and still true unless a 0.9.x section says otherwise.
+
+> **0.9.3 DOES NOT EXIST.** The version went 0.9.2 → 0.9.4 by instruction. The CHANGELOG deliberately does
+> not mention the skip; do not "fix" it.
 
 ---
 
 ## Where things stand
 
-**v0.9.2 is built and verified in the assembly. It has NOT been deployed, packaged, wired or run in
-game.** Neither has 0.9.1, and neither has 0.9.0 — the frames, the compass, the per-style text sizes and
-the colour set have still never been seen working. **That is now three releases of unverified UI work
-stacked on each other, and 0.9.2 is the first of the three that is mostly BUG FIXES for things a tester
-reported, so it is also the one where running it settles the most questions.**
+### ✅ 0.9.2 RAN IN GAME AND WAS A SUCCESS (reported 2026-08-12)
+
+**This is the single most important line in the file, because three handoffs in a row opened by saying
+nothing had ever been run.** The user's words: *"0.9.2 was a success"*. That release contained everything
+0.9.0 and 0.9.1 added, so **the four frame styles, the compass, the map pins, the per-style text sizes and
+the colour set have now all been seen working**, along with 0.9.2's own six bug fixes. The long-standing
+"three releases of unverified UI work stacked on each other" problem is CLOSED.
+
+No per-item pass/fail sheet was given — it was a single verdict, not a checklist — so if a specific 0.9.2
+item ever comes into question, treat it as "believed working" rather than "individually confirmed".
+
+### ✅ 0.9.4 RAN IN GAME (2026-08-14). The user's words: *"Okay v094 seems okay"*.
+
+A single soft verdict, not a checklist — none of the 0a test items below were reported on by name, so
+every 0.9.4 item is "believed working" rather than "individually confirmed", the same standing 0.9.2's
+verdict has. The DLL that ran is `HexiumDist/plugins`' `cefa87dc` build (deployed to the Gale
+**`The Tester`** profile on 2026-08-14 — same code as the zip's `8d5d70` copy, different build stamps;
+see `CHECK-ON-THIS.md` §6 for the measurements). **0.9.4 is still NOT committed, NOT tagged and NOT
+released — that is item 0 below, now fully unblocked.**
 
 **Of the three 0.8.0 features, TRADING's settlement path is tested and passing** — `vikingos_tradetest`,
 32 checks, which found and fixed one real bug on its first run. **Presets passed in game. Whisper has a
 harness (`vikingos_whispertest`) that has never been run**, and trading's negotiation half still needs a
 second client.
 
-> ⚠️ **THE STATE TABLE IN THE 0.9.1 HANDOFF WAS WRONG IN FOUR PLACES**, all of them checked on disk this
-> session rather than carried forward. It claimed no 0.9.x zip existed (four did), it put the Wonderland
-> client on 0.9.0 (it is on 0.9.1), it gave that profile's plugin folder as `VikingOS_BETA` (it is
-> `Wubarrk-VikingOS_BETA`), and it listed only two git tags (`v0.9.1` was there too). **Verify this table against disk before trusting it** — `Get-Item ...
-> .VersionInfo.FileVersion` on each dll takes ten seconds and this is the second handoff in a row where
-> the table drifted.
+> ⚠️ **THE STATE TABLE HAS DRIFTED IN EVERY HANDOFF THAT CARRIED IT FORWARD WITHOUT LOOKING.** The 0.9.1
+> one was wrong in four places, and the original 0.9.4 DLL row was proven stale within two days. **Verify
+> against disk before trusting it** — a file-size + md5 pass takes ten seconds. The **DLL and Client rows
+> were re-measured 2026-08-14** (by the Fatty session, recorded in `CHECK-ON-THIS.md` §6, folded in
+> below). The **SERVER row is still 0.9.2-era hearsay** and should be the first thing confirmed before
+> any MP work.
 
 | | |
 |---|---|
-| Version | `0.9.2` — bumped in the three places that must agree: `Plugin.PluginVersion`, csproj `<Version>`, `HexiumDist/manifest.json` |
-| DLL | `0.9.2.0`, md5 `92ce4a4e5fbb46d277c980978cce6a91` — **`bin/Release` and `HexiumDist/plugins` identical (the csproj copies on build). Neither Gale profile has it and the server does not have it.** |
-| Client | Gale profile `Barrk UI - Tester` → `BepInEx/plugins/VikingOS.dll` — **on 0.9.0.** A second profile carries it too: `Wonderland Client` → `BepInEx/plugins/Wubarrk-VikingOS_BETA/VikingOS.dll` — **on 0.9.1.** That one is not described anywhere else in this file — **find out what server it plays on before bumping it**, because `MinimumRequiredVersion` locks it out of anything running an older build. Not touched this session for exactly that reason. |
-| Server | `profile-vikingos` — **STOPPED, wired to 0.8.2, four releases behind.** Mirrors **76 mods / 78 dlls** (the script mirrors whatever is live in the Gale profile the moment it runs). Doorstop points here. `profile-vikingos-min` (the two-mod rig) holds 0.9.0. |
-| Package | **`HexiumDist/VikingOS_v0.9.2.zip`** — 4,973,238 bytes, md5 `257b610cdbb117c4331d6b9fed491080`. Six entries, FORWARD-SLASH paths (`plugins/VikingOS.dll`), built with `zipfile` rather than `Compress-Archive` for the reason in the standing rules. Gitignored; it is a RELEASE ASSET, not a commit. |
-| Docs | README and CHANGELOG updated to 0.9.2. **0.9.1's CHANGELOG heading is `— Start of public beta`**, by instruction, and it is the first heading that is not `— Closed Beta`; 0.9.2's is `— Public beta`. The README badge and callout already said "Open Beta". |
-| Git | **[RGlabs84/VikingOS](https://github.com/RGlabs84/VikingOS) — PRIVATE.** Tags `v0.7.0`, `v0.7.1`, `v0.9.1`, `v0.9.2`. **0.9.2 is committed, tagged and pushed** — `56f95dc` on `master` — and published as a GitHub release with the zip attached: <https://github.com/RGlabs84/VikingOS/releases/tag/v0.9.2>. Not on Thunderstore/Hexium; uploading there is still the user's call and has never been given. |
+| Version | `0.9.4` — bumped in the three places that must agree: `Plugin.PluginVersion`, csproj `<Version>`, `HexiumDist/manifest.json` |
+| DLL | `0.9.4.0`. ⚠️ The three copies on disk are the SAME CODE with different build stamps (all exactly 6,021,120 bytes; MVID/git-hash/PE-timestamp differ): zip's copy `8d5d7050…`, `HexiumDist/plugins` `cefa87dc…` (rebuilt after packing; this is what was deployed and RUN), `bin/Release/net48` `9702b8e7…` (rebuilt 2026-08-14). **Compare SIZE first, md5 second** — md5 alone cannot tell a rebuild from a code change. Measured 2026-08-14, `CHECK-ON-THIS.md` §6. |
+| Client | **Gale profiles renamed — `Barrk UI - Tester` no longer exists.** Gale now lists `Default`, `The Tester`, `Wonderland ADMIN`, `Wonderland Client`. **Deploy target is `The Tester`**, which got 0.9.4 (`cefa87dc`) on 2026-08-14 and ran it ("seems okay"). ⚠️ **The two Wonderland profiles are OFF LIMITS** (user's instruction, 2026-08-14). ⚠️ **All three profiles carrying VikingOS shared ONE inode** (link count 4): `cp` over The Tester's file writes through to both Wonderland profiles. **Always `rm` then `cp`, verify `stat -c %h` reads 1, and md5 the Wonderland copies to prove they didn't move.** |
+| Server | ⚠️ **NOT RE-CHECKED.** `profile-vikingos` — was STOPPED and wired to 0.8.2. Mirrors **76 mods / 78 dlls** (the script mirrors whatever is live in the Gale profile the moment it runs). Doorstop points here. `profile-vikingos-min` (the two-mod rig) held 0.9.0. |
+| Package | **`HexiumDist/VikingOS_v0.9.4.zip`** — 4,978,177 bytes, md5 `07e40049d3de2ce5304ac2e9d8bfa669`. Six entries, FORWARD-SLASH paths, entry layout verified against the 0.9.2 package before that one was deleted. Gitignored; it is a RELEASE ASSET, not a commit. **ALL SIX OLDER ZIPS WERE DELETED THIS SESSION BY INSTRUCTION** (0.7.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.9.2) — they survive only as GitHub release assets for the tagged ones. |
+| Docs | README and CHANGELOG updated to 0.9.4. **0.9.1's CHANGELOG heading is `— Start of public beta`**, by instruction; 0.9.2's and 0.9.4's are `— Public beta`. |
+| Git | **[RGlabs84/VikingOS](https://github.com/RGlabs84/VikingOS) — PRIVATE.** Tags `v0.7.0`, `v0.7.1`, `v0.9.1`, `v0.9.2`. **0.9.4 is NOT committed, NOT tagged and NOT released** — that is the first job below. Not on Thunderstore/Hexium; uploading there is still the user's call and has never been given. |
 | Thunderstore name | `VikingOS_BETA` (in `manifest.json`) — the package identity; renaming it would create a separate listing |
 | Test server | **stopped.** World `VikingDedi`, port 2486, password `barrktest` |
 
-### 0.9.2 — six reported bugs and two features (2026-08-08). UNTESTED in game.
+### 2026-08-14 — a read-only session: the 0.9.4 verdict, CHECK-ON-THIS, and the Wonderland design
+
+**Paused early ("worky work") with NOTHING built, changed or committed.** What it produced is knowledge,
+recorded here so the next session starts at the code instead of at the reading.
+
+**The instruction queued for next session, verbatim:** *"standby to create the default Wonderland Client
+layout, would also like the option to pop up to users when valheim loads the main menu 'Keep your current
+or try Wubarrk's Wonderland default layout?' other mods do this with configs, so it should be possible.
+Also CHECK-ON-THIS.md"*. The design and the plan are items **0b** and **0c** of "The next thing". The
+LAYOUT itself is the user's in-game task — they said "standby"; when they hand it over (recommend they
+save it in game as a preset named **`Wonderland`** and say so), embedding it lights the feature up.
+
+**`CHECK-ON-THIS.md` was read in full** (left 2026-08-14 by the Fatty session; lives in the repo root,
+untracked). Verdict on its items: §1/§2 are "not present here, don't hunt"; **§3 (degenerate-screen clamp
+oscillation) and §4 (three runtime textures missing `HideAndDontSave`) are real and accepted as work**;
+§4b is the Linux/Wayland compositor finding — a settings fix, NO code, and probably 0.9.4's
+"mouse trapping" report; §6 is tree-state measurements (folded into the table above) plus the Linux build
+papercut. Two additions from this session's own reading: `LayoutEngine.ClampToScreen` (`LayoutEngine.cs:477`),
+which §3 flagged unreviewed, WAS reviewed — it is edit-mode-only but writes `entry.Offset` (which reaches
+layout.json on the next Commit), so it deserves the same cheap guard; and `EmojiPicker`'s own
+`ClampToScreen` at `:493` is still the one nobody has read.
+
+**`njord132issue.txt`** (untracked, 324KB) is somebody else's full BepInEx startup log — Gale `DEFAULT`
+profile, 184 plugins, Windows user "mdkam" — evidently a bug report against Njord 1.3.2. Not VikingOS
+work. **Leave it untracked; do not commit it.**
+
+### 0.9.4 — five reported items (2026-08-12). ✅ Ran 2026-08-14 — *"seems okay"* (soft verdict, no per-item sheet).
+
+Verbatim: *"Mouse trapping and clicking issues similiar to the other mouse capture isues we had, only this
+time is very specific to using the mouse with the emoji menu"*, *"Need a better base layout that all the
+pieces are actually in line with eachother"*, *"Needs performance improvements, sometimes the borders and
+stuff lag on closing and opening"*, *"we need to rotate SEs when they get rotated, similiar to what we did
+with the health number"*, *"GIFs are way to small in the chat"*.
+
+**1. THE MOUSE BUG WAS NOT THE EMOJI MENU'S. Every control this mod draws had it, and the emoji grid is
+just the one you click repeatedly.** `ChatOverhaulWindow` and `TradeWindow` only ever claimed
+`SetWantsCursor` — which frees the pointer and tells `Player.TakeInput` nothing at all.
+
+> **THE REASON IT SURVIVED SEVEN MONTHS IS THAT VANILLA WAS COVERING FOR IT, AND THE CLICK IS WHAT REMOVES
+> THE COVER.** `Chat.Update` (34306-34311) drops the input's focus on ANY Mouse0 down while focused —
+> `SetSelectedGameObject(null)`, then `m_input.gameObject.SetActive(false)`. So while you are typing,
+> `Chat.HasFocus()` is answering for us; the instant you press one of our buttons it stops, in the same
+> frame, and a held left button is an attack.
+
+**AND IT CANNOT BE FIXED FROM OnGUI**, which is the 0.9.2 lesson arriving one door along. Unity runs every
+Update before any OnGUI, and both `TakeInput` overloads are consulted from Update — so a claim raised while
+drawing is raised *after* the game has already asked and been refused. The emoji grid DID claim, correctly,
+from `Draw` — one to two frames late, every time it opened. **The claim is therefore now raised on HOVER,
+from `Plugin.Update`, before there is a click to be late for** (`ChatOverhaulWindow.PumpInputClaim`,
+`TradeWindow.PumpInputClaim`, and `EmojiPicker.Watchdog` re-asserting under the watchdog's own condition).
+
+- **`Cursor.visible` gates the hover test, and without it this would have been a disaster.**
+  `Input.mousePosition` does not stop reporting while the cursor is locked — it keeps whatever it had when
+  the pointer was last free. A player who closed chat with the pointer on the strip would have walked away
+  unable to attack, with the answer never changing because the position never changes.
+- **`SetBlocksGameInput`, not `SetHasTextFocus`** — nobody is typing at a grid of pictures, and text focus
+  is what stands a rebound letter hotkey down. Same reasoning 0.9.2 gave for edit mode.
+- **`LayoutEditor.HandlePanelKeys` now relays Tab and M for WHOEVER holds the gate**, not just for edit
+  mode. Blocking game input takes vanilla's own panel hotkeys with it (`InventoryGui.Update` 41462,
+  `Minimap.Update` 47165), and 0.9.2 already solved that once — a second copy would have been the wrong
+  answer to a solved problem.
+
+**Four more holes closed while in there, three of which were their own mouse-trapping reports waiting to
+happen:** the grid could not be dismissed by clicking away (only Escape, × and the ☺ button); it held the
+pointer forever if the emote library was empty, in the one spot the watchdog *cannot* see because the same
+pass that draws nothing is the pass stamping its clock; `_addonRect` was treated as live long after the
+strip stopped drawing, so a world click where chat *used to be* unlocked the cursor for half a second
+mid-fight (`ChromeOnScreen` now gates it); and `_chromePressed` had no deadline, which was harmless while
+it only kept a window visible and is not once it holds the game's input.
+
+**2. THE BORDERS LAGGING WAS A CACHE BUG, NOT A PERFORMANCE BUG**, and the distinction mattered — the
+report said "performance" and the fix is not in any hot loop. `PanelFrame.RescanIfDue` invalidated its
+background list when an entry went Unity-null. **Valheim closes a panel with `SetActive(false)`, so nothing
+ever goes null**: opening a chest left the frame around the old set for up to `RescanSeconds` (0.25s) and
+then jumped, and closing one left it wrapped around a box that was not on screen. Now keyed on
+`activeInHierarchy` per entry PLUS an O(1) signature of the four panel roots, so an *appearance* is caught
+too — a null sweep can only ever notice things leaving. The timer stays as the backstop.
+
+**3. THE DEFAULTS COULD NOT HAVE BEEN FIXED BY PICKING BETTER NUMBERS.** Every VikingOS widget is measured
+from its own text, so a stored fraction naming the box's TOP-LEFT CORNER cannot express "line these two
+up": whatever pair of values agreed at one text size disagreed at the next. `HudWidgets` now hangs each
+widget from a declared **anchor** — clock and compass from their centres, weight meter from its right edge
+— so writing 0.5 to both is the same line permanently, at any resolution, whatever either box grows to.
+`AnchorInset` and `AnchorFraction` must stay each other's inverse or a widget creeps every time it is
+picked up and put down.
+
+`Layout/LayoutDefaults.cs` then arranges them once, on the first drawn frame, from the boxes as they
+actually measure this session. Notes on it that are not obvious:
+
+- **`presets/Default.json` wins over the built-in arrangement.** That is the standing ask from 0.8.0 in its
+  original form — arrange the screen in game, save it as `Default`, and it IS the shipped layout with no
+  code change. **The built-in one deliberately moves nothing of Valheim's own**; a preset can, because
+  somebody chose it by name.
+- **⚠️ `ConfigEntry.DefaultValue` CANNOT be used to ask "has the player placed this".** It is the obvious
+  way to write it and it is wrong: these six entries are bound through `ConfigManager.Legacy()`, which
+  returns the player's own saved value out of the pre-0.9.0 section when one is present. On a profile making
+  that jump, `DefaultValue` IS the position they chose. The shipped literals are spelled out in
+  `LayoutDefaults` instead, with that reasoning attached.
+- **Every widget is placed, including switched-off ones.** This runs once and never returns, so placing only
+  what is currently drawn would land a compass enabled next month on top of the clock. Only the vertical
+  stacking needs a measurement; anchors make everything horizontal free.
+- An existing arrangement is **converted, not rearranged** — same pixels, re-expressed against the new
+  anchors, nothing visibly moves.
+- A **`Default` button** on the preset row re-runs it, and says which of the two sources it used.
+
+**4. THE STATUS EFFECT BUG WAS TWO BUGS, AND THE TEXT HALF WAS ALREADY BROKEN.** `LayoutUpright` handled
+text and not icons, so a rotated buff row tipped every icon onto its corner. Underneath that:
+**`Hud.UpdateStatusEffects` (40455) does not add or remove one entry when a buff changes — the moment the
+count differs it `Destroy`s every entry and `Instantiate`s the whole row again.** The cache was keyed on
+the *owner's* instance id, which never changes, so the held nodes were dead and their replacements had
+never been straightened: a rotated strip came back sideways the moment anything changed. `childCount` on
+the list root is an exact O(1) signal (`m_statusEffectListRoot` IS `hudroot/StatusEffects`, and the clones
+are parented straight to it). **The old set is restored before re-collecting**, or a surviving node records
+our own correction as its baseline — the 0.8.2 trap from a new direction.
+
+> Which images count as icons is a rule, not a name check: **not stretch-anchored** (`anchorMin != anchorMax`
+> means it resizes with its parent, i.e. it is a background) and **not under a `GuiBar`** (which rewrites its
+> fill's `sizeDelta.x` every frame, and whose fill IS point-anchored, so it is the case the first test
+> cannot see). Live dump: `Icon` and `Cooldown` are `a[(0.5,0.5)..(0.5,0.5)]`, `TimeBar/bkg` is
+> `a[(0,0)..(1,1)]`. Backgrounds and bars still rotate — those are the shape of the thing, not something to
+> read.
+
+**5. GIFs DREW AT EXACTLY ONE LINE OF TEXT TALL, AND THAT WAS NEVER A DECISION.** TMP scales a sprite by
+`fontSize / faceInfo.pointSize`; setting `pointSize` to the atlas cell height is what makes an emote track
+the chat font at all, and one-line-tall fell out of the arithmetic. New `Emote Size` (`5 - Chat`, default
+**2**, range 0.5–4) divides `pointSize`, with `lineHeight`/`ascentLine`/`descentLine` divided alongside so
+the line box grows to hold the sprite. **A multiple of the line, never a pixel count** — an emote that
+ignored the chat text size would be wrong again the next time anybody changed it. Re-applied to the live
+atlas with no rebuild (only the ratio changes, not a pixel) plus `SetAllDirty()`, because a config slider
+fires on every notch and rebuilding would re-decode every GIF on disk. **Atlas cells are 56px/48px, which
+is what caps the range at 4**; past ~3 it is upscaling past the pixels that exist.
+
+**What has NOT been done for 0.9.4:** not committed, not tagged, not released, not mirrored to the
+server. (It HAS now been deployed to `The Tester` and run — 2026-08-14, "seems okay" — see the session
+section above; the deploy and the run happened after this section was first written.)
+
+### 0.9.2 — six reported bugs and two features (2026-08-08). ✅ RAN AND PASSED (2026-08-12).
 
 The whole list, verbatim: *"when trying to move ui elements the player is constantly attacking and
 moving"*, *"emjois work but emjoi button in chat is broken and does nothing"*, *"comendium has no ui
@@ -353,26 +507,120 @@ first behaviour change since 0.6.7, and it touches only the share box's placemen
 
 ### The next thing
 
-**0. RUN 0.9.2, BEFORE ANYTHING ELSE ON THIS LIST.** Six of its eight items are fixes for things a tester
-reported, so every one of them is a yes/no question that one session in game answers. In rough order of
-"if this is wrong, nothing else matters":
+**0. COMMIT, TAG AND RELEASE 0.9.4 — now fully unblocked (it ran, "seems okay"), and DO IT BEFORE ANY
+0b/0c CODE LANDS**, so the tag is exactly the tested tree. `git status` shows the source changes (the ~10
+modified files plus the new `Layout/LayoutDefaults.cs`); the zip `HexiumDist/VikingOS_v0.9.4.zip` is
+gitignored and is a RELEASE ASSET — and since the six older local zips were deleted, **uploading it to
+the GitHub release is what preserves it**. Tags so far are `v0.7.0`, `v0.7.1`, `v0.9.1`, `v0.9.2`.
+Commit-message style: `VikingOS 0.9.4 - <one poetic line>`. Do NOT commit `njord132issue.txt`;
+`CHECK-ON-THIS.md` is worth committing as documentation. **`libs-Tools` is outside version control and
+was also changed in the 0.9.4 session** — `SharedUI/UIFocus.cs` (a third documented gotcha, and a warning
+on `SetBlocksGameInput`), `IMPLEMENTATIONS/SharedInfrastructure.md` and `IMPLEMENTATIONS/BarrkUI.md`. The
+repo's diff is not the whole change.
 
-- **F10, then drag something.** The character must not swing, walk or spin the camera. Then, still in edit
-  mode, press **Tab** — the inventory must open — and **M** — the map must open and close. Then press F10
-  and confirm you are out and the game responds normally again. **If you get STUCK unable to move with no
-  overlay on screen, that is this change and the way out is F10**; say so, because it means a release path
-  is not dropping the token.
-- **Click ☺ Emoji.** The grid must appear and stay. It has not since 0.9.0.
-- **Open the Compendium** (inventory → the book button). Black and gold, one ornate frame around the
-  dialog and none around the inventory behind it. Then the same for Skills and Trophies, and the variant
-  picker on a craftable that has variants.
-- **Change Panel Colour, then Panel Opacity, with the inventory OPEN.** Both must change the inventory,
-  container and crafting boxes live, not just the VikingOS windows. Then set Metal Colour to something
-  obviously not gold — silver or green — and check the edit-mode grips, the selection outline and the
-  emoji hover tint changed with the frames.
-- **Drag inside the inventory panel**: the whole panel moves. **Ctrl+drag**: one slot moves. Then drag a
-  corner grip and watch for a gold rule when the edge lines up with something, and drag the clock into
-  line with the compass and watch for the same.
+**0a. ~~THEN RUN 0.9.4~~ — it ran (2026-08-14) and the verdict was one line, not this sheet.** Keep the
+checklist: it is the re-check script for any individual item that comes into question, and the
+"mouse trapping" item now has a cheaper first suspect (`CHECK-ON-THIS.md` §4b — the Wayland/XWayland
+scale mismatch on THIS machine's setup; check `xrandr` vs the game's resolution before touching input
+code).
+
+- **The one failure to watch for: getting STUCK unable to move, attack or turn, with nothing on screen.**
+  That is `SetBlocksGameInput` held by something that never released it. Every known release path is
+  covered and there is a five-second deadline on the only unbounded latch, but this is a new standing
+  claim on the gate that controls whether the game reads your input at all. **If it happens, say so
+  immediately and note what was on screen just before** — opening the chat, hovering the strip, a trade
+  window, a drag that ended off-screen.
+- **Open chat, click ☺ Emoji, then click a dozen emoji.** The character must not swing once — not on the
+  click that opens the grid, and not on any click in it. That opening click is the exact frame the bug
+  lived in. Then **click somewhere in the world**: the grid must close, and that click must not attack
+  either.
+- **Open the trade window and click around it.** Same test, and it is the window where a stray swing
+  matters most.
+- **Hover the chat strip and press Tab.** The inventory must still open. Then **M** for the map. If either
+  does nothing, `HandlePanelKeys` is not relaying for the new claimants.
+- **Close chat and fight something with the pointer left where the strip was.** The cursor must stay
+  locked and the character must respond normally — that is the `Cursor.visible` gate and the
+  `ChromeOnScreen` fix.
+- **Open and close a chest, watching the gold frame.** It must follow immediately both ways, with no
+  quarter-second where it wraps the wrong boxes.
+- **On a FRESH profile** (or set `Default Arrangement Applied` to 0): the clock and compass must sit on the
+  screen's centre line, one under the other, and the weight meter against the right edge. Then **change UI
+  Text Scale** and confirm they stay in line rather than drifting apart. Then press **Default** on the
+  preset row and confirm it puts it back.
+- **On YOUR existing profile**, confirm the widgets did NOT move on first launch — that is the Convert path,
+  and it moving anything is a bug.
+- **Rotate the status effect row** (F10, find `StatusEffects`, Turn 90°). Icons and timers stay upright.
+  Then **gain or lose a buff** with it still rotated — the new icons must be upright too. That second half
+  is the bug that was there before today.
+- **Say something with a GIF in it.** It should be about twice the height of a line of chat. Try `Emote
+  Size` at 1 and at 4 and confirm it applies live.
+
+**0b. THE QUEUED FEATURE — the shipped "Wonderland" layout and the main-menu popup.** Design settled
+2026-08-14 and verified against the code; NOTHING written yet. The popup: *"Keep your current or try
+Wubarrk's Wonderland default layout?"*, shown once at the main menu.
+
+- **A preset CAN be applied from the main menu, and this is the fact the whole design stands on.**
+  `LayoutPresets.Load` is `RestoreSettings` (plain cfg writes) + `LayoutEngine.ApplyAll` — and `ApplyAll`
+  with zero discovered entries still runs `LayoutStore.ReplaceAll(preset)` + `SaveIfDirty()`, which is
+  where positions live; discovery re-reads the store on the first live frame of the next world
+  (`EnsureDiscovered` → `LayoutStore.TryGet`). `Save` works at the menu for the same reasons (`ExportAll`
+  reads the file-loaded store, `CaptureSettings` reads live cfg). **Apply synchronously at the menu; no
+  "queue for next spawn" flag.**
+- ⚠️ **DO NOT ship the file as `presets/Default.json`.** `LayoutDefaults.ApplyIfDue` applies a preset
+  named Default whenever `layoutDefaultsGeneration < 1` — and every profile upgrading from pre-0.9.4 sits
+  at 0, so shipping `Default.json` would rearrange existing screens with the popup never answered. Ship it
+  as **`Wonderland`**: it applies only when somebody chooses it (popup, or the preset row afterwards).
+  The player's own `Default.json` mechanism stays exactly as documented in the 0.9.4 section.
+- **Delivery: EMBEDDED RESOURCE in the DLL** (a package folder cannot be trusted to reach `config/`
+  through every mod manager), extracted to `presets/Wonderland.json` so the preset row lists it. ⚠️ An
+  embedded resource's logical name is `$(RootNamespace).<path>` = `BarrkUI.*` — the 0.6.0 coupling; copy
+  `EmoteSources.AddEmbedded`'s pattern including its loud guard. Extraction is revision-gated by a local
+  int bound beside `layoutDefaultsGeneration` in `8 - Window Positions` (a re-shipped arrangement reaches
+  players; a user's own overwrite of the file survives until one ships). Bookkeeping, so **NOT in
+  `PresetEntries`** — same reasoning as `layoutDefaultsGeneration`'s own comment.
+- **The popup window:** gate on `FejdStartup.instance != null` (that singleton only exists in the start
+  scene); once-ever via a local answered flag; only offered while the embedded resource exists — so the
+  whole mechanism can ship DORMANT before the layout file does. The cursor is already free at the main
+  menu and there is no Player to guard, so **no `UIFocus` claim of any kind** — this is the one VikingOS
+  window that needs none. `ConfigManager.ApplyTheme()` at the top of its draw like every window; drawn
+  from `Plugin.OnGUI` behind `RunMode.HasUI`. On "Try Wonderland": `LayoutPresets.Save("Previous", …)`
+  FIRST (the visible way back, in the preset row; `ApplyAll`'s own `LayoutStore.Backup()` is the second
+  net), then `Load("Wonderland")`, and say both outcomes in the popup before it closes. On "Keep": set
+  the flag, touch nothing.
+- ⚠️ **OWED before building it:** verify the three `SettingChanged` handlers a menu-time `RestoreSettings`
+  can fire are null-safe with no world up — `PanelTheme.OnColourChanged` (no InventoryGui),
+  `ChatWindowFix.OnTextSizeChanged` (no Chat), `EmoteRenderer.ApplyScale` (atlas may not be built). Those
+  are the only three handlers among `PresetEntries`.
+- Edge already checked: back at the menu AFTER a world, `ApplyAll` iterates the dead world's entries —
+  `Resolve()` returns null and `Reset` on a null transform only zeroes stored values. Safe.
+- Fresh installs keep today's behaviour (the built-in arrangement of VikingOS's own furniture); Wonderland
+  reaches them through the same popup. **Nobody's screen changes without a click.**
+- The layout itself is the USER's in-game task ("standby"). When they hand it over — recommend saving in
+  game as a preset named `Wonderland` — embed the JSON and the feature lights up.
+
+**0c. CHECK-ON-THIS fixes and the Linux build papercut, in the same 0.9.5 batch as 0b:**
+
+- **§3 guard at FOUR sites** (oscillating `Mathf.Clamp` when a degenerate screen makes `min > max`, which
+  defeats the exact-equality settle gate and serialises the .cfg several times per frame):
+  `LayoutMenu.ClampToScreen` (`LayoutMenu.cs:227`), `TradeWindow.cs:133`, `EmojiPicker`'s own
+  `ClampToScreen` (`EmojiPicker.cs:493` — **read it first; different implementation, still unreviewed**),
+  and `LayoutEngine.ClampToScreen` (`LayoutEngine.cs:477` — edit-mode-only but it writes `entry.Offset`,
+  which reaches layout.json on the next Commit). Shape: early-return when `Screen.width/height < 1`, and
+  order the bounds with `Mathf.Max` so the clamp is idempotent — `CHECK-ON-THIS.md` §3 has the code.
+- **§4: `HideAndDontSave`** on `PanelTheme.cs:631` (`VikingOS_Panel`), `:710` (`VikingOS_Badge`),
+  `EmoteRenderer.cs:398` (emote page atlas) — and check whether their holding statics REBUILD on demand
+  (`!= null` re-check, as `GiltFrameTheme.EnsureBuilt` does) or LATCH once; a latch reproduces as
+  "panel backgrounds and emotes vanish after visiting the main menu and coming back". Also check for any
+  `_stylesReady = true` set at the TOP of a builder rather than the bottom (Fatty's second lesson there).
+- **The csproj PostBuild** (`BarrkUI.csproj:164`) runs cmd's `copy /Y`, so a LINUX build writes the DLL
+  and then prints **"Build FAILED" (MSB3073)**. Fix before the next build on this machine:
+  `Condition="'$(OS)' == 'Windows_NT'"` on the target, or an MSBuild `<Copy>` task (cross-platform, keeps
+  both OSes honest). Until then, believe the `BarrkUI -> …/VikingOS.dll` line, not the verdict, and do
+  the `HexiumDist/plugins` copy by hand.
+- Then **bump 0.9.5 in the three places that must agree** (`Plugin.PluginVersion`, csproj `<Version>`,
+  `HexiumDist/manifest.json`), CHANGELOG heading style `— Public beta`. Build; deploy ONLY to
+  `The Tester` (rm-then-cp, `stat -c %h` reads 1, md5 the Wonderland copies — see the Client row).
+  Every bump is a version wall; solo testing doesn't care, the server does.
 
 **1. OWED — detect HUDCompass (Neobotics) in code.** 0.9.1 marked it a hard incompatibility in the README
 and the CHANGELOG and **does nothing about it at runtime**; 0.9.2 spent its session on the reported bugs
@@ -396,8 +644,10 @@ What it should do, in `Compat/`, on the `KgChatOverride` pattern:
   its `BepInPlugin` attribute before writing the string. A wrong GUID is a check that silently never fires,
   which is worse than no check because it looks like it is working.
 
-**2. Run 0.8.1 and 0.8.2 in game. Nothing in either has been seen working.** Four things to look at, all
-quick, and item 0 above puts you in the right screens for all of them anyway:
+**2. Four 0.8.1/0.8.2 leftovers, none of them individually confirmed.** ⚠️ **This item used to read
+"nothing in either has been seen working", and that is no longer true** — 0.9.2 passed, and its build
+contains all of 0.8.x, so these are almost certainly fine. They were never checked *by name*, though, and
+each is ten seconds while item 0 already has you in the right screens:
 - Turn the **Gold Theme off** and confirm the crafting/character panel goes fully vanilla. That is the
   0.8.2 gilt fix, and the crafting panel is the one AzuEPI copies — the exact case that broke.
 - Press **F10 while typing in chat**. It should open, and the chat box should stay on screen for as long
@@ -410,15 +660,22 @@ quick, and item 0 above puts you in the right screens for all of them anyway:
 **3. Run `vikingos_whispertest`.** Built, deployed, never executed. Solo, one line, no second client
 needed.
 
-**4. The shipping default is still owed.** The standing ask was: arrange the UI, save it as a preset, name
-it, and that file becomes the first-run default (applied when no `layout.json` exists). Nothing has been
-baked in — waiting on the arrangement being finished.
+**4. ✅ THE SHIPPING DEFAULT IS DONE — but the half that was actually asked for is YOURS to do.** 0.9.4
+built the mechanism and a built-in arrangement for VikingOS's own furniture (see the 0.9.4 section). **The
+original standing ask was "arrange the UI, save it as a preset, and that file becomes the first-run
+default", and that now works exactly as worded: save a preset named `Default` and it beats the built-in
+one.** So the remaining job is not code — it is sitting down in game, arranging the whole screen including
+Valheim's own panels, and saving it under that name. **Do NOT bake vanilla element offsets into code
+instead**; that decision was made deliberately (a first run must not rearrange somebody's HUD because they
+installed a mod) and a preset is the right vehicle for an opinion that large.
 
 **5. MP whisper and trade** need the second tester. Start the server for a join code; they need the **full
-mod set**, not just `VikingOS_v0.8.2.zip`, now that the server mirrors 76 mods.
+mod set**, not just the VikingOS zip, now that the server mirrors 76 mods.
 
 **6. Sweep the other project folders for the CP1252 damage** — see the warning above. Not urgent for
-VikingOS, which is clean, but every other repo shares the toolchain that caused it.
+VikingOS, which is clean. ⚠️ **`libs-Tools/IMPLEMENTATIONS/SharedInfrastructure.md` was confirmed clean
+UTF-8 on 2026-08-12**, so the "two files in libs-Tools are confirmed damaged" warning below is now stale
+for that one — somebody repaired it. `VALHEIM-DEDICATED-SERVER-FACTS.md` was not re-checked.
 
 ### ⚠️ THE TEST PROBLEM — read before planning any 0.8.0 testing
 

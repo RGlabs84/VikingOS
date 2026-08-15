@@ -139,6 +139,10 @@ namespace BarrkUI.Configuration
         public static ConfigEntry<bool> chatEnabled;
         public static ConfigEntry<bool> alwaysShout;
         public static ConfigEntry<float> chatTextSize;
+
+        // How big an emote draws, as a multiple of a line of chat text. See EmoteRenderer.Scale for why it
+        // is a multiple rather than a pixel size, and what caps the top of the range.
+        public static ConfigEntry<float> chatEmoteSize;
         public static ConfigEntry<bool> embeddedEmoji;
         public static ConfigEntry<bool> chatLog;
 
@@ -179,6 +183,13 @@ namespace BarrkUI.Configuration
         // The trade window. Pixels rather than fractions - it opens on demand and clamps itself on screen.
         public static ConfigEntry<float> tradeWindowX;
         public static ConfigEntry<float> tradeWindowY;
+
+        // Bookkeeping, not a preference: which generation of the shipped default arrangement this profile
+        // has already had applied. Deliberately NOT in PresetEntries - a preset describes a screen, and
+        // "the default has been applied" is a fact about this install, not part of what a screen looks like.
+        // Loading a preset that carried it would re-run the first-run placement over the preset that just
+        // loaded. See Layout/LayoutDefaults.cs.
+        public static ConfigEntry<int> layoutDefaultsGeneration;
 
         // Layout edit mode.
         public static ConfigEntry<KeyboardShortcut> layoutEditorKey;
@@ -340,6 +351,11 @@ namespace BarrkUI.Configuration
                 "Point size of the chat log and input text. Vanilla is 18, which reads small on a 1440p or 4K monitor. Applies live.", 12f, 40f);
             chatTextSize.SettingChanged += (_, __) => ChatOverhaul.ChatWindowFix.OnTextSizeChanged();
 
+            chatEmoteSize = BindLocalRanged(config, "5 - Chat", "Emote Size", 2f,
+                "How big emotes and GIFs draw in chat, as a multiple of a line of chat text. 1 is one line tall, which is what every version before 0.9.4 drew and is far too small to actually see an animation. Applies live, and follows Chat Text Size, so raising one does not un-size the other. The emote atlas stores cells 56 pixels tall, so past about 3 on a 1440p screen they are being enlarged beyond the detail that is there and will start to soften.",
+                0.5f, 4f);
+            chatEmoteSize.SettingChanged += (_, __) => ChatOverhaul.EmoteRenderer.ApplyScale();
+
             // ---- 6 - HUD Widgets -----------------------------------------------------------------------
 
             hudClock = BindLocal(config, "6 - HUD Widgets", "Clock",
@@ -414,6 +430,9 @@ namespace BarrkUI.Configuration
                 Legacy("10 - Window Positions", "Trade Window Y", 180f),
                 "Where the trade window opens. Drag it by its title bar to move it - this just remembers where you left it.");
 
+            layoutDefaultsGeneration = BindLocal(config, "8 - Window Positions", "Default Arrangement Applied", 0,
+                "Bookkeeping. Which generation of VikingOS's shipped default arrangement this profile has already had. Set it back to 0 to have the default screen applied again on the next frame - which is also what the layout menu's \"Default arrangement\" button does. If a preset called \"Default\" exists it is used in preference to the built-in one, so saving your own screen under that name makes it the default.");
+
             layoutMenuX = BindLocal(config, "8 - Window Positions", "Layout Menu X",
                 Legacy("10 - Window Positions", "Layout Menu X", 24f),
                 "Drag the VikingOS menu by its title bar to move it - this just remembers where you left it.");
@@ -462,7 +481,7 @@ namespace BarrkUI.Configuration
 
             layoutUprightText = BindLocal(config, "7 - Layout", "Keep Text Upright When Rotated",
                 Legacy("11 - Layout", "Keep Text Upright When Rotated", true),
-                "Rotating an element rotates everything inside it, labels included - so turning the health bar on its side turns its numbers on their side too. With this on, VikingOS cancels the rotation back out of the text alone: the numbers keep the position the rotation gave them, so they still travel along a vertical bar, but they stay the right way up and readable. Turn it off if you actually want the text to turn with the panel.");
+                "Rotating an element rotates everything inside it, labels included - so turning the health bar on its side turns its numbers on their side too. With this on, VikingOS cancels the rotation back out of the text and the ICONS: the numbers keep the position the rotation gave them, so they still travel along a vertical bar, but they stay the right way up and readable, and a rotated status effect row keeps its icons square instead of tipping every buff on its corner. Bar fills and panel backgrounds still turn with the panel, because those are the shape of the thing rather than something to read. Turn it off if you actually want everything to turn together.");
 
             // ---- 9 - Compatibility ---------------------------------------------------------------------
 
@@ -601,7 +620,7 @@ namespace BarrkUI.Configuration
                 uiTitleSizeDelta, uiSubTitleSizeDelta, uiHeaderSizeDelta,
                 uiButtonSizeDelta, uiRowSizeDelta, uiFooterSizeDelta, uiFieldSizeDelta,
 
-                chatTextSize
+                chatTextSize, chatEmoteSize
             };
         }
 

@@ -209,6 +209,23 @@ namespace BarrkUI.Layout
                 return;
             }
 
+            // ⚠️ RUN THE PANEL RELAY FOR WHOEVER IS HOLDING THE GATE, NOT JUST FOR EDIT MODE.
+            //
+            // 0.9.2 wrote HandlePanelKeys because standing the game's input down takes vanilla's own Tab and
+            // M with it - both hang off the very gate we hold (InventoryGui.Update 41462, Minimap.Update
+            // 47165 each open with !Chat.instance.HasFocus()). 0.9.4 gives the chat chrome and the trade
+            // window the same standing claim, so they inherit the same side effect, and the answer is the
+            // one already written here rather than a second copy of it. Otherwise a trade window on screen
+            // is a Tab key that does nothing, which is the "traded one bug for another" outcome that note
+            // was warning about.
+            //
+            // Gated on UIFocus.BlocksGameInput specifically, and NOT on HasTextFocus: text focus means
+            // somebody is typing, and Tab belongs to the field they are typing in.
+            if (!LayoutMenu.HasTextFocus && !UIFocus.HasTextFocus && UIFocus.BlocksGameInput)
+            {
+                HandlePanelKeys();
+            }
+
             if (!_active) return;
 
             // Every shortcut here is a bare key, so they all have to stand down while a menu field holds
@@ -222,7 +239,6 @@ namespace BarrkUI.Layout
 
             UIFocus.SetHasTextFocus(WindowId, false);
 
-            HandlePanelKeys();
             HandleScroll();
             HandleKeys();
         }

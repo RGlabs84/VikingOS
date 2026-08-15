@@ -132,6 +132,8 @@ A preset is a *complete* screen rather than a patch: loading one puts back anyth
 
 They are ordinary files in `config/VikingOS/presets/`, in the same format as your layout itself — so you can send one to a friend, or drop a layout you were given straight into the folder.
 
+**Save one called `Default` and it becomes the screen a fresh profile starts on.** There is no separate mechanism for that and nothing to edit: name a preset `Default` and it is what VikingOS lays out the first time it runs, in place of the arrangement it ships with. The **Default** button on the preset row puts that arrangement back at any time.
+
 ### 🧲 Snapping, Re-Flow, And The Details
 The parts that make the engine feel like a desktop instead of a debug tool:
 
@@ -148,6 +150,7 @@ The parts that make the engine feel like a desktop instead of a debug tool:
 - **Autocomplete:** type `:fi` in chat and matching suggestions pop above the input — click to complete. No second search box fighting the chat input for your keys.
 - Emojis render **in the floating text over people's heads** too, not just in the log.
 - **Wide emotes render wide** — up to 4:1 — instead of being squeezed into a square.
+- **They are big enough to actually watch.** An emote draws at twice the height of a line of chat by default, and `Emote Size` sets that to anything from half a line to four. It is a *multiple of your chat text*, so it keeps its proportions when you change the text size rather than needing setting again.
 
 <!-- SCREENSHOT SLOT — save as shot-emoji.png beside this README, then delete these comment markers:
 ![The emoji picker open over the chat window, autocomplete suggestions above the input line](shot-emoji.png)
@@ -233,6 +236,8 @@ The background colour and its opacity are yours, and they reach these panels as 
 
 ### 🕰️ The Clock, The Compass And The Weight Meter
 A small clock — **your local time, server time, and the in-game day and time of day** — and a live **carry-weight meter** with a fill bar that blinks red when you are overloaded, so you can read `45/300` without opening anything. Drag either one anywhere while the cursor is free, and **drag the gold grip in its bottom-right corner to resize it**. Both remember their place as a fraction of the screen, so a resolution change cannot strand them, and both hide with the HUD.
+
+**They start out lined up, and they stay lined up.** The clock and the compass share the screen's centre line and the weight meter stands off the right edge by the same margin the chat window uses, so VikingOS's own furniture reads as one set out of the box. Each piece is held by a chosen point on itself — the clock and compass by their centres, the weight meter by its right edge — so growing the text, or switching compass pins on, makes a widget grow *about* the line it sits on instead of sliding off it. **Nothing of Valheim's own is moved on a first run**; where the game puts your health bar is where it stays until you say otherwise.
 
 Beside them, a **compass across the top of the screen**: a sliding tape of the horizon centred on where you are looking, marked with the eight cardinal points and a bearing in degrees, with **north lit** because north is the one you are looking for. It follows the *camera* rather than your body, so it turns with the view instead of lagging a step behind it, and the bearings it gives match the ones on your map.
 
@@ -393,13 +398,13 @@ All of it is safe to leave alone. Change it in-game with **Configuration Manager
 
 **4 – Text Sizes** · `Text Scale` proportional zoom · `All Text Size` flat points on everything · then `Window Title Size`, `Sub-Title Size`, `Small Label Size`, `Button Text Size`, `List Row Size`, `Footer Size`, `Input Field Size` — each added on top of All Text Size.
 
-**5 – Chat** · `Embedded Emoji Library` the ~1,900 built-in emojis · `Chat Transcript` the daily log file · `Chat Button Bar` Top / Bottom / Side · `Chat Text Size` 12–40. **Server-owned** (set on the server, hidden on clients): `Enable VikingOS Chat` — needs a server restart · `Share Emotes` · `Always Shout`.
+**5 – Chat** · `Embedded Emoji Library` the ~1,900 built-in emojis · `Chat Transcript` the daily log file · `Chat Button Bar` Top / Bottom / Side · `Chat Text Size` 12–40 · `Emote Size` 0.5–4, how many lines of chat text tall an emote draws. **Server-owned** (set on the server, hidden on clients): `Enable VikingOS Chat` — needs a server restart · `Share Emotes` · `Always Shout`.
 
 **6 – HUD Widgets** · `Clock` · `Weight Meter` · `Compass` · `Compass Map Pins` · `Compass Players` · `Compass Pin Names` · `Compass Pin Range` metres, 0 = no limit · `Compass Pin Limit` 1–100 · `Compass Pin Size` 0.4–2.
 
-**7 – Layout** · `Edit Mode Key` default F10 · `Element Depth` 1–5, how far into each panel the editor looks · `Scale And Rotate In Place` grow and turn about the centre, not the pivot · `Re-Flow Grids On Resize` slots refit their box · `Snap While Dragging` · `Snap Distance` 1–30 px · `Grab Whole Sections` drag moves the panel, Ctrl the piece · `Keep Text Upright When Rotated`.
+**7 – Layout** · `Edit Mode Key` default F10 · `Element Depth` 1–5, how far into each panel the editor looks · `Scale And Rotate In Place` grow and turn about the centre, not the pivot · `Re-Flow Grids On Resize` slots refit their box · `Snap While Dragging` · `Snap Distance` 1–30 px · `Grab Whole Sections` drag moves the panel, Ctrl the piece · `Keep Text Upright When Rotated` — text *and* icons, so a rotated status effect row keeps its buff icons square.
 
-**8 – Window Positions** — all set by dragging; listed only so you can reset one by hand. `Clock X/Y`, `Weight Meter X/Y`, `Compass X/Y` (screen fractions) · `Clock Size`, `Weight Meter Size`, `Compass Size` 0.5–3 · `Share Item Box X/Y` — **below zero means "never moved"**, and an unmoved box docks itself beside your character panel · `Trade Window X/Y` · `Layout Menu X/Y`, `Layout Menu Open`.
+**8 – Window Positions** — all set by dragging; listed only so you can reset one by hand. `Clock X/Y`, `Weight Meter X/Y`, `Compass X/Y` (screen fractions) · `Clock Size`, `Weight Meter Size`, `Compass Size` 0.5–3 · `Share Item Box X/Y` — **below zero means "never moved"**, and an unmoved box docks itself beside your character panel · `Trade Window X/Y` · `Layout Menu X/Y`, `Layout Menu Open` · `Default Arrangement Applied` bookkeeping — set it to 0 to lay the default screen out again, which is what the menu's **Default** button does.
 
 **9 – Compatibility** · `Disable KG Chat` stops KG Marketplace replacing the chat window. See [🧩 Compatibility](#compatibility).
 

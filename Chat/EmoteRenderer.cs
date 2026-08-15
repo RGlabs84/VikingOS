@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Text.RegularExpressions;
+using BepInEx.Configuration;
 using BepInEx.Logging;
 using HarmonyLib;
 using SharedMedia;
@@ -362,7 +363,7 @@ namespace BarrkUI.ChatOverhaul
 
             if (orderedPages.Count == 0)
             {
-                Swap(new Dictionary<string, Emote>(StringComparer.OrdinalIgnoreCase), new List<TMP_SpriteAsset>(), new List<Texture2D>(), new List<Preview>());
+                Swap(new Dictionary<string, Emote>(StringComparer.OrdinalIgnoreCase), new List<TMP_SpriteAsset>(), new List<int>(), new List<Texture2D>(), new List<Preview>());
                 return;
             }
 
@@ -383,6 +384,7 @@ namespace BarrkUI.ChatOverhaul
 
             // Textures and sprite assets - the Unity-object half, done in one pass at the end.
             var newAssets = new List<TMP_SpriteAsset>();
+            var newAssetCellH = new List<int>();
             var newTextures = new List<Texture2D>();
             var newEmotes = new Dictionary<string, Emote>(StringComparer.OrdinalIgnoreCase);
             var newPreviews = new List<Preview>();
@@ -420,6 +422,7 @@ namespace BarrkUI.ChatOverhaul
                 TrySetVersion(asset);
 
                 newAssets.Add(asset);
+                newAssetCellH.Add(page.CellH);   // parallel to newAssets - see _assetCellH
                 newTextures.Add(tex);
                 glyphCursor[page] = 0;
                 page.TexH = texH;
@@ -490,20 +493,22 @@ namespace BarrkUI.ChatOverhaul
             // Alphabetical for the picker grid, animated sorted in with everything else.
             newPreviews.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
 
-            Swap(newEmotes, newAssets, newTextures, newPreviews);
+            Swap(newEmotes, newAssets, newAssetCellH, newTextures, newPreviews);
         }
 
-        private static void Swap(Dictionary<string, Emote> emotes, List<TMP_SpriteAsset> assets, List<Texture2D> textures, List<Preview> previews)
+        private static void Swap(Dictionary<string, Emote> emotes, List<TMP_SpriteAsset> assets, List<int> assetCellH, List<Texture2D> textures, List<Preview> previews)
         {
             foreach (TMP_SpriteAsset asset in _assets) if (asset != null) UnityEngine.Object.Destroy(asset);
             foreach (Texture2D tex in _textures) if (tex != null) UnityEngine.Object.Destroy(tex);
 
             _assets.Clear();
+            _assetCellH.Clear();
             _textures.Clear();
             _emotes.Clear();
             _previews.Clear();
 
             _assets.AddRange(assets);
+            _assetCellH.AddRange(assetCellH);
             _textures.AddRange(textures);
             _previews.AddRange(previews);
             foreach (KeyValuePair<string, Emote> pair in emotes) _emotes[pair.Key] = pair.Value;
@@ -579,10 +584,69 @@ namespace BarrkUI.ChatOverhaul
             return (bool)LoadImageMethod.Invoke(null, args);
         }
 
-        // TMP scales a sprite glyph by fontSize / spriteAsset.faceInfo.pointSize when the asset declares
-        // a face - which is what makes an emote track the chat's font size instead of rendering at cell
-        // size. Both fields are internal on a runtime-created asset, hence the reflection; if either is
-        // missing on some future TMP, the emotes still draw, just at glyph size.
+        // ---- how big an emote draws --------------------------------------------------------------------
+        //
+        // ⚠️ AN EMOTE WAS EXACTLY ONE LINE OF TEXT TALL, WHICH IS WHY *"GIFs are way too small in the chat"*.
+        //
+        // TMP scales a sprite glyph by fontSize / spriteAsset.faceInfo.pointSize when the asset declares a
+        // face. Setting pointSize to the atlas CELL height makes that ratio fontSize / cellH, and the glyph
+        // is cellH tall, so an emote drew at precisely fontSize - the cap height of the chat font. That was
+        // never a decision about how big an emote should be; it was the arithmetic that made emotes track
+        // the font size at all, and one-line-tall fell out of it. A word rendered at that size is a word; a
+        // GIF rendered at that size is a smudge.
+        //
+        // Dividing pointSize by the wanted multiple scales the whole thing up, and it stays a MULTIPLE OF
+        // THE LINE rather than a pixel count on purpose: an emote that ignored the chat's text size would
+        // be the wrong size again the moment anybody changed it, on a mod whose entire premise is that the
+        // player sets the sizes.
+        //
+        // The ascent and line height are divided with it, so the line box grows to hold the bigger sprite
+        // instead of the sprite overlapping the messages above and below.
+        //
+        // ATLAS CELLS ARE 56px (animated) AND 48px (static), WHICH IS WHAT CAPS THE RANGE. Beyond roughly
+        // 3x a typical chat line the sprite is being upscaled past the pixels that exist and starts to
+        // soften; the setting stops at 4 rather than pretending otherwise. Raising the cells would cost
+        // atlas memory and rebuild time for every emote whether or not anyone turned the dial up.
+        public static float Scale
+        {
+            get
+            {
+                ConfigEntry<float> entry = Configuration.ConfigManager.chatEmoteSize;
+                return entry != null ? Mathf.Clamp(entry.Value, 0.5f, 4f) : 1f;
+            }
+        }
+
+        // Re-applied to the live atlas rather than rebuilt: the pixels are unchanged, only the ratio TMP
+        // divides by. Rebuilding for a size change would re-decode every GIF on the disk to answer a
+        // question about one float, and a config slider fires on every notch of the drag.
+        public static void ApplyScale()
+        {
+            try
+            {
+                for (int i = 0; i < _assets.Count; i++)
+                {
+                    if (_assets[i] == null || i >= _assetCellH.Count) continue;
+                    TrySetFaceInfo(_assets[i], _assetCellH[i]);
+                }
+
+                // TMP caches the metrics it laid the current text out with, so the chat log keeps drawing
+                // the old size until something makes it lay out again.
+                Chat chat = Chat.instance;
+                if (chat != null && chat.m_output != null) chat.m_output.SetAllDirty();
+            }
+            catch (Exception ex)
+            {
+                Log.LogWarning($"could not re-scale the emote atlas (non-fatal, emotes keep their current size). Reason: {ex.Message}");
+            }
+        }
+
+        // The cell height each published asset was built at, in the same order as _assets - anim pages and
+        // static pages have different cells, so "what do I divide for this asset" is a per-asset question
+        // and ApplyScale has no page objects left to ask.
+        private static readonly List<int> _assetCellH = new List<int>();
+
+        // Both fields are internal on a runtime-created asset, hence the reflection; if either is missing
+        // on some future TMP, the emotes still draw, just at glyph size.
         private static void TrySetFaceInfo(TMP_SpriteAsset asset, int cellH)
         {
             try
@@ -590,13 +654,17 @@ namespace BarrkUI.ChatOverhaul
                 FieldInfo field = FindField(asset.GetType(), "m_FaceInfo");
                 if (field == null) return;
 
+                // Guarded against a zero or negative multiple reaching a divide, which would put NaN into
+                // every glyph metric on the page and take the whole chat log's layout with it.
+                float point = cellH / Mathf.Max(0.05f, Scale);
+
                 var face = new FaceInfo
                 {
-                    pointSize = cellH,
+                    pointSize = point,
                     scale = 1f,
-                    lineHeight = cellH * 1.1f,
-                    ascentLine = cellH * 0.82f,
-                    descentLine = -cellH * 0.18f
+                    lineHeight = point * 1.1f,
+                    ascentLine = point * 0.82f,
+                    descentLine = -point * 0.18f
                 };
 
                 field.SetValue(asset, face);

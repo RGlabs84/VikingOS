@@ -48,6 +48,28 @@ namespace BarrkUI.Trading
         {
             DropZoneKnown = false;
             _dropZone = new Rect(0f, 0f, 0f, 0f);
+            UIFocus.SetWantsCursor(WindowId, false);
+            UIFocus.SetBlocksGameInput(WindowId, false);
+        }
+
+        // ⚠️ THE SAME HOLE THE CHAT CHROME HAD, AND ON THE ONE WINDOW WHERE A STRAY CLICK COSTS MOST.
+        //
+        // Draw() claimed the cursor and nothing else, so every press on this window - including Confirm -
+        // was also a press the game read: Player.TakeInput (decompile 17774) opens with Chat.HasFocus(),
+        // this window never touched that gate, and unlike the chat strip it is routinely on screen with the
+        // chat input not focused, so vanilla was not covering for it either. Swinging an axe while reading
+        // a trade offer is the mild version; the loud one is a trade window that is over the world and a
+        // player who is being hit while they read it.
+        //
+        // Raised from Update rather than from Draw for the reason ChatOverhaulWindow.PumpInputClaim gives
+        // at length: Unity runs every Update before any OnGUI, so a token set while drawing is a token set
+        // after the game has already asked. Unconditional while the window is up - it is never incidental,
+        // it is only ever on screen because somebody opened it.
+        public static void PumpInputClaim()
+        {
+            bool up = SessionState.IsLive && IsOpen;
+            UIFocus.SetWantsCursor(WindowId, up);
+            UIFocus.SetBlocksGameInput(WindowId, up);
         }
 
         // The window is dragged, remembered and clamped, which means it can legitimately be sitting behind
@@ -71,6 +93,7 @@ namespace BarrkUI.Trading
             {
                 DropZoneKnown = false;
                 UIFocus.SetWantsCursor(WindowId, false);
+                UIFocus.SetBlocksGameInput(WindowId, false);
                 return;
             }
 
@@ -78,7 +101,10 @@ namespace BarrkUI.Trading
 
             // A trade cannot be conducted with the mouse locked to the camera, and unlike the chat strip
             // this window is never incidental - it is only ever on screen because somebody asked for it.
+            // Re-asserted here as well as in PumpInputClaim so the window's first painted frame already
+            // has it, without waiting for the next Update.
             UIFocus.SetWantsCursor(WindowId, true);
+            UIFocus.SetBlocksGameInput(WindowId, true);
 
             Vector2 size = Size();
 

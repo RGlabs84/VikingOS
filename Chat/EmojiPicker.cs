@@ -89,10 +89,41 @@ namespace BarrkUI.ChatOverhaul
         // leaving the world (ChatOverhaulWindow.ResetSession), or Draw deciding not to draw. A claim that
         // outlives its window is worse than never claiming at all: it locks the player out of their own game
         // with no visible cause.
+        //
+        // SetHasTextFocus is cleared here as well as the two we now set, because 0.9.2 and 0.9.3 used it and
+        // an upgrade must not leave a token standing under an id nothing releases any more.
         private static void ReleaseFocus()
         {
             UIFocus.SetWantsCursor(WindowId, false);
             UIFocus.SetHasTextFocus(WindowId, false);
+            UIFocus.SetBlocksGameInput(WindowId, false);
+        }
+
+        // ⚠️ THE CLAIM HAS TO BE MADE FROM Update, AND UNTIL 0.9.4 IT WAS ONLY EVER MADE FROM OnGUI.
+        //
+        // Reported as mouse trapping "very specific to using the mouse with the emoji menu", and it is the
+        // 0.9.2 edit-mode bug arriving one door along: freeing the CURSOR is not the same as taking the
+        // INPUT, and a claim that is one frame late is a claim that was not there for the click.
+        //
+        // Unity runs every Update before any OnGUI. Chat.Update (decompile 34306-34311) drops the input's
+        // focus on ANY Mouse0 down while focused - SetSelectedGameObject(null) and m_input.SetActive(false),
+        // in Update, in the same frame as the press. So on the frame the grid is opened, Player.TakeInput
+        // (17774) has already asked Chat.HasFocus(), already been told no, and already read a held left
+        // mouse button as an attack, BEFORE OnGUI ran and set the token. e.Use() cannot reach it: IMGUI
+        // events and ZInput are two independent readings of the same physical button.
+        //
+        // So the token is now also asserted here, from Plugin.Update, under EXACTLY the watchdog's own
+        // condition - open, and drawn within the last two frames. That is not a loosening of the watchdog's
+        // contract, it is the same test read in the other direction, and ToggleBrowse already stamps the
+        // clock on open so the very next Update carries the claim.
+        //
+        // BlocksGameInput rather than HasTextFocus, which is what this used to claim: both reach the same
+        // Chat.HasFocus postfix, but nobody is TYPING at a grid of pictures, and text focus is what stands a
+        // rebound letter hotkey down. See the note on UIFocus.SetBlocksGameInput.
+        private static void HoldFocus()
+        {
+            UIFocus.SetWantsCursor(WindowId, true);
+            UIFocus.SetBlocksGameInput(WindowId, true);
         }
 
         // ---- the watchdog ----------------------------------------------------------------------------
@@ -119,7 +150,15 @@ namespace BarrkUI.ChatOverhaul
                 return;
             }
 
-            if (Time.frameCount - _lastDrawnFrame > 2) CloseBrowse();
+            if (Time.frameCount - _lastDrawnFrame > 2)
+            {
+                CloseBrowse();
+                return;
+            }
+
+            // Still open and still painting: re-assert. This is the half that runs before the game reads
+            // the mouse - see HoldFocus.
+            HoldFocus();
         }
 
         // ---- drawing ---------------------------------------------------------------------------------
@@ -129,6 +168,11 @@ namespace BarrkUI.ChatOverhaul
         {
             try
             {
+                // Kept before the clear: this is where the grid was last frame, and both tests below need
+                // it. Asking OverOwnChrome after _panelRect had been zeroed would have it answer "no, the
+                // pointer is not on the picker" about a click landing in the middle of the picker.
+                Rect previous = _panelRect;
+
                 _panelRect = default;
 
                 if (_browseOpen)
@@ -137,8 +181,10 @@ namespace BarrkUI.ChatOverhaul
                     // game is not reading the keyboard on. The autocomplete strip deliberately claims
                     // nothing: it only ever appears while the chat input is focused, and vanilla's own chat
                     // focus is already stopping gameplay input for exactly as long as that is true.
-                    UIFocus.SetWantsCursor(WindowId, true);
-                    UIFocus.SetHasTextFocus(WindowId, true);
+                    //
+                    // Kept here as well as in Watchdog, and neither is redundant: this one covers the frames
+                    // between opening and the next Update, that one covers the frames before OnGUI runs.
+                    HoldFocus();
                     _lastDrawnFrame = Time.frameCount;
 
                     // Escape closes the grid instead of opening the game menu. Consumed, so the keypress that
@@ -146,6 +192,30 @@ namespace BarrkUI.ChatOverhaul
                     // rather than in Update because the picker is IMGUI and this is where its events live.
                     Event e = Event.current;
                     if (e != null && e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape)
+                    {
+                        CloseBrowse();
+                        e.Use();
+                        return;
+                    }
+
+                    // ⚠️ CLICKING AWAY HAS TO DISMISS IT, AND UNTIL 0.9.4 NOTHING DID.
+                    //
+                    // The only ways out were Escape, the × and the ☺ button - so a grid opened by accident,
+                    // or opened and then forgotten, sat there holding the pointer with the obvious gesture
+                    // for getting rid of it doing nothing at all. That reads as being stuck, and it is half
+                    // of what "mouse trapping with the emoji menu" describes; the standing input claim this
+                    // version adds would have made it worse on its own, because now the click it ignores is
+                    // a click the game does not get either.
+                    //
+                    // OverOwnChrome, not just the panel rect, and that distinction is the whole of it: the
+                    // ☺ button is OUR chrome, and treating a press on it as "clicked away" would close the
+                    // grid here and let the button re-open it in the same pass, which is a toggle that
+                    // never toggles. Every other VikingOS surface is excluded for the same reason - the
+                    // strip, the player picker and the trade window are all places you can click while
+                    // meaning to keep the grid.
+                    if (e != null && e.type == EventType.MouseDown && e.button == 0
+                        && !previous.Contains(e.mousePosition)
+                        && !ChatOverhaulWindow.OverOwnChrome(e.mousePosition))
                     {
                         CloseBrowse();
                         e.Use();
@@ -169,7 +239,18 @@ namespace BarrkUI.ChatOverhaul
         private static void DrawBrowse(Rect anchor)
         {
             IReadOnlyList<EmoteRenderer.Preview> previews = EmoteRenderer.Previews;
-            if (previews.Count == 0) return;
+
+            // ⚠️ CLOSED, NOT SKIPPED. A bare `return` here was the one hole the watchdog cannot see: Draw
+            // has already stamped _lastDrawnFrame and taken the cursor and the game's input by the time
+            // this line is reached, so an empty library left the grid "open" forever - pointer freed, game
+            // deaf, nothing whatsoever on screen, and the watchdog satisfied because the clock is being
+            // stamped every frame by the very pass that draws nothing. A grid with no emoji in it is not a
+            // window; there is nothing to keep open.
+            if (previews.Count == 0)
+            {
+                CloseBrowse();
+                return;
+            }
 
             float w = Mathf.Clamp(anchor.width, GiltFrameTheme.S(340f), GiltFrameTheme.S(640f));
             float h = GiltFrameTheme.S(300f);
@@ -186,9 +267,14 @@ namespace BarrkUI.ChatOverhaul
             GiltFrameTheme.DrawShadowed(new Rect(body.x, body.y, body.width - rowH - 4f, rowH),
                 $"{previews.Count} EMOJI - CLICK TO CHAT ONE", GiltFrameTheme.Header);
 
+            // CloseBrowse, not a bare `_browseOpen = false`. Setting the flag alone left the panel rect
+            // standing for the rest of the pass - and that rect is what ChatOverhaulWindow.OverOwnChrome
+            // hit-tests, so the frame you closed the grid on still counted a click anywhere in the space it
+            // had occupied as a click on VikingOS chrome.
             if (GUI.Button(new Rect(body.xMax - rowH, body.y, rowH, rowH), "×", GiltFrameTheme.Button))
             {
-                _browseOpen = false;
+                CloseBrowse();
+                return;
             }
 
             // Footer: the hovered emote's token, so the grid teaches its own names.

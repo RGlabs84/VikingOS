@@ -1,5 +1,23 @@
 # Changelog — VikingOS
 
+## [0.9.4] — Public beta
+
+### 🩹 Fixes
+- **⚠️ Clicking VikingOS's own buttons no longer swings your axe.** Most obvious on the emoji grid, because that is the one you click over and over — but every control in the chat strip and the whole trade window had it. Freeing the mouse cursor for a window is not the same as telling the game to stop reading the mouse, and only the first half was ever being done here. Worse, the click itself is what caused it: Valheim drops the chat box's keyboard focus the instant you press any mouse button, so pressing one of our buttons removed the very thing that had been quietly covering for us. VikingOS now stands the game's input down while the pointer is on anything it drew, and does it *before* the press rather than in response to it.
+- **The emoji grid closes when you click away from it.** It used to be dismissable only by Escape, the × or the ☺ button, so a grid opened by accident stayed open and the obvious way to get rid of it did nothing.
+- **The emoji grid can no longer hold the pointer while showing nothing.** With no emotes installed it opened onto an empty panel and stayed there, cursor freed, with nothing on screen to click.
+- **The gold borders keep up with the panels.** Opening or closing a chest left the frame drawn around the old set of boxes for up to a quarter of a second before it jumped — the frame was watching for panels being *destroyed*, and Valheim closes a panel by switching it off instead. It now notices immediately, both ways.
+- **Status effect icons stay the right way up when you rotate the row.** Turning the buff strip on its side tipped every icon onto its corner. It also fixes a second half of the same bug that hit the *text*: gaining or losing a buff makes Valheim rebuild the entire row from scratch, and the new entries had never been straightened, so a rotated strip came back sideways the moment anything changed.
+- Clicking in open world where the chat strip had been earlier no longer unlocks the mouse for half a second.
+
+### 🔧 Changed
+- **Emotes and GIFs in chat are twice the size, and there is a dial for it.** They drew at exactly one line of text tall — which was never a decision, just the arithmetic that makes an emote follow your chat font size — and an animation that small is not worth playing. **Emote Size**, under Chat, sets it as a multiple of a line of chat text, so it still tracks Chat Text Size instead of going wrong the next time you change one.
+
+### ✨ Added
+- **A shipped default arrangement.** VikingOS's own furniture is now placed on one grid the first time it runs, instead of at three positions picked months apart: the clock and the compass share the screen's centre line, and the weight meter stands off the right edge by the same margin the chat frame uses. **Nothing of Valheim's own is moved.**
+- **Widgets stay in line as they grow.** Each one is now hung from a declared point on its own box — the clock and compass from their centres, the weight meter from its right edge — so changing the text size, or turning compass pins on, no longer drifts them out of alignment with each other. An existing arrangement is carried across untouched.
+- **A `Default` button on the preset row** puts the shipped arrangement back. **Save a preset named `Default` and it becomes the shipped arrangement** — arrange your screen once, save it under that name, and that is what a fresh profile starts with.
+
 ## [0.9.2] — Public beta
 
 ### 🩹 Fixes

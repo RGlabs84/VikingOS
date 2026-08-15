@@ -51,6 +51,21 @@ namespace BarrkUI.ChatOverhaul
         private static bool _addonKnown;
         private static Rect _frameRect;
 
+        // ⚠️ _addonKnown IS "HAVE WE EVER SEEN IT", NOT "IS IT ON SCREEN NOW", AND THE TWO WERE BEING
+        // CONFLATED. Once the chat box has been seen once, _addonKnown stays true for the session and
+        // _addonRect keeps whatever it last held - which is correct for the frames where the strip is
+        // hidden mid-gesture, and wrong for every other purpose. OverOwnChrome was answering "yes, that
+        // is our chrome" for clicks landing in empty world where the strip had been ten minutes earlier,
+        // which made TrackChromeClick hold the window in use and UNLOCK THE CURSOR for half a second in
+        // the middle of a fight.
+        //
+        // Stamped where the strip commits to drawing, and read with the same two frames of grace the emoji
+        // watchdog uses, for the same reason: OnGUI can run several times per frame but is not guaranteed
+        // to have run between two consecutive Updates, and this is read from both.
+        private static int _chromeDrawnFrame = -1;
+
+        private static bool ChromeOnScreen => _addonKnown && Time.frameCount - _chromeDrawnFrame <= 2;
+
         // The three-dot drag handle at the left of the horizontal bar. Only meaningful while that placement
         // is drawing; TryStartFrameMove ignores it otherwise.
         private static Rect _stripGrip;
@@ -92,7 +107,24 @@ namespace BarrkUI.ChatOverhaul
         private static bool _chromePressedWasFocused;
         private static float _chromeGraceUntil;
 
-        private static bool ChromeBusy => _chromePressed || Time.unscaledTime < _chromeGraceUntil;
+        // ⚠️ A DEADLINE ON THE PRESS, BECAUSE IT NOW HOLDS THE GAME'S INPUT AND NOT JUST THE CURSOR.
+        //
+        // _chromePressed is raised in OnGUI and cleared on the matching MouseUp, which TrackChromeClick
+        // catches on rawType too so a release outside the window still counts. That was airtight enough
+        // while the flag only kept a window visible. Since 0.9.4 it also feeds PumpInputClaim, and the cost
+        // of the one path where a release could go missing - anything that stops Draw() being reached
+        // between the press and the release - changed from "the chat strip lingers" to "the player cannot
+        // move, attack or turn, with nothing on screen to explain it or dismiss it".
+        //
+        // Five seconds is far longer than any click and far shorter than a player working out what happened.
+        // A genuine press-and-hold beyond it is a DRAG, and every drag has its own flag (_movingChat,
+        // _movingShare, ChatWindowFix.Resizing) which PumpInputClaim reads separately - so nothing real is
+        // cut short by this expiring.
+        private static float _chromePressedUntil;
+
+        private static bool ChromePressedLive => _chromePressed && Time.unscaledTime < _chromePressedUntil;
+
+        private static bool ChromeBusy => ChromePressedLive || Time.unscaledTime < _chromeGraceUntil;
 
         // Frame-drag state: grabbing the gold band (or the strip's title row) moves the whole chat window -
         // chat box, input and controls together - through the same LayoutEngine offset the F10 editor
@@ -385,9 +417,85 @@ namespace BarrkUI.ChatOverhaul
             _movingShare = false;
             _movingChat = false;
             _chromePressed = false;
+            _chromePressedUntil = 0f;
             _chromeGraceUntil = 0f;
+            _chromeDrawnFrame = -1;
+            UIFocus.SetBlocksGameInput(WindowId, false);
             EmojiPicker.CloseBrowse();
             PlayerPicker.Close();
+        }
+
+        // ---- standing the game down while the pointer is on our chrome --------------------------------
+
+        // ⚠️ THIS WINDOW FREED THE CURSOR AND NEVER TOOK THE INPUT, WHICH IS HALF A JOB.
+        //
+        // Reported for 0.9.4 as mouse trapping "very specific to using the mouse with the emoji menu", and
+        // the emoji menu is only where it is loudest. Every control this file draws had the same hole:
+        // UIFocus.SetWantsCursor was the ONLY token ever claimed here, and that one unlocks the pointer
+        // without telling Player.TakeInput (decompile 17774) or PlayerController.TakeInput (22606)
+        // anything at all. Both of those open with Chat.HasFocus(), which is the gate UIFocus patches -
+        // and while chat is focused vanilla was answering it for us, which is exactly why this was never
+        // noticed.
+        //
+        // THE CLICK ITSELF IS WHAT REMOVES THE COVER. Chat.Update (34306-34311) drops the input's focus on
+        // any Mouse0 down while focused - SetSelectedGameObject(null), then m_input.SetActive(false). So
+        // the frame you press one of our buttons is the frame vanilla's chat focus ends, and from that
+        // frame until ActivateInputField takes effect nothing is holding the gate. A held left button in
+        // that gap is an attack; a moved mouse is the camera turning under the pointer.
+        //
+        // AND IT CANNOT BE FIXED FROM OnGUI, which is what the 0.9.2 fix for the same class of bug already
+        // established. Unity runs every Update before any OnGUI, so by the time an IMGUI control sees the
+        // press, Player.Update has already asked and already been answered. A claim raised in reaction to
+        // the click is a claim raised one frame too late, every time. e.Use() is no help either - IMGUI
+        // events and ZInput are two independent readings of the same physical button.
+        //
+        // So the claim is raised on HOVER, from Update, before there is a click to be late for: if the
+        // pointer is over a VikingOS surface that is on screen right now, the game does not get the mouse.
+        // The rects are last frame's, which is correct - chrome does not teleport, and this is the same
+        // one-frame-stale read TrackChromeClick has always made.
+        //
+        // BlocksGameInput rather than HasTextFocus, for the reason UIFocus spells out: nobody is typing at
+        // a row of buttons, and text focus is what stands a rebound letter hotkey down.
+        public static void PumpInputClaim()
+        {
+            try
+            {
+                if (!SessionState.IsLive || !ChatFeatures.Enabled)
+                {
+                    UIFocus.SetBlocksGameInput(WindowId, false);
+                    return;
+                }
+
+                // Mid-gesture counts whether or not the pointer is still over anything: a drag that started
+                // on the frame band routinely leaves the rect it started in, and releasing the claim
+                // half-way through would hand the mouse back to the camera in the middle of the drag.
+                bool claim = _movingChat || _movingShare || ChatWindowFix.Resizing || ChromeBusy
+                             || EmojiPicker.BrowseOpen || PlayerPicker.IsOpen
+
+                             // ⚠️ Cursor.visible GATES THE HOVER TEST, AND WITHOUT IT THIS WOULD BE A
+                             // DISASTER. Input.mousePosition does not stop reporting while the cursor is
+                             // locked to the camera - it simply keeps whatever value it had when the
+                             // pointer was last free. So "is the mouse over our chrome" asked during
+                             // ordinary play is really "was the mouse over our chrome the last time you
+                             // could see it", and a player who closed chat with the pointer resting on the
+                             // strip would have walked away unable to attack, with the answer never
+                             // changing because the position never changes. The claim belongs to a pointer
+                             // the player can actually aim, which is exactly what Cursor.visible means -
+                             // the same test HudWidgets already puts in front of its own drag handling.
+                             //
+                             // No feedback loop with UIFocus's cursor prefix: that one answers to
+                             // WantsCursor, which this line does not touch.
+                             || (Cursor.visible && OverOwnChrome(GuiMousePosition()));
+
+                UIFocus.SetBlocksGameInput(WindowId, claim);
+            }
+            catch (Exception ex)
+            {
+                // Never leave the token standing on a failure - a claim nothing releases locks the player
+                // out of their own game with nothing on screen to explain it.
+                UIFocus.SetBlocksGameInput(WindowId, false);
+                Log.LogError($"{nameof(PumpInputClaim)} failed (non-fatal, the game may read the mouse through the chat chrome this frame). Reason: {ex}");
+            }
         }
 
         // ---- clicks on our own chrome -----------------------------------------------------------------
@@ -401,10 +509,16 @@ namespace BarrkUI.ChatOverhaul
             Event e = Event.current;
             if (e == null) return;
 
+            // Self-healing: past the deadline the flag stops counting (see ChromePressedLive), and leaving
+            // it raised would also stop the NEXT press being recorded. Cleared here so a missing MouseUp
+            // costs one gesture rather than every gesture after it.
+            if (_chromePressed && Time.unscaledTime >= _chromePressedUntil) _chromePressed = false;
+
             if (!_chromePressed && e.type == EventType.MouseDown && e.button == 0 && OverOwnChrome(e.mousePosition))
             {
                 _chromePressed = true;
                 _chromePressedWasFocused = chatFocused;
+                _chromePressedUntil = Time.unscaledTime + 5f;   // see the note on _chromePressedUntil
                 return;
             }
 
@@ -424,9 +538,13 @@ namespace BarrkUI.ChatOverhaul
         // or beside the chat window MUST be added here, or Chat.Update's blanket "any left mouse down while
         // focused defocuses the input" (decompile 34306-34311) closes the window the new control lives in.
         // That is the bug that made the emoji button close its own picker before 0.6.1.
-        private static bool OverOwnChrome(Vector2 mouse)
+        // Public since 0.9.4: EmojiPicker asks it too, to tell "clicked away from the grid" apart from
+        // "clicked the button that owns the grid". Those are the same physical click and opposite answers.
+        public static bool OverOwnChrome(Vector2 mouse)
         {
-            if (_addonKnown && _addonRect.Contains(mouse)) return true;
+            // ChromeOnScreen, not _addonKnown: a rect the strip left behind when the chat box timed out is
+            // not a surface a click can land on. See the note on _chromeDrawnFrame.
+            if (ChromeOnScreen && _addonRect.Contains(mouse)) return true;
             if (_invShareKnown && _invShareRect.Contains(mouse)) return true;
 
             Rect picker = EmojiPicker.PanelRect;
@@ -531,6 +649,9 @@ namespace BarrkUI.ChatOverhaul
             }
 
             if (!_addonKnown) return;   // chat box never seen yet this session - nothing to dock to
+
+            // Past every early return: from here the strip IS being painted this pass. See _chromeDrawnFrame.
+            _chromeDrawnFrame = Time.frameCount;
 
             HandleWheelScale();
 

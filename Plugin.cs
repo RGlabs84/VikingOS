@@ -20,7 +20,7 @@ namespace BarrkUI
         // server on either side of that change do not recognise each other at all.
         public const string PluginGUID = "wubarrk.VikingOS";
         public const string PluginName = "VikingOS";
-        public const string PluginVersion = "0.9.2";
+        public const string PluginVersion = "0.9.4";
 
         private readonly Harmony _harmony = new Harmony(PluginGUID);
 
@@ -156,6 +156,13 @@ namespace BarrkUI
             // that can happen is a reason its own drawing path stopped being reached - so policing it from
             // inside that path would be asking the thing that failed to report its own failure.
             ChatOverhaul.EmojiPicker.Watchdog();
+
+            // ALSO outside the chat gate, and self-gating for the same reason the watchdog is: this is the
+            // token that stops the game reading the mouse through our own chrome, and it has to be raised
+            // from Update. Unity runs every Update before any OnGUI, so a claim made while drawing is a
+            // claim the game has already asked about and been refused. See PumpInputClaim.
+            ChatOverhaul.ChatOverhaulWindow.PumpInputClaim();
+            Trading.TradeWindow.PumpInputClaim();
 
             // The server's chat switch gates the chat half and nothing else - the layout engine is not
             // the server's business and never asks it anything.
