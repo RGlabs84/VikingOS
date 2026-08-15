@@ -162,6 +162,43 @@ namespace BarrkUI.ChatOverhaul
                 {
                     text.fontSize = size;
                 }
+
+                SizeInputToFont(chat, size);
+            }
+        }
+
+        // ⚠️ THE INPUT'S HEIGHT IS A PREFAB CONSTANT CHOSEN FOR 18-POINT TEXT, AND THE KNOB GOES TO 40.
+        // The field is 35.5 units tall (live dump), and a TMP input field MASKS its text area - so a line
+        // set to 28pt or more is clipped to nothing at all, which the tester reported as exactly that:
+        // *"what your typing you cant see at all"*. Setting fontSize without sizing the box that holds it
+        // was only ever half the job.
+        //
+        // FixAnchors has already bottom-stretched the field, so its height is offsetMax.y - offsetMin.y and
+        // growing the TOP edge keeps it seated on the bottom of the box. The formula returns exactly the
+        // vanilla 35.5 at the vanilla 18pt, so an untouched install still changes nothing - the promise
+        // FixAnchors makes, kept here.
+        //
+        // The LOG is full-stretch over the whole box, input band included, so a grown input would sit
+        // UNDER the newest messages - and 0.9.4's Emote Size makes log lines up to four text lines tall,
+        // which is how the band gets buried. Its bottom edge is therefore held above the input. Only ever
+        // raised, never lowered: at stock sizes the prefab's own margin already clears the stock input,
+        // and writing a smaller value than vanilla's would move a box on an install we promised not to touch.
+        private static void SizeInputToFont(Chat chat, float size)
+        {
+            if (!(chat.m_input.transform is RectTransform input)) return;
+
+            float needed = Mathf.Max(35.5f, size * 1.35f + 9f);
+            input.offsetMax = new Vector2(input.offsetMax.x, input.offsetMin.y + needed);
+
+            if (chat.m_output == null) return;
+
+            RectTransform log = chat.m_output.rectTransform;
+            if (log.anchorMin.y > 0.001f) return;   // not bottom-anchored to the box; nothing safe to hold
+
+            float clear = input.offsetMin.y + needed + 4f;
+            if (log.offsetMin.y < clear)
+            {
+                log.offsetMin = new Vector2(log.offsetMin.x, clear);
             }
         }
 

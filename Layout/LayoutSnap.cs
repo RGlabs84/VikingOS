@@ -36,13 +36,15 @@ namespace BarrkUI.Layout
         public static float Distance =>
             ConfigManager.layoutSnapDistance != null ? ConfigManager.layoutSnapDistance.Value : 8f;
 
-        // Alt suspends snapping for the length of one gesture, for the times you genuinely do want two
-        // pixels off centre. Checked per event rather than latched, so letting go of Alt mid-drag brings
-        // the guides back.
+        // Ctrl (or Alt) suspends snapping for the length of one gesture, for the times you genuinely do
+        // want two pixels off centre. Ctrl is the FREEFORM key, asked for by name once Shift took over
+        // section-grabbing ("need more of a freeform button... what if we use ctrl?", 2026-08-14); Alt
+        // stays as an alias because it has meant this since 0.9.2 and costs nothing to keep. Checked per
+        // event rather than latched, so letting go mid-drag brings the guides back.
         public static bool Wanted(Event e)
         {
             if (ConfigManager.layoutSnap != null && !ConfigManager.layoutSnap.Value) return false;
-            return e == null || !e.alt;
+            return e == null || !(e.alt || e.control);
         }
 
         // ---- VikingOS's own widgets --------------------------------------------------------------------

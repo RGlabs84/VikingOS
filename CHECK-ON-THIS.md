@@ -1,5 +1,12 @@
 # CHECK ON THIS — VikingOS / BarrkUI
 
+> ## ✅ RESOLVED in the 0.9.5 session (2026-08-14/15) — kept for the reasoning, not as a to-do list.
+> §3's guard landed at `LayoutMenu`, `TradeWindow` and `LayoutEngine.ClampToScreen`; `EmojiPicker`'s own
+> clamp was read and is already safe (Mathf.Max-ordered, no config write path). §4's `HideAndDontSave`
+> landed on the panel/badge textures + sprites and the emote atlas set, plus bottom-latch fixes in
+> `PanelTheme` and `GiltFrameTheme` (libs-Tools). §6's PostBuild papercut is fixed (MSBuild MakeDir/Copy).
+> §4b remains what it always was: a KDE settings fix, no code. See HANDOFF's 0.9.5 section.
+
 Left 2026-08-14 while fixing Fatty 1.1.10, checked against this working tree at `0.9.4`. **No VikingOS
 code was changed.**
 

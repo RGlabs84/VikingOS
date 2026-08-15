@@ -607,8 +607,8 @@ namespace BarrkUI.Layout
                     // of. Starting from the precise hit and walking UP its own ancestry cannot make that
                     // mistake - the answer is always the section of the thing you were pointing at.
                     //
-                    // Ctrl reaches back inside for the individual piece. Ctrl rather than Shift or Alt:
-                    // Shift is already the fine-rotation modifier and Alt already suspends snapping.
+                    // Shift reaches back inside for the individual piece (it was Ctrl until 0.9.5 - Ctrl
+                    // is now the freeform key, suspending snap for the length of a drag, by instruction).
                     if (sections) _hovered = SectionOf(_hovered);
 
                     _hoveredIsGroupGrab = _hovered != null && _hovered.IsGroup;
@@ -844,12 +844,15 @@ namespace BarrkUI.Layout
 
         // ---- whole sections -----------------------------------------------------------------------------
 
-        // Ctrl INVERTS the setting rather than only ever switching sections off, so whichever way the
-        // player has it, the other behaviour is one modifier away and neither is unreachable.
+        // Shift INVERTS the setting rather than only ever switching sections off, so whichever way the
+        // player has it, the other behaviour is one modifier away and neither is unreachable. This moved
+        // OFF Ctrl in 0.9.5: Ctrl is now the freeform key (suspends snapping), by instruction. Shift's
+        // only other job is the fine-rotation step, which lives on the [ ] keys and cannot collide with a
+        // click.
         private static bool SectionModeWanted(Event e)
         {
             bool on = ConfigManager.layoutSectionMode == null || ConfigManager.layoutSectionMode.Value;
-            bool inverted = e != null && e.control;
+            bool inverted = e != null && e.shift;
             return on != inverted;
         }
 

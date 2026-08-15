@@ -224,12 +224,20 @@ namespace BarrkUI.Layout
 
         // A window dragged mostly off screen, or left behind by a resolution change, has to come back or it
         // is unreachable - and unlike a vanilla element this one is the thing you would use to fix it.
+        //
+        // ⚠️ A minimised or mid-resize screen can report 0 for a frame, and clamping against it is worse
+        // than skipping it: hand Mathf.Clamp min > max and it does not settle, it ALTERNATES between the
+        // two bounds on successive calls - so the exact-equality gate in CommitPositionIfSettled can never
+        // match and the whole .cfg is serialised on every OnGUI pass. Found in Fatty 2026-08-14
+        // (CHECK-ON-THIS.md §3); the Mathf.Max keeps the y bounds ordered at every real screen size too.
         private static void ClampToScreen()
         {
+            if (Screen.width < 1 || Screen.height < 1) return;   // minimised: nothing real to clamp to
+
             float margin = GiltFrameTheme.S(28f);
 
             _rect.x = Mathf.Clamp(_rect.x, -_rect.width + margin, Screen.width - margin);
-            _rect.y = Mathf.Clamp(_rect.y, 0f, Screen.height - margin);
+            _rect.y = Mathf.Clamp(_rect.y, 0f, Mathf.Max(0f, Screen.height - margin));
         }
 
         private static void CommitPositionIfSettled()
@@ -350,9 +358,9 @@ namespace BarrkUI.Layout
 
             GiltFrameTheme.DrawShadowed(GiltFrameTheme.FooterLine(win),
                 (sections
-                    ? "Drag moves the whole panel  ·  Ctrl+drag the piece inside it"
-                    : "Drag moves a piece  ·  Ctrl+drag the whole panel  ·  red borders too")
-                + $"  ·  gold corners resize  ·  Alt suspends snapping  ·  click empty space to deselect  ·  {ConfigManager.layoutEditorKey.Value} closes",
+                    ? "Drag moves the whole panel  ·  Shift+drag the piece inside it"
+                    : "Drag moves a piece  ·  Shift+drag the whole panel  ·  red borders too")
+                + $"  ·  gold corners resize  ·  Ctrl drags freehand  ·  click empty space to deselect  ·  {ConfigManager.layoutEditorKey.Value} closes",
                 GiltFrameTheme.Footer);
         }
 

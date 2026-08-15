@@ -620,9 +620,6 @@ namespace BarrkUI.UI
             // metal - which reads exactly like the setting doing nothing.
             if (_panelSprite != null && _builtFor == gold && _panelFillBuiltFor == fill) return _panelSprite;
 
-            _builtFor = gold;
-            _panelFillBuiltFor = fill;
-
             const int size = 96;
             const int border = 16;
 
@@ -632,7 +629,14 @@ namespace BarrkUI.UI
                 {
                     name = "VikingOS_Panel",
                     filterMode = FilterMode.Bilinear,
-                    wrapMode = TextureWrapMode.Clamp
+                    wrapMode = TextureWrapMode.Clamp,
+
+                    // Unity collects runtime-created objects on every scene load unless told otherwise,
+                    // and this texture is the one every themed panel in the game draws through. Without
+                    // the flag, one trip to the main menu and back kills it - and the sprite guard above,
+                    // seeing Unity's fake-null, would rebuild the pair while every Image still pointed at
+                    // the corpse. Fatty lost its collapsed pill to exactly this (CHECK-ON-THIS.md §4).
+                    hideFlags = HideFlags.HideAndDontSave
                 };
             }
 
@@ -685,7 +689,15 @@ namespace BarrkUI.UI
                     pixelsPerUnit: 50f, extrude: 0, meshType: SpriteMeshType.FullRect,
                     border: new Vector4(border, border, border, border));
                 _panelSprite.name = "VikingOS_Panel";
+                _panelSprite.hideFlags = HideFlags.HideAndDontSave;
             }
+
+            // The cache key is recorded AFTER the work, never before it: written up front, a throw
+            // mid-paint leaves the key claiming this colour is already on screen and the guard at the top
+            // never repaints - a latch with no retry. Fatty's style builder failed exactly this way
+            // (CHECK-ON-THIS.md §4).
+            _builtFor = gold;
+            _panelFillBuiltFor = fill;
 
             return _panelSprite;
         }
@@ -699,9 +711,6 @@ namespace BarrkUI.UI
 
             if (_badgeSprite != null && _badgeBuiltFor == gold && _badgeFillBuiltFor == fill) return _badgeSprite;
 
-            _badgeBuiltFor = gold;
-            _badgeFillBuiltFor = fill;
-
             const int size = 32;
             const int border = 6;
 
@@ -711,7 +720,8 @@ namespace BarrkUI.UI
                 {
                     name = "VikingOS_Badge",
                     filterMode = FilterMode.Bilinear,
-                    wrapMode = TextureWrapMode.Clamp
+                    wrapMode = TextureWrapMode.Clamp,
+                    hideFlags = HideFlags.HideAndDontSave   // same scene-load story as _panelTexture
                 };
             }
 
@@ -745,7 +755,12 @@ namespace BarrkUI.UI
                     pixelsPerUnit: 50f, extrude: 0, meshType: SpriteMeshType.FullRect,
                     border: new Vector4(border, border, border, border));
                 _badgeSprite.name = "VikingOS_Badge";
+                _badgeSprite.hideFlags = HideFlags.HideAndDontSave;
             }
+
+            // After the work, not before it - see PanelSprite.
+            _badgeBuiltFor = gold;
+            _badgeFillBuiltFor = fill;
 
             return _badgeSprite;
         }

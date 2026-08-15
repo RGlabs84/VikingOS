@@ -1,5 +1,21 @@
 # Changelog — VikingOS
 
+## [0.9.6] — Public beta
+
+### 🩹 Fixes
+- **You can see what you're typing again.** The chat input line is a fixed-height box sized for the game's own 18-point text, and it clips whatever doesn't fit — so raising Chat Text Size far enough made everything you typed invisible while you typed it. The input now grows with the text size, and the chat log is held above it so oversized emote lines can't bury the line being written either.
+- **The chat buttons stopped cutting their labels off.** The bar guessed at how wide a "legible button" is instead of measuring its own labels with the fonts that actually draw them, so the guess went stale the moment any text setting grew — "Shout: ON" rendered as *"hout: O"*. The minimum is measured now, the buttons get a little more air between them, and a long reply or trade partner name is shortened with an ellipsis to fit its button instead of being cut mid-letter.
+- **The chat box keeps up with its own button bar.** A bar wider than the chat box left a band of dead framed space beside the log; the box now widens to match — waiting for the new width to really land before lining everything up, so the box, the bar and the gold frame agree — and the whole chat window is pulled fully back on screen if it ends up hanging off an edge.
+- **Panel backgrounds and emotes can no longer vanish after a trip to the main menu.** Unity throws away runtime-created textures on every scene load unless they are specifically kept, and the panel skin, the badge ring and the emote atlas were not being kept. Fixed before anyone hit it in the wild.
+- **A minimised game can no longer scribble on saved positions.** For one frame during minimise or a resolution change the screen can report a size of zero, and the code that keeps windows on screen would fight over it forever — rewriting the config file many times a second until the game came back. Everything that clamps to the screen now recognises a screen that isn't there.
+
+### 🔧 Changed
+- **The edit-mode modifier keys moved, to make room for a freeform key.** **Hold Ctrl to drag with snapping suspended** — freehand placement, for the times you genuinely want two pixels off centre (Alt still works too). **Shift+drag now reaches the individual piece inside a panel**, which used to be Ctrl's job. The menu footer says all of this while you're in edit mode.
+
+### ✨ Added
+- **Buff names read downward.** Valheim writes each status effect's name vertically beside its icon reading *bottom to top*; they now read top to bottom, the way a book spine does — modded buffs included. **Buff Names Read Downward**, under HUD Widgets, turns it back off.
+- **Six viking emotes built in**, so animated chat works out of the box with no server emotes installed: `:skol:` (clinking tankards), `:chop:` (axe on log), `:vikingdance:`, `:longboat:`, `:dwarfrage:` and `:huzzah:` (a helmet tossed and caught). Type the shortcode in chat or find them in the ☺ picker; server emotes of the same name still win.
+
 ## [0.9.4] — Public beta
 
 ### 🩹 Fixes

@@ -399,7 +399,15 @@ namespace BarrkUI.ChatOverhaul
                 {
                     name = "VikingOS_Emotes",
                     filterMode = FilterMode.Bilinear,
-                    wrapMode = TextureWrapMode.Clamp
+                    wrapMode = TextureWrapMode.Clamp,
+
+                    // Unity collects runtime-created objects on every scene load unless told otherwise,
+                    // and NOTHING triggers a rebuild on a plain menu-and-back trip - the atlas only
+                    // rebuilds when the library changes. Without the flag, one world reload and every
+                    // emote in chat goes blank for the rest of the session (CHECK-ON-THIS.md §4; Fatty
+                    // lost a texture to exactly this). The sprite asset and its material are runtime
+                    // objects with the same lifetime and get the same flag below.
+                    hideFlags = HideFlags.HideAndDontSave
                 };
 
                 // Page rows are top-down; texture rows are bottom-up. Flip whole rows at blit time.
@@ -413,10 +421,15 @@ namespace BarrkUI.ChatOverhaul
 
                 var asset = ScriptableObject.CreateInstance<TMP_SpriteAsset>();
                 asset.name = "VikingOS_Emotes_" + newAssets.Count;
+                asset.hideFlags = HideFlags.HideAndDontSave;
                 asset.spriteSheet = tex;
 
                 Shader shader = Shader.Find("TextMeshPro/Sprite");
-                asset.material = new Material(shader != null ? shader : Shader.Find("Sprites/Default")) { mainTexture = tex };
+                asset.material = new Material(shader != null ? shader : Shader.Find("Sprites/Default"))
+                {
+                    mainTexture = tex,
+                    hideFlags = HideFlags.HideAndDontSave
+                };
 
                 TrySetFaceInfo(asset, page.CellH);
                 TrySetVersion(asset);

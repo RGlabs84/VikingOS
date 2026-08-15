@@ -169,6 +169,9 @@ namespace BarrkUI.Configuration
 
         // What the compass points at besides north. Read straight off the minimap's own pin list, so these
         // switches govern every mod's pins as well as vanilla's - see CompassPins.
+        // Vanilla writes each buff's name vertically reading BOTTOM TO TOP; this turns them to read down.
+        public static ConfigEntry<bool> hudSeNamesDown;
+
         public static ConfigEntry<bool> hudCompassPins;
         public static ConfigEntry<bool> hudCompassPlayers;
         public static ConfigEntry<bool> hudCompassPinLabel;
@@ -190,6 +193,11 @@ namespace BarrkUI.Configuration
         // Loading a preset that carried it would re-run the first-run placement over the preset that just
         // loaded. See Layout/LayoutDefaults.cs.
         public static ConfigEntry<int> layoutDefaultsGeneration;
+
+        // The shipped Wonderland layout's bookkeeping - same reasoning, same exclusion from PresetEntries.
+        // See Layout/WonderlandLayout.cs and UI/WonderlandPrompt.cs.
+        public static ConfigEntry<int> wonderlandOffered;
+        public static ConfigEntry<int> wonderlandExtracted;
 
         // Layout edit mode.
         public static ConfigEntry<KeyboardShortcut> layoutEditorKey;
@@ -369,6 +377,9 @@ namespace BarrkUI.Configuration
             hudCompass = BindLocal(config, "6 - HUD Widgets", "Compass", true,
                 "A compass across the top of the screen: a sliding tape of the horizon centred on where you are looking, with the eight cardinal points and a bearing in degrees. North is lit, because north is the one you look for. It reads the CAMERA rather than your body, so it turns with the view rather than lagging behind it, and its bearings match the map's. Drag it anywhere while the cursor is free, and drag the corner grip to resize. Hides with the HUD (Ctrl+F3).");
 
+            hudSeNamesDown = BindLocal(config, "6 - HUD Widgets", "Buff Names Read Downward", true,
+                "Valheim writes each status effect's name vertically beside its icon, reading BOTTOM TO TOP. While this is on, the names are turned to read top to bottom instead - the way a book spine reads - and modded buffs drawn through the same list get the same treatment. Turn it off for vanilla's upward text. Applies live.");
+
             hudCompassPins = BindLocal(config, "6 - HUD Widgets", "Compass Map Pins", true,
                 "Show your map pins on the compass. Every pin the map knows about appears, whoever made it - your own markers, your death and your bed, boss stones, and the pins any other mod leaves behind, portals and shops included. A pin type you have hidden with the map's filter buttons is hidden here too, so the compass and the map always agree.");
 
@@ -433,6 +444,12 @@ namespace BarrkUI.Configuration
             layoutDefaultsGeneration = BindLocal(config, "8 - Window Positions", "Default Arrangement Applied", 0,
                 "Bookkeeping. Which generation of VikingOS's shipped default arrangement this profile has already had. Set it back to 0 to have the default screen applied again on the next frame - which is also what the layout menu's \"Default arrangement\" button does. If a preset called \"Default\" exists it is used in preference to the built-in one, so saving your own screen under that name makes it the default.");
 
+            wonderlandOffered = BindLocal(config, "8 - Window Positions", "Wonderland Layout Offered", 0,
+                "Bookkeeping. Which revision of the shipped Wonderland layout this profile has been asked about at the main menu. Set it back to 0 to be asked again the next time the menu loads.");
+
+            wonderlandExtracted = BindLocal(config, "8 - Window Positions", "Wonderland Layout Extracted", 0,
+                "Bookkeeping. Which revision of the shipped Wonderland layout has been copied into config/VikingOS/presets/. Set it back to 0 to restore the shipped file on the next visit to the main menu - the way back if you deleted or overwrote it.");
+
             layoutMenuX = BindLocal(config, "8 - Window Positions", "Layout Menu X",
                 Legacy("10 - Window Positions", "Layout Menu X", 24f),
                 "Drag the VikingOS menu by its title bar to move it - this just remembers where you left it.");
@@ -464,7 +481,7 @@ namespace BarrkUI.Configuration
 
             layoutSnap = BindLocal(config, "7 - Layout", "Snap While Dragging",
                 Legacy("11 - Layout", "Snap While Dragging", true),
-                "While arranging, things snap to the screen's centre and edges, to the edges and centres of other panels, and to the VikingOS clock, weight meter and compass - with a gold guide line across the screen showing what you lined up with. Applies to moving an element, to dragging a corner grip to resize one, and to dragging the HUD widgets. Hold Alt to suspend it for as long as you hold it.");
+                "While arranging, things snap to the screen's centre and edges, to the edges and centres of other panels, and to the VikingOS clock, weight meter and compass - with a gold guide line across the screen showing what you lined up with. Applies to moving an element, to dragging a corner grip to resize one, and to dragging the HUD widgets. Hold Ctrl to drag freehand - no snapping - for as long as you hold it (Alt still works too).");
 
             layoutSnapDistance = BindLocalRanged(config, "7 - Layout", "Snap Distance", 8f,
                 "How close, in screen pixels, an edge has to come to a guide before it snaps to it. Small values make snapping feel precise but hard to catch; large ones make it hard to place something deliberately NEAR an edge without landing on it. Raise it on a 4K screen, where the same distance is a smaller part of the picture.", 1f, 30f);
@@ -477,7 +494,7 @@ namespace BarrkUI.Configuration
             // the inventory got you a slot. That band is still there and still works; it is just no longer
             // the only way in, because a ten-pixel target is a ten-pixel target.
             layoutSectionMode = BindLocal(config, "7 - Layout", "Grab Whole Sections", true,
-                "While on, clicking anywhere inside a panel in edit mode picks up the WHOLE panel - everything in it moves together, which is almost always what you want. Hold Ctrl while you click to reach the individual piece under the cursor instead. Turn this off to go back to the reverse: pieces by default, and the panel only by its red border. Either way, choosing a row from the list above always selects exactly that row.");
+                "While on, clicking anywhere inside a panel in edit mode picks up the WHOLE panel - everything in it moves together, which is almost always what you want. Hold Shift while you click to reach the individual piece under the cursor instead (this was Ctrl before 0.9.5 - Ctrl now drags freehand, without snapping). Turn this off to go back to the reverse: pieces by default, and the panel only by its red border. Either way, choosing a row from the list above always selects exactly that row.");
 
             layoutUprightText = BindLocal(config, "7 - Layout", "Keep Text Upright When Rotated",
                 Legacy("11 - Layout", "Keep Text Upright When Rotated", true),

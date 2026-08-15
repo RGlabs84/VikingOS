@@ -79,6 +79,15 @@ namespace BarrkUI.Layout
             _claimed.Clear();
         }
 
+        // Whether the engine's most recent pass held this node upright - consulted by StatusEffectNames,
+        // which must stand down for any node this class is actively driving. "Last pass" because that
+        // caller runs BEFORE the engine in LateUpdate, so the set it reads is the previous frame's; the
+        // one-frame race where a rotation starts or stops costs a single doubly-written frame and settles.
+        public static bool ClaimedLastPass(int instanceId)
+        {
+            return _claimed.Contains(instanceId);
+        }
+
         // Cancel `rotation` out of every text node under `element`. A rotation of zero puts them all back,
         // once, and then stops touching them.
         public static void Apply(string id, RectTransform element, float rotation)

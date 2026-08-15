@@ -130,12 +130,17 @@ namespace BarrkUI.Trading
                 Mathf.Min(GiltFrameTheme.S(480f), Screen.height * 0.7f));
         }
 
+        // ⚠️ Same guard as LayoutMenu.ClampToScreen, for the same reason: a minimised screen reports 0,
+        // Mathf.Clamp with min > max ALTERNATES rather than settling, and the settle gate below then
+        // serialises the .cfg on every OnGUI pass. CHECK-ON-THIS.md §3 (2026-08-14).
         private static void ClampToScreen()
         {
+            if (Screen.width < 1 || Screen.height < 1) return;
+
             float margin = GiltFrameTheme.S(28f);
 
             _rect.x = Mathf.Clamp(_rect.x, -_rect.width + margin, Screen.width - margin);
-            _rect.y = Mathf.Clamp(_rect.y, 0f, Screen.height - margin);
+            _rect.y = Mathf.Clamp(_rect.y, 0f, Mathf.Max(0f, Screen.height - margin));
         }
 
         // Written once the mouse is released, never during the drag: ConfigEntry's setter rewrites the whole

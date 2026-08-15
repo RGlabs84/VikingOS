@@ -577,12 +577,63 @@ namespace BarrkUI.ChatOverhaul
         // purpose is to not spend any.
         private static float HorizontalStripHeight => GiltFrameTheme.S(28f) + GiltFrameTheme.S(14f);
 
-        // What the five controls and the grip need to be drawn whole, in the SAME arithmetic
-        // DrawHorizontalStrip divides by - pad on both sides, the grip, five gaps, and 4.75 shares of a
-        // legible button. Derived rather than a magic number so the two cannot drift apart and start
-        // clipping again.
-        private static float MinHorizontalStripWidth =>
-            GiltFrameTheme.S(7f) * 2f + GiltFrameTheme.S(14f) + GiltFrameTheme.S(4f) * 5f + GiltFrameTheme.S(82f) * 4.75f;
+        // ONE set of metrics that both the minimum and the drawing divide by - shared constants are what
+        // keep the two from drifting apart and clipping again.
+        private const float HStripPad = 7f;
+        private const float HStripGap = 6f;
+        private const float HStripGrip = 14f;
+        private const float ReplyShare = 0.75f;
+        private const float HStripShares = 4f + ReplyShare;
+
+        // What the five controls and the grip need to be drawn whole - MEASURED, from the widest FIXED
+        // label each button can wear, with the style that actually draws it. The old version budgeted
+        // S(82) per button, a guess that was wrong three ways at once: the "on" states draw in Primary,
+        // which is a bigger font than Button; Pt() adds the flat font deltas AFTER the scale, so "Button
+        // Text Size" widened the text and not the budget; and S() carries none of that. *"hout: O."* is
+        // what the guess looks like once the labels outgrow it - the standing rule about never sizing a
+        // box with S() alone, caught wearing a new hat. States are measured in BOTH styles and the max
+        // taken, because a bar that resized when a toggle went on would move the buttons under the cursor.
+        // The name-carrying labels (reply target, trade partner) are deliberately absent: they are
+        // unbounded, so they are ellipsised to fit their button at draw time instead of driving the width.
+        private static float MinHorizontalStripWidth
+        {
+            get
+            {
+                float unit = Mathf.Max(
+                    Mathf.Max(LabelW(GiltFrameTheme.Primary, "Shout: ON"), LabelW(GiltFrameTheme.Button, "Shout: OFF")),
+                    Mathf.Max(
+                        Mathf.Max(LabelW(GiltFrameTheme.Primary, "☺ Emoji: shown"), LabelW(GiltFrameTheme.Button, "☺ Emoji")),
+                        Mathf.Max(LabelW(GiltFrameTheme.Button, "Whisper"),
+                            Mathf.Max(LabelW(GiltFrameTheme.Button, "↩ Reply") / ReplyShare,
+                                LabelW(GiltFrameTheme.Button, "⇄ Trade")))));
+
+                return GiltFrameTheme.S(HStripPad) * 2f + GiltFrameTheme.S(HStripGrip)
+                       + GiltFrameTheme.S(HStripGap) * 5f + unit * HStripShares;
+            }
+        }
+
+        // CalcSize includes the style's own padding, so this is the whole truth about one label.
+        private static float LabelW(GUIStyle style, string label)
+        {
+            return style.CalcSize(new GUIContent(label)).x;
+        }
+
+        // The widest form of "prefix + name" that fits the button being drawn, ellipsised - measured
+        // against that button's own style, because a character count knows nothing about glyph widths,
+        // the player's text scale or the font deltas.
+        private static string FitLabel(GUIStyle style, string prefix, string name, float width)
+        {
+            string full = prefix + (name ?? string.Empty);
+            if (style.CalcSize(new GUIContent(full)).x <= width) return full;
+
+            for (int keep = (name?.Length ?? 0) - 1; keep >= 1; keep--)
+            {
+                string candidate = prefix + name.Substring(0, keep) + "…";
+                if (style.CalcSize(new GUIContent(candidate)).x <= width) return candidate;
+            }
+
+            return prefix.TrimEnd();
+        }
 
         private static void DrawDocked(bool chatFocused)
         {
@@ -596,6 +647,23 @@ namespace BarrkUI.ChatOverhaul
             {
                 SyncChatWidthToPlacement();
 
+                // The pull-back owed from a ReconcileChatWidth resize, run one repaint later so the box is
+                // measured at the size the engine has actually applied. Repaint events run after LateUpdate;
+                // an input event on the right frameCount can still be looking at last frame's rect. The
+                // gesture guard postpones rather than cancels - the stamp survives until a free repaint.
+                if (_fitAfterFrame >= 0 && Time.frameCount > _fitAfterFrame
+                    && Event.current != null && Event.current.type == EventType.Repaint
+                    && !_movingChat && !ChatWindowFix.Resizing)
+                {
+                    _fitAfterFrame = -1;
+                    if (ChatWindowFix.TryGetChatHandles(out LayoutTarget fitTarget, out _))
+                    {
+                        LayoutEngine.FitOnScreen(fitTarget, GiltFrameTheme.Band + 4f);
+                        LayoutEngine.Commit();
+                        ChatWindowFix.TryGetChatGuiRect(out chat);   // the fit moved the box; realign now
+                    }
+                }
+
                 if (Horizontal)
                 {
                     float barH = HorizontalStripHeight;
@@ -606,6 +674,12 @@ namespace BarrkUI.ChatOverhaul
                     // width its own contents need and the shared frame wraps whichever is wider, so the
                     // buttons are always whole and the chat box keeps whatever width the player gave it.
                     float barW = Mathf.Min(Mathf.Max(chat.width, MinHorizontalStripWidth), Screen.width - GiltFrameTheme.Band * 2f - 8f);
+
+                    // ...whichever is wider, but not INDEFINITELY wider: a chat box narrower than its own
+                    // button bar leaves a band of dead framed space beside the log - *"chat needs to widen
+                    // to fill the area"* (2026-08-15) - so the box is grown to match the bar, once per
+                    // measured bar width, through the ordinary Resize channel. See ReconcileChatWidth.
+                    ReconcileChatWidth(chat, barW);
 
                     // Kept on screen: a bar wider than its chat box grows to the right, and a chat box near
                     // the right edge would push it off. Pulled back rather than clipped.
@@ -724,9 +798,9 @@ namespace BarrkUI.ChatOverhaul
         // the frame is only a few pixels wide. Three dots, the same gesture the share box got in 0.7.1.
         private static void DrawHorizontalStrip()
         {
-            float pad = GiltFrameTheme.S(7f);
-            float gap = GiltFrameTheme.S(4f);
-            float gripW = GiltFrameTheme.S(14f);
+            float pad = GiltFrameTheme.S(HStripPad);
+            float gap = GiltFrameTheme.S(HStripGap);
+            float gripW = GiltFrameTheme.S(HStripGrip);
             float h = GiltFrameTheme.S(28f);
 
             float y = _addonRect.y + pad;
@@ -737,7 +811,7 @@ namespace BarrkUI.ChatOverhaul
 
             // Reply rides at three quarters of a share: it is the narrowest label of the five and sits
             // beside the Whisper button that fills it.
-            const float shares = 4.75f;
+            const float shares = HStripShares;
             float available = _addonRect.xMax - pad - x;
 
             // NO FLOOR ON THE SHARE, and that is the whole fix for *"buttons are cut off"*.
@@ -768,20 +842,24 @@ namespace BarrkUI.ChatOverhaul
 
             // Named target and the disabled state, both exactly as the column draws them - "Reply" alone
             // asks the player to remember who last whispered them, which is the thing the button is for.
+            // The name is fitted to the BUTTON rather than to a character count: nine characters of "W"
+            // and nine of "i" are different widths, and only the style knows which this name is.
             bool canReply = WhisperRpc.CanReply;
             GUI.enabled = canReply;
-            if (GUI.Button(new Rect(x, y, unit * 0.75f, h),
-                canReply ? "↩ " + Shorten(WhisperRpc.LastFromName, 9) : "↩ Reply", GiltFrameTheme.Button))
+            float replyW = unit * ReplyShare;
+            if (GUI.Button(new Rect(x, y, replyW, h),
+                canReply ? FitLabel(GiltFrameTheme.Button, "↩ ", WhisperRpc.LastFromName, replyW) : "↩ Reply",
+                GiltFrameTheme.Button))
             {
                 PrefillInput("/r ");
             }
             GUI.enabled = true;
-            x += unit * 0.75f + gap;
+            x += replyW + gap;
 
             bool trading = Trading.TradeRpc.Busy;
+            GUIStyle tradeStyle = trading ? GiltFrameTheme.Primary : GiltFrameTheme.Button;
             if (GUI.Button(new Rect(x, y, unit, h),
-                trading ? "⇄ " + Shorten(Trading.TradeRpc.PartnerName, 10) : "⇄ Trade",
-                trading ? GiltFrameTheme.Primary : GiltFrameTheme.Button))
+                trading ? FitLabel(tradeStyle, "⇄ ", Trading.TradeRpc.PartnerName, unit) : "⇄ Trade", tradeStyle))
             {
                 if (trading) Trading.TradeWindow.BringToFront();
                 else PlayerPicker.Toggle("TRADE WITH", (name, uid) => Trading.TradeRpc.Invite(name, uid));
@@ -843,6 +921,56 @@ namespace BarrkUI.ChatOverhaul
 
             Diagnostics.Trace(() => $"chat strip is now {(horizontal ? "horizontal" : "a side column")}; " +
                                     $"chat box width adjusted by {units:F0} canvas units.");
+        }
+
+        // The last bar width the chat box was grown to match, so the reconcile is an EVENT (the measured
+        // bar width changed - a text size moved, or the first sight this session) rather than a per-frame
+        // rule. NaN until the first sight. Per-frame enforcement would argue with a player narrowing the
+        // box mid-drag, which is exactly what SyncChatWidthToPlacement promises not to do.
+        private static float _barWidthSynced = float.NaN;
+
+        // The frame after which the deferred FitOnScreen pull-back runs; -1 when none is owed. Stamped by
+        // ReconcileChatWidth, honoured by DrawDocked on a LATER repaint - repaint, not just a later frame,
+        // because input-event OnGUI calls arrive before that frame's engine pass has applied the resize.
+        private static int _fitAfterFrame = -1;
+
+        // Grow the chat box to its button bar's width, and pull the ensemble fully back on screen.
+        //
+        // The 0.9.5 bar MEASURES its labels, so it can be legitimately wider than the chat box - and the
+        // shared frame then wraps a band of dead space beside the log, reported as *"chat needs to widen to
+        // fill the area, and needs a nudge back on screen"* (2026-08-15, screenshot). The box adopting the
+        // bar's width is what makes the two read as one window again, and FitOnScreen is the nudge: the
+        // bar already pulls ITSELF back from the screen edge, but nothing was doing it for the box.
+        //
+        // Applied through the ordinary Resize channel so it lands in layout.json, adjustable and resettable
+        // like any other change. Grows keeping the LEFT edge still (the bar aligns to the box's left), and
+        // only ever grows - a box already wider than the bar means the bar took the box's width instead.
+        private static void ReconcileChatWidth(Rect chat, float barW)
+        {
+            if (!float.IsNaN(_barWidthSynced) && Mathf.Abs(barW - _barWidthSynced) < 0.5f) return;
+
+            // Never mid-gesture: a drag or grip-resize in flight owns the box until it is released.
+            if (_movingChat || ChatWindowFix.Resizing) return;
+
+            if (!ChatWindowFix.TryGetChatHandles(out LayoutTarget target, out Vector2 unitsPerPixel)) return;
+
+            _barWidthSynced = barW;
+
+            float dwPixels = barW - chat.width;
+            if (dwPixels >= 2f && LayoutEngine.TryGetRectInfo(target, out Vector2 pivot, out _))
+            {
+                float dw = dwPixels * unitsPerPixel.x;
+                LayoutEngine.Resize(target, new Vector2(dw, 0f), new Vector2(pivot.x * dw, 0f));
+            }
+
+            // ⚠️ NOT FitOnScreen here. Resize only RECORDS the wanted size - the engine writes it to the
+            // RectTransform on its next pass - so a fit run now measures the PRE-resize box, pulls back
+            // too little, and the widening lands a frame later overhanging the edge, out of line with the
+            // frame that wraps its bar - *"it did not line up with the gold trimmed box"* (2026-08-15,
+            // second test). DrawDocked runs the fit (and the Commit) next repaint, once the box is real.
+            _fitAfterFrame = Time.frameCount;
+
+            Diagnostics.Trace(() => $"chat box reconciled to its button bar: {barW:F0}px wide.");
         }
 
         // Whisper opens the list of who is online; Reply needs no list, because the person it answers is

@@ -18,7 +18,7 @@
          constants in lockstep yields a silently empty emoji library. -->
     <RootNamespace>BarrkUI</RootNamespace>
     <Description>VikingOS - rebuild Valheim's interface. Move, resize and rotate any UI element, plus chat fixes and item sharing.</Description>
-    <Version>0.9.4</Version>
+    <Version>0.9.6</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <LangVersion>latest</LangVersion>
     <NoWarn>CS8632</NoWarn>
@@ -40,6 +40,15 @@
     <EmbeddedResource Include="EmojiAssets\twemoji\*.png" />
     <EmbeddedResource Include="EmojiAssets\anim\*.gif" />
     <EmbeddedResource Include="EmojiAssets\emojimap.txt" />
+  </ItemGroup>
+
+  <!-- The shipped Wonderland layout: a complete screen saved in game as an ordinary preset and embedded
+       whole. This glob may legitimately match NOTHING - the main-menu prompt and the extraction both
+       stand down when the resource is absent, so the mechanism ships dormant until the layout file
+       exists. Dropping Presets/Wonderland.json here and rebuilding is the entire launch procedure.
+       See Layout/WonderlandLayout.cs. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Presets\*.json" />
   </ItemGroup>
 
   <!-- Shared cross-project source lives in libs-Tools and is pulled in by reference, never copied
@@ -160,8 +169,12 @@
     </Reference>
   </ItemGroup>
 
+  <!-- MSBuild tasks rather than a shelled-out mkdir/copy: `copy` is a cmd builtin, so on Linux the old
+       Exec exited 127 and MSBuild printed "Build FAILED" (MSB3073) AFTER writing a perfectly good DLL -
+       a verdict that cannot be believed is worse than none. MakeDir/Copy run identically on both OSes. -->
   <Target Name="PostBuild" AfterTargets="PostBuildEvent">
-    <Exec Command="mkdir &quot;$(ProjectDir)HexiumDist\plugins&quot;&#xD;&#xA;copy /Y &quot;$(TargetDir)$(TargetName).dll&quot; &quot;$(ProjectDir)HexiumDist\plugins\$(TargetName).dll&quot;" />
+    <MakeDir Directories="$(ProjectDir)HexiumDist\plugins" />
+    <Copy SourceFiles="$(TargetDir)$(TargetName).dll" DestinationFiles="$(ProjectDir)HexiumDist\plugins\$(TargetName).dll" />
   </Target>
 
 </Project>

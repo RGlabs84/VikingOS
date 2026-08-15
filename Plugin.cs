@@ -20,7 +20,7 @@ namespace BarrkUI
         // server on either side of that change do not recognise each other at all.
         public const string PluginGUID = "wubarrk.VikingOS";
         public const string PluginName = "VikingOS";
-        public const string PluginVersion = "0.9.4";
+        public const string PluginVersion = "0.9.6";
 
         private readonly Harmony _harmony = new Harmony(PluginGUID);
 
@@ -179,6 +179,12 @@ namespace BarrkUI
         {
             if (!RunMode.HasUI) return;
 
+            // BEFORE the engine, and the order is load-bearing: if the player rotates the status effect
+            // strip, LayoutUpright collects these very nodes - running the flip first means it collects
+            // the corrected pose as the baseline, and the two compose instead of fighting. See the
+            // header of StatusEffectNames.
+            Layout.StatusEffectNames.LateUpdate();
+
             Layout.LayoutEngine.LateUpdate();
         }
 
@@ -203,6 +209,12 @@ namespace BarrkUI
             // Last, so the edit overlay and its legend draw on top of VikingOS's own windows as well as the
             // game's - the whole point of it is to sit above everything it can move.
             Layout.LayoutEditor.Draw();
+
+            // The one VikingOS window that lives at the MAIN MENU rather than in a world. It gates itself
+            // on FejdStartup, claims nothing from UIFocus (the menu's cursor is already free and there is
+            // no Player to guard), and stands down entirely unless this build carries the Wonderland
+            // layout as an embedded resource.
+            UI.WonderlandPrompt.Draw();
         }
 
         private void ApplyPatches()

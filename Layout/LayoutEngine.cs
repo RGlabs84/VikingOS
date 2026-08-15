@@ -476,6 +476,12 @@ namespace BarrkUI.Layout
         // Pull an element back on screen if a drag has taken it entirely off. Call only from edit mode.
         public static void ClampToScreen(LayoutTarget target)
         {
+            // A minimised or mid-resize screen reports 0 for a frame. This method WRITES entry.Offset -
+            // which reaches layout.json on the next Commit - so against a degenerate screen it would pull
+            // every touched element toward a point, the 0.0.1 disaster in miniature. Nothing real to clamp
+            // to means nothing to do. CHECK-ON-THIS.md §3 (2026-08-14).
+            if (Screen.width < 1 || Screen.height < 1) return;
+
             if (!_byId.TryGetValue(target.Id, out Entry entry) || entry.Baseline == null) return;
 
             RectTransform rt = Resolve(entry);
@@ -506,6 +512,47 @@ namespace BarrkUI.Layout
             rt.anchoredPosition = entry.Baseline.AnchoredPosition + entry.Offset;
 
             Diagnostics.Trace(() => $"layout: {entry.Target.Label} was fully off screen, pulled back");
+        }
+
+        // Push an element FULLY back inside the screen, best effort - a stronger promise than ClampToScreen,
+        // which rescues only a box dragged entirely off and deliberately leaves a partial overhang alone
+        // (parking a panel half off the edge is a legitimate arrangement). This one is for the chat
+        // ensemble, where an overhang is never an arrangement - it is the input line you cannot read -
+        // and the caller decides which elements deserve the stronger rule. Margin keeps the shared frame's
+        // band on screen too, not just the box it wraps.
+        public static void FitOnScreen(LayoutTarget target, float margin)
+        {
+            // Same degenerate-screen guard as ClampToScreen, for the same reason: this writes entry.Offset,
+            // which reaches layout.json. CHECK-ON-THIS.md §3 (2026-08-14).
+            if (Screen.width < 1 || Screen.height < 1) return;
+
+            if (!_byId.TryGetValue(target.Id, out Entry entry) || entry.Baseline == null) return;
+
+            RectTransform rt = Resolve(entry);
+            if (rt == null || !rt.gameObject.activeInHierarchy) return;
+
+            Rect box = ScreenAabb(rt);
+            if (!IsFinite(box)) return;
+
+            float pushX = 0f;
+            float pushY = 0f;
+
+            // Right/top overhang first, then left/bottom wins for a box bigger than the screen - the side
+            // where reading starts is the one to keep.
+            if (box.xMax > Screen.width - margin) pushX = (Screen.width - margin) - box.xMax;
+            if (box.xMin + pushX < margin) pushX = margin - box.xMin;
+
+            if (box.yMax > Screen.height - margin) pushY = (Screen.height - margin) - box.yMax;
+            if (box.yMin + pushY < margin) pushY = margin - box.yMin;
+
+            if (Mathf.Abs(pushX) < 0.5f && Mathf.Abs(pushY) < 0.5f) return;
+
+            Vector2 unitsPerPixel = UnitsPerPixel(rt);
+            entry.Offset = ClampOffset(entry.Offset + new Vector2(pushX * unitsPerPixel.x, pushY * unitsPerPixel.y));
+
+            rt.anchoredPosition = entry.Baseline.AnchoredPosition + entry.Offset;
+
+            Diagnostics.Trace(() => $"layout: {entry.Target.Label} hung off the screen edge, pulled fully back on");
         }
 
         // ---- geometry, for the editor ---------------------------------------------------------------------
