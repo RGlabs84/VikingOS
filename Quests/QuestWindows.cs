@@ -402,6 +402,14 @@ namespace BarrkUI.Quests
             _journalDetailScroll = Vector2.zero;
         }
 
+        // The Hall of Arms journal rune: the same toggle as the journal key. False when VikingOS is not drawing the VALtima quest windows.
+        internal static bool ToggleJournalFromHall()
+        {
+            if (!Active) return false;
+            ToggleJournal();
+            return true;
+        }
+
         // A line at the top left of the screen, the way the game itself talks to the player.
         private static void Tell(string text)
         {
@@ -547,7 +555,8 @@ namespace BarrkUI.Quests
             {
                 try
                 {
-                    return !SwallowsMenu;
+                    // The Hall of Arms window (P) closes on Esc the same way, and shares this patch rather than adding a second one.
+                    return !SwallowsMenu && !HallOfArms.HallOfArmsWindow.SwallowsMenu;
                 }
                 catch (Exception)
                 {

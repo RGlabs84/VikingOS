@@ -1,6 +1,14 @@
 # HANDOFF — VikingOS
 
-## 2026-10-18 (newest, read this first): 0.11.0 "Hall of Arms" planned and approved. Our own Norse equipment-slot system. Nothing built yet.
+## 2026-10-18 (newest, read this first): 0.11.0 "Hall of Arms" built, seen in game, fixed, documented with README schema v2, folded as ONE release zip for both stores, COMMITTED AND PUSHED to origin/master. NOT uploaded to either store, NOT deployed to ADMIN.
+
+**Where it stands at wrap (~19:15):**
+- **The release zip:** `HexiumDist/VikingOS-v0.11.0.zip` (md5 `3ec3ae0631d4…`, DLL `282e13cf…`) is ready to upload, the same zip to Hexium and to Thunderstore (new listing `Wubarrk-VikingOS`). The user uploads it.
+- **Git:** the user said "github it up to main"; the repo's only and default branch is `master`, and both commits went there: the rc.4 tree `650f9af` and the Hall of Arms commit.
+- **Standing rules made today:**
+  - releases are one zip for both stores; only alpha, beta and RC go to Hexium alone;
+  - README schema v2 (`libs-Tools/README-SCHEMA-v2.md`) is the README standard for every mod;
+  - no "Open Beta" on a release.
 
 **The plan** (approved): `/home/rohan/.claude/plans/okay-the-time-has-cozy-hoare.md`. **The visualization** (private artifact, a working mock): https://claude.ai/artifact/KrW7wYgwaXctphQFnyruMm. The user's words: "our own inventory extension system similiar to EPI but with our custom tastes ... slot system similiar to the UO paperdoll but with epic wubarrk ness", then "make our own design ladden with norse viking wubarrk love, lets plan on supporting those mods".
 
@@ -36,9 +44,48 @@ AzuEPI only ever gave them a visible cell. Migration from AzuEPI reads the playe
 - **The DLLs:** `bin/Release/net48/VikingOS.dll` = `HexiumDist/plugins/VikingOS.dll` = the rc.4 DLL, md5 `888e2d4c4efa1985ea3b8078c5991fa3`.
 - **Unknown:** whether rc.3 or rc.4 was uploaded, or deployed to ADMIN.
 
+**BUILT the same day (all checkpoints CP1-CP8 compile, 0 warnings, 0 errors). NOT seen in a game window, NOT deployed, NOT committed (the commit `650f9af` is the tree from before Hall of Arms).**
+
+**RELEASE POLICY (the user, ~19:00): "for releases going forward, they are all both, as in one package that works for both, the only time anything would be hexium only is RCs and alpha's beta's".** `fold-packages.py` was rewritten: a plain version folds ONE zip `HexiumDist/VikingOS-v<ver>.zip` for both stores, checked against both stores' rules; `-alpha.N`/`-beta.N`/`-rc.N` folds `-hexium.zip`, Hexium-only. Tested on a copy: alpha/beta/rc fold, and `-rc`, a mismatched version and `-gamma.1` are refused. The same policy is in `libs-Tools/HEXIUM-AND-THUNDERSTORE-PUBLISHING-FACTS.md`. **0.11.0 = `HexiumDist/VikingOS-v0.11.0.zip`, 5,116,215 bytes, md5 `3ec3ae0631d4…`, DLL `282e13cf…`, the same bytes as the last fold; the `-hexium.zip` of it was deleted (never uploaded).** On Thunderstore it starts a NEW listing `Wubarrk-VikingOS` (the name was free; dependencies 5.4.2351 and 13.0.4 exist there); `VikingOS_BETA` (0.10.0) stays frozen, for the user to deprecate. `ThunderstoreDist/` is now history only.
+
+**Candidate: plain `0.11.0`** (the user, ~18:00: "loose the beta one, just stick with real version 0.11.0"). `HexiumDist/VikingOS-v0.11.0-hexium.zip`, 5,116,215 bytes, md5 `3ec3ae0631d4…` (re-folded for the second README, Open Beta dropped), inner DLL `282e13cf…` = `bin/Release/net48/VikingOS.dll`. The beta.1 zips (never uploaded; the first had the three bugs below) were deleted. `fold-packages.py` now accepts a plain `X.Y.Z` Hexium manifest as well as `-beta.N`/`-rc.N`.
+- Plugin, csproj and Hexium manifest `0.11.0`; CHANGELOG heading `[0.11.0]` with a versions-must-match note; ThunderstoreDist untouched.
+- **0.10.0-rc.4 IS LIVE on Hexium** (package metrics, 2026-10-18: latest_version 0.10.0-rc.4, 66 downloads), so rc.4 was uploaded after all.
+- **The second README (what ships):** the user found the first overhaul "looks the same" and reported that the pictures and jump links don't work on Hexium or Thunderstore. Checked on the live pages: relative images (`icon.png`) are broken on both; Hexium numbers heading ids `rm-N` and Thunderstore gives none, so every `#anchor` link is dead; shields.io badges, tables, blockquotes and `<details>` all render. The README was rebuilt with chapter banners (shields `for-the-badge`), "You | It" cards and folded "📖 Read the saga" sections, with no contents list, no jump links and no relative images. All 17 badges were fetched and render. A preview (`scratchpad/readme-preview.html` and `.png`) was sent to the user. The schema now lives in **`~/WubarrkCODING/libs-Tools/README-SCHEMA-v2.md`** (the user: "put that in libs-tools immediataely"), with a fill-in template and a pre-fold checklist; the BarrkUI copy was removed. "Open Beta" was dropped from the README (the user: "drop the open beta, we can use it when we post actual beta versions"); a STATUS badge now appears only on -beta/-rc versions.
+- **README overhauled to "README schema v2"** (the user's words; this first version was superseded the same hour, see above). The schema (now in libs-Tools, see below): a fixed order, a "What's new in X.Y.Z" section replaced each version, one Read-this-first block, At a glance, features in chapters, Keys and commands, and settings split server-synced vs local. Every setting name was checked against ConfigManager, and the contents list was checked against the headings by script.
+- Every release is breaking: server and clients update together.
+- The post-build step copies every build into `HexiumDist/plugins`, so the staged rc.4 DLL is gone from there; rc.4's DLL survives in its zip and in the unpacked rc.4 folder.
+
+**Files** (all new, under `HallOfArms/`):
+- `Engine/`: `SlotEnums`, `SlotCells` (pure), `SlotRegistry`, `ArmsEngine` (rows, keeper, unpack, PlaceInSlot), `ArmsPatches` (bag sizing, load, guards, drop refusal, drag-out unequip), `ExtraUtility` (Wishbone and Demister worn alongside utility), `QuickSlots` (Alt+Z/X/C), `AzuLayoutText` (pure), `AzuMigration`, `SlotsTest`.
+- `Adapters/ModAdapters` (Jewelcrafting by name prefix and its own settings; Backpacks' `validateBackpack`; BowsBeforeHoes' `Functions.IsQuiverSlot`).
+- `VikingSlots.cs`: the public API, `ApiVersion` 1.
+- `UI/`: `NorseArt`, `RuneStrokes`, `SlotMap` (pure), `CharacterPreview` (own camera on the real player, a slab of its layers), `HallOfArmsPanel`, `HallOfArmsWindow` (P), `HallPage`, `StatsPage`, `Wardrobe` (swaps the hash passed to VisEquipment's setters, so everyone sees the look), `Loadouts`, `QuickBar` (HUD), `RuneActions`, `AzuNorseSkin` (skin-only over AzuEPI).
+
+**Touched:** `Plugin.cs` (patch types, Update and LateUpdate calls, version), `Configuration/ConfigManager.cs` (section `10 - Hall of Arms`, 13 entries), `Diagnostics.cs` (`vikingos_slotstest [status|cells|guards|migrate|all]`, `vikingos_slots_unpack`), `Quests/QuestWindows.cs` (`ToggleJournalFromHall`; MenuShowPatch also swallows Esc for the P window), `.gitignore`, CHANGELOG `[0.11.0-beta.1]`, README (Hall of Arms feature, Compatibility, Settings).
+
+**Offline checks passed** (scratch harnesses on .NET 8 through heavy.sh):
+- SlotCells + AzuLayoutText 18/18;
+- SlotMap 40/40 (3 arrangements × 9/16/22 slots: no overlap, inside, minimum size, deterministic);
+- the generated art rendered to PNG and looked at (oak panel, iron sockets, runestone, pointed riveted doorway, runes).
+
+**FIRST LOOK IN GAME (the user: "Approve automatic run with screen shots for reference", 2026-10-18 ~15:10).** Unattended, on a PRIVATE Xvfb display `:97` (Mesa llvmpipe, `-force-glcore`), a null PulseAudio sink, fake HOME, through `heavy.sh 10G` (margin 4). The user's ADMIN (renamed in Gale to **"Valtima - Admin"**, 78 mods; it still runs rc.4 `888e2d4c`) was too big for the 15 GB free, so a LEAN profile `~/valheim-testbed/profiles/hall-look`: base-profile + JsonDotNET + the candidate + Jewelcrafting 2.0.11, Backpacks 1.3.10, BowsBeforeHoes 2.0.2 copied from ADMIN (read only), + AzuEPI 2.6.3 for the "azu" pass. Throwaway character and world `HallTest`. The driver is a scratch BepInEx plugin (`scratchpad/halllook/`: `Plugin.cs`, `run.sh`; never shipped): pass 1 "azu" wears a kit under AzuEPI and logs out; pass 2 "hall" loads the same character without AzuEPI and runs migration, `vikingos_slotstest all`, right-click equips, drops, glow, arrangements, the look, real Alt+Z and P key presses (xdotool), the pages, Wardrobe, a Loadout, a relog and the unpack, with 42 screenshots (Unity capture + X11 grab). Shots were sent to the user.
+- **Passed in game:** AzuEPI seen and stepped around (no rows); migration of every piece worn under AzuEPI into its own slot, still worn (incl. BBH's quiver), unworn pieces left in the bag; `slotstest all` 30/30; right-click wears helm/chest/legs/cape/belt/Wishbone/Demister into their slots; a mead on quick slot 1, real Alt+Z drinks it; the helm socket refuses a mead and nothing is lost; drop on the figure swaps helms; real P opens the window; Wardrobe Hide/Clear; Loadout keep/strip/wear (9 -> 9 worn, 96 -> 96 items); belt + Wishbone + Demister with all three effects; a relog keeps every item and its worn state; unpack empties the rows with nothing lost (worn 11 -> 11). The backpack (Backpacks opened its own panel) and the trinket are worn in their sockets on the shots. Zero exceptions in both passes.
+- **Three bugs found on the shots and FIXED:** (1) the oak frame was invisible: `NewImage(null sprite, raycast)` gives the click-catcher alpha 0 and `ApplyLook` never restored it (`_bg.color = Color.white`); (2) Stats/Wardrobe/Loadouts text ran vertically: callers pass `-0f` for "to the right edge" and `-0f < 0f` is false (`HallPage.Text` now `w <= 0f`); (3) inside the inventory the panel sat ON vanilla's crafting panel (right side): `PlaceClear` now centres it in the gap between `m_player` and `m_crafting` at build time, before the layout engine captures its baseline, shrinking to fit; with no gap the old right-hand default stays. Re-checked in pass 2 of the rerun: all three fixed.
+- **Remaining FAILs are the driver's, not Hall of Arms':** vanilla moves dragged/swapped items as COPIES (`MoveItemToThis`), so the driver's held references went stale (helm drop, cape drag-out; the driver now looks items up again, not yet re-run); trinket and backpack checks ran before their equip landed (the shots show them worn).
+- **Not exercised:** Jewelcrafting rings/necklaces (the driver's ObjectDB scan found no `JC_*Ring*`/`JC_*Necklace*` items though JC 2.0.11 loaded and its adapter bound "neck on, ring on"; cause unknown); F10 moving a socket; two players (the Wardrobe look and wisp seen by others); the Norse skin over AzuEPI (the AzuEPI pass's inventory shot was taken during the arrival cutscene).
+- **Environment notes:** a new world on software GL took >15 min to place locations (the world now exists in the profile); the inventory closes during a new character's arrival cutscene (`InCutscene`), not by us; armour equips go through Valheim's timed action queue (`Player.m_actionQueue`), so checks must wait for it.
+
 **Next:**
-1. The checkpoints in the plan, starting with CP1, the engine core (`HallOfArms/Engine/`).
-2. Still open: row O, whether the Norse look is Hall of Arms' public look (★) or for every window.
+1. **The user's own look** in their real game (the shots are from software rendering at 1920x1080): F10 the panel, Jewelcrafting rings, a second player. ADMIN itself keeps AzuEPI, so there only the Norse skin-over-AzuEPI shows.
+2. **Tell the VALtima peer (valtimaonline-d4, not running at 2026-10-18 ~14:30) the VikingSlots contract:**
+   - `RegisterSlot(owner, key, label, string[] prefabs, "holder"|"gear", anatomy, rune)`, found through GUID `wubarrk.VikingOS`;
+   - for the spellbook: `RegisterSlot("VALtimaOnline","valtima.spellbook","Spellbook",new[]{"VM_Spellbook"},"holder","Satchel","ᚨ")`.
+3. Still open: row O, whether the Norse look is Hall of Arms' public look (★) or for every window.
+4. Still open: screenshots on the store pages need public hosting (the stores cannot show files from the zip); asked, not answered.
+5. After the user uploads 0.11.0: confirm with the Hexium package-metrics API and Thunderstore's experimental API (zip md5 / inner DLL md5), and remind them to deprecate `VikingOS_BETA` on Thunderstore.
+6. A deploy to ADMIN ("Valtima - Admin", still rc.4 `888e2d4c`, with AzuEPI) needs the user's go, Valheim closed and the md5 checked. There, AzuEPI stays, so only the Norse skin over AzuEPI shows, and that has never been seen yet.
+7. The private-display rig (`~/valheim-testbed/profiles/hall-look`; the driver was in the session scratchpad, now copied to `~/valheim-testbed/hall-look-driver/`) can re-run a look with the user's say-so.
 
 ## 2026-10-13: two fixes from the user's screencast and screenshots, then FOLDED as Hexium `0.10.0-rc.2`. NOT deployed, NOT seen in a game window.
 

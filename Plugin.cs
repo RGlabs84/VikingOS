@@ -20,7 +20,7 @@ namespace BarrkUI
         // server on either side of that change do not recognise each other at all.
         public const string PluginGUID = "wubarrk.VikingOS";
         public const string PluginName = "VikingOS";
-        public const string PluginVersion = "0.10.0";
+        public const string PluginVersion = "0.11.0";
 
         private readonly Harmony _harmony = new Harmony(PluginGUID);
 
@@ -76,7 +76,15 @@ namespace BarrkUI
 
             // The UO-art minimap picture: a postfix on Minimap.UpdateMap that swaps the map material's texture. Client-only,
             // like the rest of this list, and it does nothing unless the UO Art Skin is on.
-            typeof(Skin.MinimapSkin)
+            typeof(Skin.MinimapSkin),
+
+            // Hall of Arms: the slot rows after the bag, and the hooks that keep anything from landing in them by accident. Each patch
+            // passes straight through unless the engine governs the inventory (off with AzuEPI installed).
+            typeof(HallOfArms.ArmsPatches),
+            typeof(HallOfArms.ExtraUtility),
+            typeof(HallOfArms.HallOfArmsPanel),
+            typeof(HallOfArms.Wardrobe),
+            typeof(HallOfArms.QuickBar)
         };
 
         public static Plugin Instance;
@@ -185,6 +193,11 @@ namespace BarrkUI
             // Moongate pins discovery and registration for both map and minimap
             Skin.MoongatePins.Tick();
 
+            // Hall of Arms: keeps every gear cell worn and every worn item in its cell (cheap unless the inventory changed).
+            HallOfArms.ArmsEngine.Tick();
+            HallOfArms.QuickSlots.Tick();
+            HallOfArms.HallOfArmsWindow.Tick();
+
             // The server's chat switch gates the chat half and nothing else - the layout engine is not
             // the server's business and never asks it anything.
             if (ChatOverhaul.ChatFeatures.Enabled)
@@ -214,6 +227,11 @@ namespace BarrkUI
 
             // AFTER the engine: the box it has settled on is the box the paperdoll skin fits to.
             Skin.PaperdollSkin.LateUpdate();
+
+            // Hall of Arms: puts the slot cells into their sockets and keeps the panel current (only with the Hall of Arms engine on).
+            HallOfArms.HallOfArmsPanel.LateUpdate();
+            HallOfArms.AzuNorseSkin.LateUpdate();
+            HallOfArms.QuickBar.LateUpdate();
         }
 
         private void OnGUI()

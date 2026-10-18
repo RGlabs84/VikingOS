@@ -1,5 +1,20 @@
 # Changelog — VikingOS
 
+## [0.11.0]
+
+### ✨ Added
+- **Hall of Arms: your gear gets its own slots.** Three rows after your bag hold what you wear — helm, chest, legs, cape, utility, trinket, the Wishbone and the Wisplight — and a pouch of three quick slots on **Alt+Z**, **Alt+X** and **Alt+C**. Worn gear leaves your bag: right-click a helmet and it goes to its slot, drag it out and it comes off. The panel beside your inventory shows your character standing in a carved stave-church doorway with every slot laid out round them, the way Ultima Online's paperdoll did it, in oak, iron and runes. **P** opens it on its own, away from the inventory.
+- **Drop it on yourself.** Carry an item onto your figure and it goes to its slot; a weapon goes into your hand. While you carry something, the slots that take it glow and the rest dim; an empty slot shows a faint outline of what goes there.
+- **The Wishbone and the Wisplight, worn together** with whatever is in your Utility slot, a Megingjord included.
+- **Jewelcrafting, Backpacks and BowsBeforeHoes get their slots:** Neck and Finger, Backpack, Quiver. Each mod still equips its own items and draws them itself; Hall of Arms gives them a home. Jewelcrafting's own Ring Slot and Necklace Slot settings are honoured.
+- **Rune stones on the panel:** ᛚ your quest journal, ᚲ skills, ᛊ everything your gear gives you (armour, carry weight, movement, eitr, every resistance and weakness), ᚹ **Wardrobe** — wear one item, show another, or hide your helm or cape; everyone sees the look — and ᛚ **Loadouts**, five sets of gear you can keep and put back on in one click.
+- **Every slot can be moved in F10,** like any other part of the screen, and each of the three arrangements (UO Body, Strip, Grid) keeps its own moves. The pouch on the HUD moves too.
+- **Coming from AzuExtendedPlayerInventory:** the first time Hall of Arms sees your character, the gear you wore there moves into its slots. Nothing is dropped, nothing is lost, and every move is in the log. With AzuEPI still installed, VikingOS stays out of its way and only dresses its panel in the Norse look.
+- **Art update:** the Hall of Arms panel wears the leather frame in a world running VALtimaOnline.
+- `vikingos_slotstest` checks the slots (on throwaway inventories, never yours); `vikingos_slots_unpack` empties them into your bag before you remove VikingOS.
+
+> ⚠️ **Versions must match.** A server on `0.10.0` will not accept a client on `0.11.0`. Update the server and its players together.
+
 ## [0.10.0-rc.4] — Release candidate
 
 ### 🩹 Fixes

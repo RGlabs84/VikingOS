@@ -1,27 +1,25 @@
 #!/usr/bin/env python3
-"""Fold the VikingOS release packages: one for Hexium, one for Thunderstore.
+"""Fold the VikingOS release package.
 
-WHY THERE ARE TWO PACKAGES (decided with the user, 2026-10-11)
-  * Hexium accepts a pre-release version string, so its manifest says "0.10.0-beta.1" (or "0.10.0-rc.1" for a
-    release candidate, 2026-10-11: "target 0.10.rc1"). The number after the tag is required; it counts the
-    Hexium submissions of one release at that stage (beta.1, beta.2, ..., rc.1, rc.2, ...), and "rc" sorts after
-    "beta", so semver puts rc.1 above every beta. Thunderstore accepts only Major.Minor.Patch, so its manifest
-    must NEVER carry a "-beta" or "-rc" suffix.
+THE RULE (the user, 2026-10-18): "for releases going forward, they are all both, as in one package that works for
+both, the only time anything would be hexium only is RCs and alpha's beta's"
+  * A RELEASE (manifest version plain Major.Minor.Patch, e.g. "0.11.0") is ONE zip, uploaded unchanged to
+    Hexium AND Thunderstore: HexiumDist/VikingOS-v<ver>.zip. It must pass both stores' rules, so it is checked
+    against the stricter of each (plain version, a Thunderstore-safe name, description <= 250 characters,
+    a 256x256 icon, dependencies that exist on both).
+  * A PRE-RELEASE ("0.12.0-alpha.1", "-beta.1", "-rc.1") is Hexium-only - Thunderstore accepts only
+    Major.Minor.Patch: HexiumDist/VikingOS-v<ver>-<tag>.N-hexium.zip. The number after the tag is required.
   * The plugin's own version (Plugin.PluginVersion: what BepInEx and the version handshake see) stays plain
-    Major.Minor.Patch, "0.10.0". The pre-release tag lives in the Hexium manifest only.
-  * The Hexium listing is named "VikingOS" (the beta status lives in the README and the version suffix).
-    The Thunderstore listing stays "VikingOS_BETA": a published package's name is its identity and cannot
-    be changed, and renaming would be a second listing.
-  * Everything else (README, CHANGELOG, LICENSE, icon, the DLL) is shared and read from HexiumDist/.
+    Major.Minor.Patch; a pre-release tag lives in the manifest only.
+  * The package is named "VikingOS" everywhere. The old Thunderstore listing "VikingOS_BETA" (last 0.10.0, its
+    files in ThunderstoreDist/) is frozen: a published name cannot change, so 0.11.0 starts the listing
+    "Wubarrk-VikingOS" on Thunderstore and VikingOS_BETA is deprecated by hand on the site.
 
 LAYOUT
-    HexiumDist/manifest.json         the Hexium manifest      -> HexiumDist/VikingOS-v<ver>-<beta|rc>.N-hexium.zip
-    ThunderstoreDist/manifest.json   the Thunderstore manifest -> ThunderstoreDist/VikingOS-v<ver>-thunderstore.zip
-    HexiumDist/{README,CHANGELOG,LICENSE}.md, icon.png, plugins/VikingOS.dll   shared by both
+    HexiumDist/manifest.json, {README,CHANGELOG,LICENSE}.md, icon.png, plugins/VikingOS.dll  -> the zip
 
 USAGE
-    python3 fold-packages.py                     build whichever zips do not exist yet, verify them
-    python3 fold-packages.py --only hexium       just one store (--only thunderstore)
+    python3 fold-packages.py                     build the zip if it does not exist yet, verify it
     python3 fold-packages.py --out-dir DIR       write to DIR instead (trial builds; nothing in the repo moves)
     python3 fold-packages.py --force             rebuild a zip that exists
 
@@ -29,8 +27,7 @@ A zip that exists is left alone unless --force: an uploaded version is frozen, a
 same version number is how two different files end up carrying one name. Change anything that ships and
 bump the version instead.
 
-The fold is deterministic (fixed timestamps and attributes), so the same inputs give the same bytes; the
-0.10.0 Thunderstore package was checked against the live download that way.
+The fold is deterministic (fixed timestamps and attributes), so the same inputs give the same bytes.
 """
 import hashlib
 import json
@@ -41,13 +38,12 @@ import zipfile
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 HEX = os.path.join(ROOT, "HexiumDist")
-TS = os.path.join(ROOT, "ThunderstoreDist")
 BUILT_DLL = os.path.join(ROOT, "bin", "Release", "net48", "VikingOS.dll")
 
 ENTRIES = ["manifest.json", "README.md", "CHANGELOG.md", "LICENSE.md", "icon.png", "plugins/VikingOS.dll"]
-HEXIUM_NAME = "VikingOS"
-THUNDERSTORE_NAME = "VikingOS_BETA"
-MAX_DESCRIPTION = 250
+NAME = "VikingOS"
+MAX_DESCRIPTION = 250   # Thunderstore's limit
+PRE_RELEASE = r"-(alpha|beta|rc)\.[1-9][0-9]*"
 
 
 def md5(data):
@@ -69,7 +65,7 @@ def code_versions():
     return (csproj.group(1) if csproj else None, plugin.group(1) if plugin else None)
 
 
-def validate(stores):
+def validate():
     errors, notes = [], []
 
     def need(ok, message):
@@ -91,36 +87,21 @@ def validate(stores):
         need(md5(read(staged)) == md5(read(BUILT_DLL)),
              "HexiumDist/plugins/VikingOS.dll is not the DLL in bin/Release/net48 (stale staging copy)")
 
-    manifests = {}
-    if "hexium" in stores:
-        m = manifests["hexium"] = manifest(os.path.join(HEX, "manifest.json"))
-        need(m.get("name") == HEXIUM_NAME, f"Hexium manifest name is {m.get('name')!r}, expected {HEXIUM_NAME!r}")
-        need(re.fullmatch(re.escape(version or "") + r"-(beta|rc)\.[1-9][0-9]*", m.get("version_number") or "") is not None,
-             f"Hexium manifest version is {m.get('version_number')!r}, expected {version}-beta.N or {version}-rc.N: the "
-             f"numbers before the tag must equal the plugin version ({version}) and N is a whole number from 1 "
-             f"({version}-rc.1, not {version}-rc and not {version}-rc1)")
-    if "thunderstore" in stores:
-        m = manifests["thunderstore"] = manifest(os.path.join(TS, "manifest.json"))
-        need(m.get("name") == THUNDERSTORE_NAME,
-             f"Thunderstore manifest name is {m.get('name')!r}, expected {THUNDERSTORE_NAME!r}")
-        need(re.fullmatch(r"\d+\.\d+\.\d+", m.get("version_number") or "") is not None,
-             f"Thunderstore manifest version {m.get('version_number')!r} must be plain Major.Minor.Patch - "
-             "no '-beta': only Hexium accepts a suffix")
-        need(m.get("version_number") == version,
-             f"Thunderstore manifest version is {m.get('version_number')!r}, expected {version!r}")
-
-    for store, m in manifests.items():
-        need(len(m.get("description", "")) <= MAX_DESCRIPTION, f"{store} description is over {MAX_DESCRIPTION} characters")
-        need(bool(m.get("dependencies")), f"{store} manifest lists no dependencies")
-
-    if len(manifests) == 2:
-        a, b = manifests["hexium"], manifests["thunderstore"]
-        need(a.get("description") == b.get("description"), "the two manifests carry different descriptions")
-        if a.get("dependencies") != b.get("dependencies"):
-            notes.append("the two manifests list different dependencies (fine only while Thunderstore is an "
-                         "already-published version)")
-
-    return version, manifests, errors, notes
+    m = manifest(os.path.join(HEX, "manifest.json"))
+    v = m.get("version_number") or ""
+    need(m.get("name") == NAME, f"manifest name is {m.get('name')!r}, expected {NAME!r}")
+    need(re.fullmatch(re.escape(version or "") + "(" + PRE_RELEASE + ")?", v) is not None,
+         f"manifest version is {v!r}, expected {version} (a release) or {version}-alpha.N / -beta.N / -rc.N "
+         f"(a Hexium-only pre-release; the numbers must equal the plugin version and N is a whole number from 1)")
+    need(len(m.get("description", "")) <= MAX_DESCRIPTION, f"description is over {MAX_DESCRIPTION} characters")
+    need(bool(m.get("dependencies")), "manifest lists no dependencies")
+    need(re.fullmatch(r"[A-Za-z0-9_]+", m.get("name") or "") is not None, "name may only hold letters, digits and _")
+    icon = read(os.path.join(HEX, "icon.png")) if os.path.isfile(os.path.join(HEX, "icon.png")) else b""
+    need(icon[:8] == b"\x89PNG\r\n\x1a\n" and icon[16:24] == (256).to_bytes(4, "big") * 2, "icon.png must be a 256x256 PNG")
+    release = re.fullmatch(r"\d+\.\d+\.\d+", v) is not None
+    notes.append("RELEASE: one zip for Hexium AND Thunderstore" if release
+                 else "PRE-RELEASE: Hexium only (Thunderstore takes plain Major.Minor.Patch only)")
+    return version, m, release, errors, notes
 
 
 def fold(manifest_path, out_path):
@@ -154,20 +135,12 @@ def describe(path):
 
 def main(argv):
     force = "--force" in argv
-    stores = ["hexium", "thunderstore"]
     out_dir = None
-
-    if "--only" in argv:
-        stores = [argv[argv.index("--only") + 1]]
     if "--out-dir" in argv:
         out_dir = os.path.abspath(argv[argv.index("--out-dir") + 1])
         os.makedirs(out_dir, exist_ok=True)
 
-    if any(s not in ("hexium", "thunderstore") for s in stores):
-        print("--only takes 'hexium' or 'thunderstore'")
-        return 2
-
-    version, manifests, errors, notes = validate(stores)
+    version, m, release, errors, notes = validate()
     for note in notes:
         print("note:", note)
     if errors:
@@ -176,26 +149,19 @@ def main(argv):
             print("  -", e)
         return 1
 
-    plan = {
-        "hexium": (os.path.join(HEX, "manifest.json"),
-                   os.path.join(out_dir or HEX, f"VikingOS-v{manifests['hexium']['version_number']}-hexium.zip")
-                   if "hexium" in manifests else None),
-        "thunderstore": (os.path.join(TS, "manifest.json"),
-                         os.path.join(out_dir or TS, f"VikingOS-v{manifests['thunderstore']['version_number']}-thunderstore.zip")
-                         if "thunderstore" in manifests else None),
-    }
-
-    for store in stores:
-        manifest_path, out_path = plan[store]
-        print(f"{store}:")
-        if os.path.exists(out_path) and not force:
-            print(f"    {os.path.relpath(out_path, ROOT)} already exists - left alone (--force to rebuild; "
-                  "an uploaded version is frozen, bump the version instead)")
-            continue
-        fold(manifest_path, out_path)
+    v = m["version_number"]
+    out_path = os.path.join(out_dir or HEX, f"{NAME}-v{v}.zip" if release else f"{NAME}-v{v}-hexium.zip")
+    if os.path.exists(out_path) and not force:
+        print(f"    {os.path.relpath(out_path, ROOT)} already exists - left alone (--force to rebuild; "
+              "an uploaded version is frozen, bump the version instead)")
+    else:
+        fold(os.path.join(HEX, "manifest.json"), out_path)
         describe(out_path)
 
-    print("Upload the -hexium zip to Hexium and the -thunderstore zip to Thunderstore. Never the other way round.")
+    if release:
+        print("Upload this same zip to Hexium AND Thunderstore (Thunderstore listing: Wubarrk-VikingOS).")
+    else:
+        print("Pre-release: upload to Hexium only.")
     return 0
 
 

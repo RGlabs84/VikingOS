@@ -1,6 +1,6 @@
 {
     "name": "VikingOS",
-    "version_number": "0.10.0-rc.4",
+    "version_number": "0.11.0",
     "website_url": "https://live.ravenirongames.com/",
     "description": "Rebuild Valheim's interface. Move, resize and rotate any HUD, inventory or chat element in a live edit mode, saved in resolution-independent units. Plus chat that keeps your capitals, Always Shout, drag-and-drop item sharing and GIF search.",
     "dependencies": [

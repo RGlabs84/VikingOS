@@ -105,6 +105,19 @@ namespace BarrkUI.Configuration
         // own look stays.
         internal static ConfigEntry<Skin.UoArtSkinMode> uoArtSkin;
 
+        // Hall of Arms: VikingOS's own equipment slots (HallOfArms/). Auto = on unless AzuExtendedPlayerInventory is installed.
+        internal static ConfigEntry<HallOfArms.ArmsEngineMode> hallOfArmsEngine;
+        internal static ConfigEntry<bool> hallOfArmsExtraUtility;
+        internal static ConfigEntry<KeyboardShortcut>[] hallOfArmsQuickKeys;
+        internal static ConfigEntry<bool> hallOfArmsPanel;
+        internal static ConfigEntry<HallOfArms.ArmsPreset> hallOfArmsArrangement;
+        internal static ConfigEntry<HallOfArms.HallLook> hallOfArmsLook;
+        internal static ConfigEntry<float> hallOfArmsScale;
+        internal static ConfigEntry<bool> hallOfArmsGlow;
+        internal static ConfigEntry<bool> hallOfArmsOutlines;
+        internal static ConfigEntry<bool> hallOfArmsDressOnDrop;
+        internal static ConfigEntry<KeyboardShortcut> hallOfArmsKey;
+
         // ---- 3 - Theme Colours -------------------------------------------------------------------------
         //
         // Client-only, deliberately unsynced - a server has no business dictating another player's colours.
@@ -631,6 +644,39 @@ namespace BarrkUI.Configuration
 
             questJournalKey = BindLocal(config, "9 - Compatibility", "Quest Journal Key", new KeyboardShortcut(KeyCode.J),
                 "Opens and closes the quest journal while VikingOS is drawing the VALtima quest windows. In the journal, tick a quest to pin it to the screen. VALtimaOnline's own journal key (L unless it has been changed) opens it too, so nobody who learned that one is left without. Applies live.");
+
+            // ---- 10 - Hall of Arms ----------------------------------------------------------------------
+
+            hallOfArmsEngine = BindLocal(config, "10 - Hall of Arms", "Slots", HallOfArms.ArmsEngineMode.Auto,
+                "Hall of Arms gives your equipment its own slots: three rows after your bag that hold what you wear (helm, chest, legs, cape, utility, trinket, and the slots of Jewelcrafting, Backpacks and BowsBeforeHoes when they are installed) plus three quick slots. Auto turns it on unless AzuExtendedPlayerInventory is installed; then VikingOS stays out of its way and only skins its panel. Off empties the rows into your bag (gear stays worn) and gives the inventory back to vanilla. Before removing VikingOS, set this to Off or type vikingos_slots_unpack, or Valheim will drop whatever is still in the rows at your feet.");
+
+            hallOfArmsExtraUtility = BindLocal(config, "10 - Hall of Arms", "Wishbone and Demister Slots", true,
+                "The Wishbone and the Demister (Wisplight) get slots of their own, so both can be worn alongside whatever is in the Utility slot (a Megingjord, say). Off: they are plain Utility items again, one at a time, as in vanilla.");
+
+            hallOfArmsQuickKeys = new ConfigEntry<KeyboardShortcut>[3];
+            KeyCode[] quickDefaults = { KeyCode.Z, KeyCode.X, KeyCode.C };
+            for (int i = 0; i < hallOfArmsQuickKeys.Length; i++)
+            {
+                hallOfArmsQuickKeys[i] = BindLocal(config, "10 - Hall of Arms", $"Quick Slot {i + 1} Key", new KeyboardShortcut(quickDefaults[i], KeyCode.LeftAlt),
+                    $"Uses whatever is in quick slot {i + 1} of the Hall of Arms pouch (drink the mead, eat the food, take up the tool), the way the hotbar keys use the bag's top row.");
+            }
+
+            hallOfArmsPanel = BindLocal(config, "10 - Hall of Arms", "Show Panel", true,
+                "The Hall of Arms panel beside your inventory: your figure in a carved doorway, every slot round it, the pouch, the rune stones. Off hides the panel (the slots still work; their cells then show nowhere, so keep it on unless you are testing).");
+            hallOfArmsArrangement = BindLocal(config, "10 - Hall of Arms", "Arrangement", HallOfArms.ArmsPreset.UoBody,
+                "Where the slots sit. UoBody: in two columns either side of your figure, the way Ultima Online's paperdoll does it. Strip: in a column of wells on the right. Grid: in three columns to the left. Each arrangement keeps its own socket moves from the layout editor (F10).");
+            hallOfArmsLook = BindLocal(config, "10 - Hall of Arms", "Look", HallOfArms.HallLook.Auto,
+                "Norse: carved oak, iron bands, runes. Leather: the VALtima leather and brass (only where VALtima's art is installed). Auto: Leather in VALtima, Norse everywhere else.");
+            hallOfArmsScale = BindLocalRanged(config, "10 - Hall of Arms", "Panel Scale", 0.85f,
+                "The panel's size. The layout editor (F10) can move and scale it further, and remembers that per resolution.", 0.4f, 1.6f);
+            hallOfArmsGlow = BindLocal(config, "10 - Hall of Arms", "Drag Glow", true,
+                "While you carry an item, the sockets that take it glow and the rest dim.");
+            hallOfArmsOutlines = BindLocal(config, "10 - Hall of Arms", "Empty Slot Outlines", true,
+                "An empty socket shows a faint outline of what goes there.");
+            hallOfArmsDressOnDrop = BindLocal(config, "10 - Hall of Arms", "Dress On Drop", true,
+                "Drop an item on your figure and it goes to its slot (a weapon goes into your hand).");
+            hallOfArmsKey = BindLocal(config, "10 - Hall of Arms", "Hall of Arms Key", new KeyboardShortcut(KeyCode.P),
+                "Opens the Hall of Arms on its own, away from the inventory, to look at and change what you wear.");
 
             // ---- 99 - Debug ----------------------------------------------------------------------------
 

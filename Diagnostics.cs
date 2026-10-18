@@ -270,6 +270,38 @@ namespace BarrkUI
                         ChatOverhaul.GifCheck.Run(line => args.Context.AddString(line), send);
                     });
 
+                // Hall of Arms. 'status' reads only; 'cells' and 'guards' work on throwaway inventories, never yours. Body: HallOfArms/Engine/SlotsTest.cs.
+                new Terminal.ConsoleCommand("vikingos_slotstest",
+                    "[status|cells|guards|migrate|all] - VikingOS:Hall of Arms slots - what is where, and the self-tests (on throwaway inventories)",
+                    delegate (Terminal.ConsoleEventArgs args)
+                    {
+                        try
+                        {
+                            HallOfArms.SlotsTest.Run(line => args.Context.AddString(line), args.Args.Length > 1 ? args.Args[1] : "status");
+                        }
+                        catch (Exception ex)
+                        {
+                            args.Context.AddString("vikingos_slotstest failed: " + ex.Message);
+                            Log.LogError(ex.ToString());
+                        }
+                    });
+
+                // Moves items, so its own command: turns Hall of Arms off and empties its rows into the bag. Run before removing VikingOS.
+                new Terminal.ConsoleCommand("vikingos_slots_unpack",
+                    "VikingOS:turn Hall of Arms off and move everything in its rows into your bag (gear stays worn) - run before removing VikingOS",
+                    delegate (Terminal.ConsoleEventArgs args)
+                    {
+                        try
+                        {
+                            HallOfArms.SlotsTest.Unpack(line => args.Context.AddString(line));
+                        }
+                        catch (Exception ex)
+                        {
+                            args.Context.AddString("vikingos_slots_unpack failed: " + ex.Message);
+                            Log.LogError(ex.ToString());
+                        }
+                    });
+
                 // The VALtima quest windows: is the facade found, what does it say, does the reader understand it. Reads only.
                 new Terminal.ConsoleCommand("vikingos_questcheck",
                     "VikingOS:check the VALtima quest windows (facade found, journal and dialog readable, the reader's offline self-test)",
