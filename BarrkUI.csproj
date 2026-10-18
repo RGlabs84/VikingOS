@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
@@ -18,7 +18,7 @@
          constants in lockstep yields a silently empty emoji library. -->
     <RootNamespace>BarrkUI</RootNamespace>
     <Description>VikingOS - rebuild Valheim's interface. Move, resize and rotate any UI element, plus chat fixes and item sharing.</Description>
-    <Version>0.9.6</Version>
+    <Version>0.10.0</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <LangVersion>latest</LangVersion>
     <NoWarn>CS8632</NoWarn>
@@ -30,11 +30,14 @@
        explicitly or the build tries to compile someone else's mod. -->
   <ItemGroup>
     <Compile Remove="compat-against\**\*.cs" />
+    <Compile Remove="HELPER\**\*.cs" />
   </ItemGroup>
 
-  <!-- The embedded emoji library: the full Twemoji static set (CC-BY 4.0, ~3,800 PNGs at 72px), a
-       curated Noto animated set transcoded to ~64px GIFs by our own codec (Apache 2.0 upstream), and the
-       gemoji-derived shortcode map. Embedded in the DLL by explicit decision - every client has the
+  <!-- The embedded emoji library: the full Twemoji v15.1.0 static set (CC-BY 4.0, 3,838 PNGs at 72px,
+       byte-identical to jdecked/twemoji), a curated Noto Emoji Animation set (CC-BY 4.0 - not Apache)
+       transcoded to ~64px GIFs by our own codec, the gemoji-derived shortcode map (MIT) and six original
+       Viking GIFs. The credit lives in HexiumDist/LICENSE.md and the README's Credits section: change
+       the set, change the notice. Embedded in the DLL by explicit decision - every client has the
        whole library with zero downloads, zero setup and zero server involvement. -->
   <ItemGroup>
     <EmbeddedResource Include="EmojiAssets\twemoji\*.png" />
@@ -42,11 +45,11 @@
     <EmbeddedResource Include="EmojiAssets\emojimap.txt" />
   </ItemGroup>
 
-  <!-- The shipped Wonderland layout: a complete screen saved in game as an ordinary preset and embedded
-       whole. This glob may legitimately match NOTHING - the main-menu prompt and the extraction both
-       stand down when the resource is absent, so the mechanism ships dormant until the layout file
-       exists. Dropping Presets/Wonderland.json here and rebuilding is the entire launch procedure.
-       See Layout/WonderlandLayout.cs. -->
+  <!-- The shipped layouts (Wonderland, VALtima Online): each a complete screen saved in game as an ordinary
+       preset and embedded whole. This glob may legitimately match NOTHING - the main-menu prompt and the
+       extraction both stand down when a resource is absent, so each mechanism ships dormant until its layout
+       file exists. Dropping Presets/Wonderland.json or 'Presets/VALtima Online.json' here (the name the in-game save gives it) and rebuilding is the
+       launch procedure for each. See Layout/ShippedLayout.cs. -->
   <ItemGroup>
     <EmbeddedResource Include="Presets\*.json" />
   </ItemGroup>
@@ -122,6 +125,11 @@
       <HintPath>..\libs-Tools\UnityEngine.UI.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <!-- TextMeshPro: AzuEPI's name on the paperdoll plaque is a TMP text, and the plaque title is one too (Skin/PaperdollSkin.cs). -->
+    <Reference Include="Unity.TextMeshPro">
+      <HintPath>..\libs-Tools\Unity.TextMeshPro.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="UnityEngine.UIModule">
       <HintPath>..\libs-Tools\UnityEngine.UIModule.dll</HintPath>
       <Private>false</Private>
@@ -144,6 +152,13 @@
     </Reference>
     <Reference Include="UnityEngine.ImageConversionModule">
       <HintPath>..\libs-Tools\UnityEngine.ImageConversionModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- GIF search (Chat/GifHttp.cs): the player's own client talks to KLIPY, so this is the first outbound
+         HTTP the mod does. UnityWebRequest rather than HttpClient: it rides the platform's own TLS and
+         certificate store, which Mono's System.Net does not reliably do on Linux. -->
+    <Reference Include="UnityEngine.UnityWebRequestModule">
+      <HintPath>..\libs-Tools\UnityEngine.UnityWebRequestModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="Unity.TextMeshPro">

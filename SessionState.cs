@@ -133,6 +133,14 @@ namespace BarrkUI
                 // textures.
                 ChatOverhaul.ItemShareCache.Clear();
 
+                // Shared GIFs: the addresses cached for the chat lines, any pictures still in memory, and
+                // anything half-searched. Nothing here belongs to the next world.
+                ChatOverhaul.GifShareCache.Clear();
+                ChatOverhaul.GifMedia.Clear();
+                ChatOverhaul.GifSearch.Reset();
+                ChatOverhaul.GifPeek.Clear();
+                ChatOverhaul.GifShareRpc.ResetSession();
+
                 // The baked icon atlas resolves prefab+variant against the same ObjectDB - a different
                 // world's mod list can put different art under the same name.
                 ChatOverhaul.ItemIconSprites.Clear();
@@ -159,6 +167,14 @@ namespace BarrkUI
                 // there, and clearing local state is exactly what a disconnect looks like from here.
                 Trading.TradeRpc.ResetSession();
                 Trading.TradeWindow.ResetSession();
+
+                // The quest windows hand the quest UI back to VALtimaOnline and let go of the cursor and the input they held.
+                Quests.QuestWindows.ResetSession();
+
+                // Restore skinned paperdoll elements and reset minimap interaction/moongate session pins
+                Skin.PaperdollSkin.Restore();
+                Skin.MinimapSkin.ResetSession();
+                Skin.MoongatePins.ResetSession();
 
                 // Critical: a cursor request left standing outlives the window that made it, and UIFocus
                 // replaces GameCamera.UpdateMouseCapture for as long as ANY request is registered - so a

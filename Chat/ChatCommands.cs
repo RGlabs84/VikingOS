@@ -35,6 +35,22 @@ namespace BarrkUI.ChatOverhaul
                 try
                 {
                     string typed = __instance.m_input != null ? __instance.m_input.text : null;
+
+                    // A shortcode typed in full but never closed - ":smile" and Enter - closes itself here,
+                    // BEFORE vanilla reads the line: Chat.InputText (decompile 34533) starts with
+                    // `string text = m_input.text`, so writing the field back is enough, and SendInput's
+                    // history push after InputText returns records the closed form too. Gated on the
+                    // server's chat switch like the strip that would have offered the emoji.
+                    if (typed != null && ChatFeatures.Enabled)
+                    {
+                        string closed = EmojiPicker.CloseTypedShortcodes(typed);
+                        if (!ReferenceEquals(closed, typed))
+                        {
+                            __instance.m_input.text = closed;
+                            typed = closed;
+                        }
+                    }
+
                     return !TryHandle(typed);
                 }
                 catch (Exception ex)
@@ -64,6 +80,10 @@ namespace BarrkUI.ChatOverhaul
             }
 
             if (!ChatFeatures.Enabled) return false;
+
+            // GIF search: Enter on "/gif some words" sends the first result, or runs the search if there
+            // is nothing to send yet. Always claimed - a /gif line is never a chat message.
+            if (verb == "gif") return GifPicker.OnEnter(rest);
 
             return WhisperRpc.TryHandleVerb(verb, rest);
         }

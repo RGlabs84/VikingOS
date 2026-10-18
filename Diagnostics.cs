@@ -154,12 +154,16 @@ namespace BarrkUI
                         args.Context.AddString("  session   : " + SessionState.Describe());
                         args.Context.AddString("  chat      : " + ChatOverhaul.ChatFeatures.Describe());
                         args.Context.AddString($"  shares    : {ChatOverhaul.ItemShareCache.Count} cached this session");
+                        args.Context.AddString($"  gifs      : " + (ChatOverhaul.GifSearch.Configured ? (ChatOverhaul.GifSearch.UsingBuiltInKey ? "API key set (the shared one built into the mod)" : "API key set (your own)") : "no API key") +
+                            $", server {(ChatOverhaul.GifSearch.AllowedByServer ? "allows" : "forbids")} sharing, " +
+                            $"{ChatOverhaul.GifShareCache.Count} shared cached, {ChatOverhaul.GifMedia.Count} loaded (vikingos_gifcheck for a full check)");
                         args.Context.AddString($"  whisper   : " + (ChatOverhaul.WhisperRpc.CanReply
                             ? "/r replies to " + ChatOverhaul.WhisperRpc.LastFromName
                             : "nobody has whispered you yet"));
                         args.Context.AddString($"  trade     : {Trading.TradeRpc.State}" +
                             (Trading.TradeRpc.Busy ? $" with {Trading.TradeRpc.PartnerName}" : string.Empty) +
                             $"   escrow held here: {Trading.TradeEscrow.Count}");
+                        args.Context.AddString($"  quests    : {Quests.QuestWindows.Describe()} (vikingos_questcheck for a full check)");
                     });
 
                 // Layout state is verbose enough to deserve its own command rather than another dozen lines
@@ -256,6 +260,32 @@ namespace BarrkUI
 
                 // The whisper half of the same problem trading had: client-to-client, one tester, nobody to
                 // talk to. Whispers yourself, which the picker and /w will never offer.
+                // GIF search: settings, the checks that need no network, then the ones that do. 'send' also
+                // shares KLIPY's documentation example with yourself through the real path. See Chat/GifCheck.cs.
+                new Terminal.ConsoleCommand("vikingos_gifcheck",
+                    "[send] - VikingOS:check GIF search (settings, address safety, KLIPY reachable, a GIF decodes); 'send' shares a test GIF with yourself",
+                    delegate (Terminal.ConsoleEventArgs args)
+                    {
+                        bool send = args.Args.Length > 1 && args.Args[1].ToLowerInvariant() == "send";
+                        ChatOverhaul.GifCheck.Run(line => args.Context.AddString(line), send);
+                    });
+
+                // The VALtima quest windows: is the facade found, what does it say, does the reader understand it. Reads only.
+                new Terminal.ConsoleCommand("vikingos_questcheck",
+                    "VikingOS:check the VALtima quest windows (facade found, journal and dialog readable, the reader's offline self-test)",
+                    delegate (Terminal.ConsoleEventArgs args)
+                    {
+                        try
+                        {
+                            Quests.QuestCheck.Run(line => args.Context.AddString(line));
+                        }
+                        catch (Exception ex)
+                        {
+                            args.Context.AddString("vikingos_questcheck failed: " + ex.Message);
+                            Log.LogError(ex.ToString());
+                        }
+                    });
+
                 new Terminal.ConsoleCommand("vikingos_whispertest",
                     "VikingOS: whisper yourself and check the whole path - sanitiser, reply target, privacy",
                     delegate (Terminal.ConsoleEventArgs args)
@@ -273,8 +303,8 @@ namespace BarrkUI
 
                 _commandRegistered = true;
                 Health("Console command", true,
-                    "'vikingos_debug', 'vikingos_dumpui', 'vikingos_layout', 'vikingos_tradetest' and " +
-                    "'vikingos_whispertest' registered");
+                    "'vikingos_debug', 'vikingos_dumpui', 'vikingos_layout', 'vikingos_tradetest', " +
+                    "'vikingos_gifcheck', 'vikingos_questcheck' and 'vikingos_whispertest' registered");
             }
             catch (Exception ex)
             {

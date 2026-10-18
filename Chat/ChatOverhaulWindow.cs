@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using BepInEx.Logging;
+using SharedMedia;
 using SharedUI;
 using TMPro;
 using UnityEngine;
@@ -342,6 +344,14 @@ namespace BarrkUI.ChatOverhaul
                 // consumed - the button still receives the click it is being pressed with.
                 TrackChromeClick(chatFocused);
 
+                // THE ONE MOMENT THE INPUT LINE MUST BE ON SCREEN IS THE MOMENT TYPING STARTS. The box's
+                // position is the player's own (layout.json), and a resolution change or a drag that
+                // ended low can leave its bottom band - where the input line lives - past the screen
+                // edge, which the player reads as "you can't see what you're typing". Checked on the
+                // focus EDGE, not per frame: while typing, the box is theirs to move again.
+                if (chatFocused && !_wasChatFocused) RescueOffscreenInput();
+                _wasChatFocused = chatFocused;
+
                 // PlayerPicker counts as "in use" for the same reason the emoji picker does: it is anchored
                 // to the strip, so a strip that vanished while it was open would take it with it - and the
                 // click that opened it is itself what defocuses the chat input.
@@ -350,7 +360,7 @@ namespace BarrkUI.ChatOverhaul
                 // because vanilla hides it on a ten-second timer that only INCOMING messages reset - so the
                 // moment you stopped typing to go and drag it, the thing you were dragging disappeared.
                 // While the editor is open the timer is held down and the box stays put. (0.8.2.)
-                bool inUse = adjusting || ChromeBusy || EmojiPicker.BrowseOpen || PlayerPicker.IsOpen
+                bool inUse = adjusting || ChromeBusy || EmojiPicker.BrowseOpen || PlayerPicker.IsOpen || GifPicker.IsOpen
                              || Layout.LayoutEditor.Active;
 
                 // Only ASK for the cursor while chat is focused or the window is in use (releasing the
@@ -372,11 +382,37 @@ namespace BarrkUI.ChatOverhaul
                     Chat.instance.m_hideTimer = 0f;
                 }
 
+                // The default-to-fixed pass, run whenever the vanilla chat window is VISIBLE, focused or
+                // not - an incoming message shows the box on its ten-second timer, and a box hanging off
+                // the screen then is just as wrong as while typing. First sight this session and any
+                // resolution change re-check; the focus edge above re-checks too. The stamped fit itself
+                // runs in PumpDeferredFit, below, BEFORE DrawDocked measures the box.
+                if (Chat.instance != null && Chat.instance.m_chatWindow != null
+                    && Chat.instance.m_chatWindow.gameObject.activeInHierarchy
+                    && (_rescueScreenW != Screen.width || _rescueScreenH != Screen.height)
+                    && RescueOffscreenInput())
+                {
+                    _rescueScreenW = Screen.width;
+                    _rescueScreenH = Screen.height;
+                }
+
+                // Any owed FitOnScreen pull-back (a ReconcileChatWidth resize, or a rescue stamped
+                // above), run one repaint later so the box is measured at the size the engine has
+                // actually applied. Runs before DrawDocked, so everything docked this pass measures the
+                // corrected box.
+                PumpDeferredFit();
+
                 Configuration.ConfigManager.ApplyTheme();
 
                 // The inventory share box is independent of every chat gate: it belongs to the inventory
                 // screen, opens with it, and is the drop zone that works when there is no chat box up.
                 DrawInventoryShareBox();
+
+                // A freshly shared GIF pops up above the chat window whether or not the chat is showing -
+                // during play it almost never is, which is the whole reason the popup exists.
+                GifPeek.Draw(_addonKnown
+                    ? _frameRect
+                    : new Rect(GiltFrameTheme.S(24f), Screen.height * 0.55f, GiltFrameTheme.S(320f), GiltFrameTheme.S(120f)));
 
                 // Not gated on the inventory any more. The strip used to stay up with the inventory open
                 // because it carried the drop zone; now that the share box does, a strip of chat controls
@@ -386,6 +422,7 @@ namespace BarrkUI.ChatOverhaul
                     // Nothing left holding the pickers open, and no window for them to anchor to.
                     EmojiPicker.CloseBrowse();
                     PlayerPicker.Close();
+                    GifPicker.Close();
 
                     if (Diagnostics.OverlayEnabled) DrawDebugOverlay(chatFocused);
                     return;
@@ -396,6 +433,7 @@ namespace BarrkUI.ChatOverhaul
                 if (chatFocused || ChatWindowFix.Resizing) ChatWindowFix.DrawGrip();
 
                 DrawLinkTooltip();
+                DrawEmoteZoomTooltip();
 
                 if (Diagnostics.OverlayEnabled) DrawDebugOverlay(chatFocused);
             }
@@ -420,9 +458,14 @@ namespace BarrkUI.ChatOverhaul
             _chromePressedUntil = 0f;
             _chromeGraceUntil = 0f;
             _chromeDrawnFrame = -1;
+            _wasChatFocused = false;
+            _fitAfterFrame = -1;
+            _rescueScreenW = 0;
+            _rescueScreenH = 0;
             UIFocus.SetBlocksGameInput(WindowId, false);
             EmojiPicker.CloseBrowse();
             PlayerPicker.Close();
+            GifPicker.Close();
         }
 
         // ---- standing the game down while the pointer is on our chrome --------------------------------
@@ -470,7 +513,7 @@ namespace BarrkUI.ChatOverhaul
                 // on the frame band routinely leaves the rect it started in, and releasing the claim
                 // half-way through would hand the mouse back to the camera in the middle of the drag.
                 bool claim = _movingChat || _movingShare || ChatWindowFix.Resizing || ChromeBusy
-                             || EmojiPicker.BrowseOpen || PlayerPicker.IsOpen
+                             || EmojiPicker.BrowseOpen || PlayerPicker.IsOpen || GifPicker.IsOpen
 
                              // ⚠️ Cursor.visible GATES THE HOVER TEST, AND WITHOUT IT THIS WOULD BE A
                              // DISASTER. Input.mousePosition does not stop reporting while the cursor is
@@ -553,8 +596,14 @@ namespace BarrkUI.ChatOverhaul
             Rect players = PlayerPicker.PanelRect;
             if (players.width > 0f && players.Contains(mouse)) return true;
 
+            Rect gifs = GifPicker.PanelRect;
+            if (gifs.width > 0f && gifs.Contains(mouse)) return true;
+
             Rect trade = Trading.TradeWindow.PanelRect;
-            return trade.width > 0f && trade.Contains(mouse);
+            if (trade.width > 0f && trade.Contains(mouse)) return true;
+
+            Rect quests = Quests.QuestWindows.PanelRect;
+            return quests.width > 0f && quests.Contains(mouse);
         }
 
         // ---- the docked strip -------------------------------------------------------------------------
@@ -583,7 +632,7 @@ namespace BarrkUI.ChatOverhaul
         private const float HStripGap = 6f;
         private const float HStripGrip = 14f;
         private const float ReplyShare = 0.75f;
-        private const float HStripShares = 4f + ReplyShare;
+        private const float HStripShares = 5f + ReplyShare;
 
         // What the five controls and the grip need to be drawn whole - MEASURED, from the widest FIXED
         // label each button can wear, with the style that actually draws it. The old version budgeted
@@ -603,12 +652,14 @@ namespace BarrkUI.ChatOverhaul
                     Mathf.Max(LabelW(GiltFrameTheme.Primary, "Shout: ON"), LabelW(GiltFrameTheme.Button, "Shout: OFF")),
                     Mathf.Max(
                         Mathf.Max(LabelW(GiltFrameTheme.Primary, "☺ Emoji: shown"), LabelW(GiltFrameTheme.Button, "☺ Emoji")),
-                        Mathf.Max(LabelW(GiltFrameTheme.Button, "Whisper"),
-                            Mathf.Max(LabelW(GiltFrameTheme.Button, "↩ Reply") / ReplyShare,
-                                LabelW(GiltFrameTheme.Button, "⇄ Trade")))));
+                        Mathf.Max(
+                            Mathf.Max(LabelW(GiltFrameTheme.Primary, "GIF: shown"), LabelW(GiltFrameTheme.Button, "GIF")),
+                            Mathf.Max(LabelW(GiltFrameTheme.Button, "Whisper"),
+                                Mathf.Max(LabelW(GiltFrameTheme.Button, "↩ Reply") / ReplyShare,
+                                    LabelW(GiltFrameTheme.Button, "⇄ Trade"))))));
 
                 return GiltFrameTheme.S(HStripPad) * 2f + GiltFrameTheme.S(HStripGrip)
-                       + GiltFrameTheme.S(HStripGap) * 5f + unit * HStripShares;
+                       + GiltFrameTheme.S(HStripGap) * 6f + unit * HStripShares;
             }
         }
 
@@ -646,23 +697,6 @@ namespace BarrkUI.ChatOverhaul
             if (ChatWindowFix.TryGetChatGuiRect(out Rect chat))
             {
                 SyncChatWidthToPlacement();
-
-                // The pull-back owed from a ReconcileChatWidth resize, run one repaint later so the box is
-                // measured at the size the engine has actually applied. Repaint events run after LateUpdate;
-                // an input event on the right frameCount can still be looking at last frame's rect. The
-                // gesture guard postpones rather than cancels - the stamp survives until a free repaint.
-                if (_fitAfterFrame >= 0 && Time.frameCount > _fitAfterFrame
-                    && Event.current != null && Event.current.type == EventType.Repaint
-                    && !_movingChat && !ChatWindowFix.Resizing)
-                {
-                    _fitAfterFrame = -1;
-                    if (ChatWindowFix.TryGetChatHandles(out LayoutTarget fitTarget, out _))
-                    {
-                        LayoutEngine.FitOnScreen(fitTarget, GiltFrameTheme.Band + 4f);
-                        LayoutEngine.Commit();
-                        ChatWindowFix.TryGetChatGuiRect(out chat);   // the fit moved the box; realign now
-                    }
-                }
 
                 if (Horizontal)
                 {
@@ -713,7 +747,7 @@ namespace BarrkUI.ChatOverhaul
                 float pad = GiltFrameTheme.Band + 4f;
                 var frame = new Rect(union.x - pad, union.y - pad, union.width + pad * 2f, union.height + pad * 2f);
 
-                GiltFrameTheme.DrawFrame(frame);
+                Skin.ValtimaTrim.DrawFrame(frame);
                 _frameRect = frame;
 
                 // Grabbing the band ring (the frame minus the chat and the strip - which includes the gap
@@ -731,6 +765,7 @@ namespace BarrkUI.ChatOverhaul
 
             // The picker anchors to the shared frame and draws above it.
             EmojiPicker.Draw(_frameRect, chatFocused);
+            GifPicker.Draw(_frameRect);
 
             // The strip's own fill is drawn only behind the CONTROLS - the chat half of the frame stays
             // transparent so the log text keeps reading against the world, exactly as vanilla drew it.
@@ -760,6 +795,9 @@ namespace BarrkUI.ChatOverhaul
             {
                 EmojiPicker.ToggleBrowse();
             }
+            y += toggleH + GiltFrameTheme.S(6f);
+
+            DrawGifButton(new Rect(x, y, w, toggleH));
             y += toggleH + GiltFrameTheme.S(6f);
 
             // ---- the rest of the strip -------------------------------------------------------------
@@ -821,7 +859,7 @@ namespace BarrkUI.ChatOverhaul
             // the window. A button you cannot see is worse than a narrow one, and a narrow one is honest
             // about the space it has. The bar now divides exactly what it owns, and the chat box's own
             // width is the thing to widen if the labels are too tight.
-            float unit = Mathf.Max(1f, (available - gap * 4f) / shares);
+            float unit = Mathf.Max(1f, (available - gap * 5f) / shares);
 
             DrawShoutToggle(new Rect(x, y, unit, h));
             x += unit + gap;
@@ -832,6 +870,9 @@ namespace BarrkUI.ChatOverhaul
             {
                 EmojiPicker.ToggleBrowse();
             }
+            x += unit + gap;
+
+            DrawGifButton(new Rect(x, y, unit, h));
             x += unit + gap;
 
             if (GUI.Button(new Rect(x, y, unit, h), "Whisper", GiltFrameTheme.Button))
@@ -865,6 +906,24 @@ namespace BarrkUI.ChatOverhaul
                 else PlayerPicker.Toggle("TRADE WITH", (name, uid) => Trading.TradeRpc.Invite(name, uid));
             }
         }
+
+        // The GIF search button. Greyed out, not hidden, when the server has turned GIF sharing off: the strip's
+        // layout is measured for it, and a button that vanished would move the others under the cursor.
+        private static void DrawGifButton(Rect r)
+        {
+            bool allowed = GifSearch.AllowedByServer;
+            bool open = GifPicker.IsOpen;
+
+            GUI.enabled = allowed;
+            if (GUI.Button(r, open ? "GIF: shown" : "GIF", open ? GiltFrameTheme.Primary : GiltFrameTheme.Button))
+            {
+                GifPicker.Toggle();
+            }
+            GUI.enabled = true;
+        }
+
+        // Puts text into the chat input and focuses it - the whisper button's trick, for the GIF panel.
+        internal static void PrefillChatInput(string text) => PrefillInput(text);
 
         // Three gold dots, and the rect they occupy is registered as a drag handle by TryStartFrameMove.
         private static void DrawStripGrip(Rect r)
@@ -930,9 +989,63 @@ namespace BarrkUI.ChatOverhaul
         private static float _barWidthSynced = float.NaN;
 
         // The frame after which the deferred FitOnScreen pull-back runs; -1 when none is owed. Stamped by
-        // ReconcileChatWidth, honoured by DrawDocked on a LATER repaint - repaint, not just a later frame,
-        // because input-event OnGUI calls arrive before that frame's engine pass has applied the resize.
+        // ReconcileChatWidth and RescueOffscreenInput, honoured by DrawDocked on a LATER repaint - repaint,
+        // not just a later frame, because input-event OnGUI calls arrive before that frame's engine pass
+        // has applied any pending resize.
         private static int _fitAfterFrame = -1;
+
+        // Last pass's answer to ChatInputFocused, so the rescue below fires once per focus gain rather
+        // than per OnGUI call.
+        private static bool _wasChatFocused;
+
+        // The screen size the last rescue check ran against, so a resolution change re-checks: the box's
+        // stored position is resolution-relative, but a box that FIT the old screen can hang off the new
+        // one, and nothing else re-examines it. Zero until the box's first sight each session.
+        private static int _rescueScreenW;
+        private static int _rescueScreenH;
+
+        // Stamp the deferred FitOnScreen when any part of the chat box hangs past a screen edge. A chat
+        // box off the edge is never an arrangement - it is the input line you cannot read, the log you
+        // cannot see, or a frame wrapping nothing - so unlike every other panel (where half-off IS a
+        // legitimate parking spot, see ClampToScreen) this one defaults to fixing itself: on first sight,
+        // on every focus gain, and on a resolution change. Once the fit runs it pulls the whole ensemble
+        // fully on (bottom edge winning for a box taller than the screen - see FitOnScreen), and the
+        // Commit lands the rescue in layout.json. Returns false when the box could not be measured yet
+        // (layout discovery has not seen it), so the caller's once-per-resolution latch is not spent on
+        // a check that never looked.
+        private static bool RescueOffscreenInput()
+        {
+            if (!ChatWindowFix.TryGetChatGuiRect(out Rect chat)) return false;
+
+            float margin = GiltFrameTheme.Band + 4f;   // FitOnScreen's own margin: the frame band comes back on too
+            if (chat.x < margin || chat.y < margin
+                || chat.xMax > Screen.width - margin || chat.yMax > Screen.height - margin)
+            {
+                _fitAfterFrame = Time.frameCount;
+            }
+
+            return true;
+        }
+
+        // Runs any owed FitOnScreen pull-back, one repaint after it was stamped. Repaint, not just a
+        // later frameCount: Resize only RECORDS the wanted size and the engine writes the RectTransform
+        // on its next pass, so a fit on an input event of the right frame can still measure last frame's
+        // rect (the 0.9.5 alignment failure). Repaint events run after LateUpdate, when the box is real.
+        // The gesture guard postpones rather than cancels - the stamp survives until a free repaint.
+        // FitOnScreen writes anchoredPosition directly, so callers after this see the corrected rect.
+        private static void PumpDeferredFit()
+        {
+            if (_fitAfterFrame < 0 || Time.frameCount <= _fitAfterFrame) return;
+            if (Event.current == null || Event.current.type != EventType.Repaint) return;
+            if (_movingChat || ChatWindowFix.Resizing) return;
+
+            _fitAfterFrame = -1;
+            if (ChatWindowFix.TryGetChatHandles(out LayoutTarget fitTarget, out _))
+            {
+                LayoutEngine.FitOnScreen(fitTarget, GiltFrameTheme.Band + 4f);
+                LayoutEngine.Commit();
+            }
+        }
 
         // Grow the chat box to its button bar's width, and pull the ensemble fully back on screen.
         //
@@ -967,7 +1080,7 @@ namespace BarrkUI.ChatOverhaul
             // RectTransform on its next pass - so a fit run now measures the PRE-resize box, pulls back
             // too little, and the widening lands a frame later overhanging the edge, out of line with the
             // frame that wraps its bar - *"it did not line up with the gold trimmed box"* (2026-08-15,
-            // second test). DrawDocked runs the fit (and the Commit) next repaint, once the box is real.
+            // second test). PumpDeferredFit runs the fit (and the Commit) next repaint, once the box is real.
             _fitAfterFrame = Time.frameCount;
 
             Diagnostics.Trace(() => $"chat box reconciled to its button bar: {barW:F0}px wide.");
@@ -1210,7 +1323,7 @@ namespace BarrkUI.ChatOverhaul
             _invShareKnown = true;
 
             GiltFrameTheme.DrawPanelFill(place);
-            GiltFrameTheme.DrawFrame(place);
+            Skin.ValtimaTrim.DrawFrame(place);
 
             float x = place.x + inset;
             float y = place.y + inset;
@@ -1435,10 +1548,26 @@ namespace BarrkUI.ChatOverhaul
             TMP_Text output = Chat.instance != null ? Chat.instance.m_output : null;
             if (output == null) return;
 
+            // The log is clipped to its box (ChatWindowFix.ApplyLogClip), but FindIntersectingLink
+            // answers from TEXT GEOMETRY, not pixels - a link scrolled up into the clipped overflow
+            // still hit-tests where it would have drawn. While the clip is on, only ask for the mouse
+            // actually over the box; with it off the overflow is visible and hoverable, as it always was.
+            if (Configuration.ConfigManager.chatLogClipped == null || Configuration.ConfigManager.chatLogClipped.Value)
+            {
+                if (!ChatWindowFix.TryGetChatGuiRect(out Rect logBox) || !logBox.Contains(GuiMousePosition())) return;
+            }
+
             int linkIndex = TMP_TextUtilities.FindIntersectingLink(output, Input.mousePosition, null);
             if (linkIndex < 0) return;
 
             string linkId = output.textInfo.linkInfo[linkIndex].GetLinkID();
+
+            if (GifShareProtocol.TryGetGifIdFromLinkId(linkId, out string gifId))
+            {
+                DrawGifLinkPopup(gifId);
+                return;
+            }
+
             if (!ItemShareProtocol.TryGetShareIdFromLinkId(linkId, out string shareId)) return;
             if (!ItemShareCache.TryGet(shareId, out ItemShareEntry entry) || entry.TooltipText == null) return;
 
@@ -1478,7 +1607,7 @@ namespace BarrkUI.ChatOverhaul
             // DrawWindow's pieces laid out by hand, because its title band is fixed-height: fill, frame,
             // the wrapped title, and the rule pushed down by the extra title lines.
             GiltFrameTheme.DrawPanelFill(tip);
-            GiltFrameTheme.DrawFrame(tip);
+            Skin.ValtimaTrim.DrawFrame(tip);
             GiltFrameTheme.DrawShadowed(new Rect(tip.x + cornerInset, tip.y + GiltFrameTheme.Band + 8f, titleWidth, titleH),
                 title, titleStyle);
             GiltFrameTheme.DrawRule(new Rect(tip.x + GiltFrameTheme.Band + GiltFrameTheme.Pad,
@@ -1553,6 +1682,177 @@ namespace BarrkUI.ChatOverhaul
             Rect tr = sprite.textureRect;
             GUI.DrawTextureWithTexCoords(r, tex,
                 new Rect(tr.x / tex.width, tr.y / tex.height, tr.width / tex.width, tr.height / tex.height));
+        }
+
+        // ---- hover zoom over an emote in vanilla's own chat log --------------------------------------------
+        //
+        // EmoteRenderer.Scale explains why Emote Size stops at 4x: every emote shares a small atlas cell
+        // (56px animated, 48px static), so stretching it further only softens it. This sidesteps that cap
+        // entirely by re-decoding just the HOVERED emote's own file, at its own native resolution, one at a
+        // time - which the atlas build cannot afford to do for every emote in the library at once, but a
+        // single on-demand popup can. The drawing is MediaPopup's, shared with the GIF features.
+
+        private static string _zoomName;
+        private static GifAsset _zoomAsset;
+
+        private static void DrawEmoteZoomTooltip()
+        {
+            if (Configuration.ConfigManager.chatZoomEmotes != null && !Configuration.ConfigManager.chatZoomEmotes.Value)
+            {
+                ClearZoom();
+                return;
+            }
+
+            TMP_Text output = Chat.instance != null ? Chat.instance.m_output : null;
+            if (output == null || output.textInfo == null)
+            {
+                ClearZoom();
+                return;
+            }
+
+            // Same clip-aware gate DrawLinkTooltip uses: FindIntersectingCharacter answers from text
+            // geometry, not pixels, so a hovered-looking emote scrolled into the clipped overflow would
+            // otherwise still hit-test where it would have drawn.
+            if (Configuration.ConfigManager.chatLogClipped == null || Configuration.ConfigManager.chatLogClipped.Value)
+            {
+                if (!ChatWindowFix.TryGetChatGuiRect(out Rect logBox) || !logBox.Contains(GuiMousePosition()))
+                {
+                    ClearZoom();
+                    return;
+                }
+            }
+
+            // A shared GIF's link starts with a little clapper emote of its own. The pointer being over that
+            // emote is the pointer being over the link, and the link's popup is the one wanted - not the
+            // clapper blown up on top of it.
+            string name = OverGifLink(output) ? null : HoveredEmoteName(output);
+            if (name == null)
+            {
+                ClearZoom();
+                return;
+            }
+
+            if (name != _zoomName) LoadZoom(name);
+            if (_zoomAsset == null) return;   // could not be decoded - nothing to show, and _zoomName stops it being retried every frame
+
+            MediaPopup.DrawNearPointer(_zoomAsset, 320f);
+        }
+
+        private static bool OverGifLink(TMP_Text output)
+        {
+            int link = TMP_TextUtilities.FindIntersectingLink(output, Input.mousePosition, null);
+            return link >= 0
+                   && GifShareProtocol.TryGetGifIdFromLinkId(output.textInfo.linkInfo[link].GetLinkID(), out _);
+        }
+
+        // The emote name under the cursor, if the glyph there is one of ours rather than ordinary text.
+        // Animated frames are named "name~1", "name~2"...; the base name is what EmoteRenderer indexes by.
+        private static string HoveredEmoteName(TMP_Text output)
+        {
+            int index = TMP_TextUtilities.FindIntersectingCharacter(output, Input.mousePosition, null, true);
+            if (index < 0 || index >= output.textInfo.characterCount) return null;
+
+            TMP_CharacterInfo info = output.textInfo.characterInfo[index];
+            if (!info.isVisible || info.elementType != TMP_TextElementType.Sprite) return null;
+
+            // This TMP build keeps the glyph's sprite on textElement (there is no spriteAsset/spriteIndex
+            // on TMP_CharacterInfo here); for a sprite it is the TMP_SpriteCharacter EmoteRenderer named.
+            var sprite = info.textElement as TMP_SpriteCharacter;
+            if (sprite == null || string.IsNullOrEmpty(sprite.name)) return null;
+
+            string charName = sprite.name;
+            int tilde = charName.IndexOf('~');
+            return tilde < 0 ? charName : charName.Substring(0, tilde);
+        }
+
+        private static void LoadZoom(string name)
+        {
+            ClearZoom();
+            _zoomName = name;
+
+            if (!EmoteRenderer.TryGetSource(name, out EmoteSource source)) return;
+
+            byte[] bytes = source.Load?.Invoke();
+            if (bytes == null) return;
+
+            var asset = new GifAsset { State = GifAssetState.Ready };
+
+            if (source.Gif)
+            {
+                if (!GifDecoder.TryDecode(bytes, out int w, out int h, out List<GifDecoder.Frame> frames) || frames.Count == 0) return;
+
+                asset.Frames = new Texture2D[frames.Count];
+                asset.Delays = new float[frames.Count];
+                asset.Width = w;
+                asset.Height = h;
+
+                for (int i = 0; i < frames.Count; i++)
+                {
+                    asset.Frames[i] = BuildZoomTexture(frames[i].Pixels, w, h, flip: true);
+                    asset.Delays[i] = Mathf.Max(0.02f, frames[i].DelaySeconds);
+                }
+            }
+            else
+            {
+                var tex = new Texture2D(2, 2, TextureFormat.RGBA32, mipChain: false) { hideFlags = HideFlags.HideAndDontSave };
+                if (!EmoteRenderer.LoadImage(tex, bytes))
+                {
+                    UnityEngine.Object.Destroy(tex);
+                    return;
+                }
+
+                tex.filterMode = FilterMode.Bilinear;
+                tex.wrapMode = TextureWrapMode.Clamp;
+                tex.Apply(false, false);
+
+                asset.Frames = new[] { tex };
+                asset.Delays = new[] { 1f };
+                asset.Width = tex.width;
+                asset.Height = tex.height;
+            }
+
+            _zoomAsset = asset;
+        }
+
+        // GifDecoder's frames are top-down (row 0 = top); Texture2D.SetPixels32 wants bottom-up, the same
+        // flip EmoteRenderer applies to its own atlas cells. LoadImage (the static, non-GIF path) already
+        // hands back a normal bottom-up texture, so only this path needs it.
+        private static Texture2D BuildZoomTexture(Color32[] pixels, int w, int h, bool flip)
+        {
+            if (flip)
+            {
+                pixels = (Color32[])pixels.Clone();
+                EmoteRenderer.FlipRows(pixels, w, h);
+            }
+
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, mipChain: false)
+            {
+                hideFlags = HideFlags.HideAndDontSave,
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            tex.SetPixels32(pixels);
+            tex.Apply(false, false);
+            return tex;
+        }
+
+        private static void ClearZoom()
+        {
+            _zoomAsset?.Destroy();
+            _zoomAsset = null;
+            _zoomName = null;
+        }
+
+        // ---- a shared GIF, hovered in the log ---------------------------------------------------------------
+
+        // The popup for a GIF link under the pointer. The link text only carries the id; the address is in the
+        // cache entry the RPC made, and the picture is loaded from it on demand.
+        private static void DrawGifLinkPopup(string gifId)
+        {
+            if (Configuration.ConfigManager.gifShowShared != null && !Configuration.ConfigManager.gifShowShared.Value) return;
+            if (!GifShareCache.TryGet(gifId, out GifShareEntry entry)) return;
+
+            MediaPopup.DrawNearPointer(GifMedia.Request(entry.Url, true), 320f);
         }
 
         // ---- helpers ---------------------------------------------------------------------------------------

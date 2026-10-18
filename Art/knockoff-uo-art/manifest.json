@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "items": [
+    { "id": "own-inventory-panel", "file": "inventory-panel.png", "width": 230, "height": 204 },
+    { "id": "own-container-panel", "file": "container-panel.png", "width": 256, "height": 256 },
+    { "id": "own-paperdoll-frame", "file": "paperdoll-frame.png", "width": 262, "height": 324, "window": [42, 39, 143, 184], "plaque": [25, 240, 185, 46] },
+    { "id": "own-minimap-frame-small", "file": "minimap-frame-small.png", "width": 200, "height": 200 }
+  ]
+}

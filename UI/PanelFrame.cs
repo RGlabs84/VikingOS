@@ -149,6 +149,11 @@ namespace BarrkUI.UI
 
                 Configuration.ConfigManager.ApplyTheme();
 
+                // A skinned panel carries its own frame in its picture, so the gilt rails stay off it. Rebuild above still
+                // runs, so the share box keeps its dock beside the inventory whether or not anything is drawn. ApplyTheme
+                // stays above this line: it runs every frame for the windows drawn after this one.
+                if (PanelTheme.UoPanelsDrawn) return;
+
                 for (int i = 0; i < _frames.Count; i++)
                 {
                     GiltFrameTheme.DrawFrame(_frames[i]);

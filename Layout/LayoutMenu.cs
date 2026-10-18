@@ -257,7 +257,7 @@ namespace BarrkUI.Layout
             var win = new Rect(0f, 0f, w, h);
 
             GiltFrameTheme.DrawPanelFill(win);
-            GiltFrameTheme.DrawFrame(win);
+            Skin.ValtimaTrim.DrawFrame(win);
 
             float toggleW = GiltFrameTheme.S(ToggleButtonWidth);
 

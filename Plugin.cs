@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using BepInEx;
 using BepInEx.Logging;
@@ -20,7 +20,7 @@ namespace BarrkUI
         // server on either side of that change do not recognise each other at all.
         public const string PluginGUID = "wubarrk.VikingOS";
         public const string PluginName = "VikingOS";
-        public const string PluginVersion = "0.9.6";
+        public const string PluginVersion = "0.10.0";
 
         private readonly Harmony _harmony = new Harmony(PluginGUID);
 
@@ -35,6 +35,7 @@ namespace BarrkUI
             typeof(ChatOverhaul.ChatMessagePatch),
             typeof(ChatOverhaul.AlwaysShoutPatch),
             typeof(ChatOverhaul.ItemShareRpc.RegisterPatch),
+            typeof(ChatOverhaul.GifShareRpc.RegisterPatch),
 
             // Trading is the one feature whose SERVER half does real work: it holds both sides' goods in
             // escrow while the swap happens (see Trade/TradeEscrow.cs). Its RPCs hang off ZNet.Awake rather
@@ -68,7 +69,14 @@ namespace BarrkUI
             // Reads what the player typed, which on a headless process is nothing at all.
             typeof(ChatOverhaul.ChatCommands.InputTextPatch),
 
-            typeof(UI.PanelTheme)
+            typeof(UI.PanelTheme),
+
+            // Holds the pause menu off for the frame a quest window closes on Esc. Does nothing unless VikingOS is drawing the quest windows.
+            typeof(Quests.QuestWindows.MenuShowPatch),
+
+            // The UO-art minimap picture: a postfix on Minimap.UpdateMap that swaps the map material's texture. Client-only,
+            // like the rest of this list, and it does nothing unless the UO Art Skin is on.
+            typeof(Skin.MinimapSkin)
         };
 
         public static Plugin Instance;
@@ -156,6 +164,10 @@ namespace BarrkUI
             // that can happen is a reason its own drawing path stopped being reached - so policing it from
             // inside that path would be asking the thing that failed to report its own failure.
             ChatOverhaul.EmojiPicker.Watchdog();
+            ChatOverhaul.GifPicker.Watchdog();
+
+            // Downloads, decodes and texture uploads for GIFs - slice by slice, so none of it can hitch a frame.
+            ChatOverhaul.GifMedia.Pump();
 
             // ALSO outside the chat gate, and self-gating for the same reason the watchdog is: this is the
             // token that stops the game reading the mouse through our own chrome, and it has to be raised
@@ -164,9 +176,22 @@ namespace BarrkUI
             ChatOverhaul.ChatOverhaulWindow.PumpInputClaim();
             Trading.TradeWindow.PumpInputClaim();
 
+            // VALtimaOnline's quest dialog and journal, when this is a world that runs it. Tick settles the claim on the quest UI, reads what the
+            // facade says and handles the journal key; the input claim is derived from what it left open, and raised here for the reason the
+            // two above are.
+            Quests.QuestWindows.Tick();
+            Quests.QuestWindows.PumpInputClaim();
+
+            // Moongate pins discovery and registration for both map and minimap
+            Skin.MoongatePins.Tick();
+
             // The server's chat switch gates the chat half and nothing else - the layout engine is not
             // the server's business and never asks it anything.
-            if (ChatOverhaul.ChatFeatures.Enabled) ChatOverhaul.ChatOverhaulWindow.Tick();
+            if (ChatOverhaul.ChatFeatures.Enabled)
+            {
+                ChatOverhaul.ChatOverhaulWindow.Tick();
+                ChatOverhaul.GifPicker.Tick();
+            }
 
             Layout.LayoutEditor.Tick();
         }
@@ -186,17 +211,26 @@ namespace BarrkUI
             Layout.StatusEffectNames.LateUpdate();
 
             Layout.LayoutEngine.LateUpdate();
+
+            // AFTER the engine: the box it has settled on is the box the paperdoll skin fits to.
+            Skin.PaperdollSkin.LateUpdate();
         }
 
         private void OnGUI()
         {
             if (!RunMode.HasUI) return;
 
+            // The VALtima mode signal, read before anything draws so the look is right this frame. Cheap once it is found.
+            Skin.ValtimaMode.Poll();
+
             // The ornate frame around the inventory screen draws first so every interactive window -
             // chat panel, pickers, tooltips - sits above it.
             UI.PanelFrame.Draw();
 
             UI.HudWidgets.Draw();
+
+            // The small minimap interactive layer: zoom buttons and direct dragging without F10
+            Skin.MinimapSkin.OnGUI();
 
             if (ChatOverhaul.ChatFeatures.Enabled) ChatOverhaul.ChatOverhaulWindow.Draw();
 
@@ -206,15 +240,18 @@ namespace BarrkUI
             // is neither a chat feature nor drawn inside the chat window.
             Trading.TradeWindow.Draw();
 
+            // The VALtima quest dialog and journal: modal, so after the windows that are not.
+            Quests.QuestWindows.Draw();
+
             // Last, so the edit overlay and its legend draw on top of VikingOS's own windows as well as the
             // game's - the whole point of it is to sit above everything it can move.
             Layout.LayoutEditor.Draw();
 
             // The one VikingOS window that lives at the MAIN MENU rather than in a world. It gates itself
             // on FejdStartup, claims nothing from UIFocus (the menu's cursor is already free and there is
-            // no Player to guard), and stands down entirely unless this build carries the Wonderland
-            // layout as an embedded resource.
-            UI.WonderlandPrompt.Draw();
+            // no Player to guard), and stands down entirely unless a shipped layout (Wonderland, or VALtima
+            // Online for a profile with that mod) is pending.
+            UI.ShippedLayoutPrompt.Draw();
         }
 
         private void ApplyPatches()

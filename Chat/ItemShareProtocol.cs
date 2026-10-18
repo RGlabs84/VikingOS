@@ -33,8 +33,8 @@ namespace BarrkUI.ChatOverhaul
         // every editor and diff tool regardless of font coverage - these four are all non-printable.
         private static readonly char SentinelStart = (char)0xE000;
         private static readonly char SentinelEnd = (char)0xE001;
-        private static readonly char EscapedOpen = (char)0xE002;
-        private static readonly char EscapedClose = (char)0xE003;
+        internal static readonly char EscapedOpen = (char)0xE002;
+        internal static readonly char EscapedClose = (char)0xE003;
 
         private static readonly Regex SentinelPattern =
             new Regex(((char)0xE000) + "([A-Za-z0-9-]+)" + ((char)0xE001), RegexOptions.Compiled);
@@ -84,6 +84,10 @@ namespace BarrkUI.ChatOverhaul
                     Diagnostics.Trace(() => $"share \"{shareId}\" rejected: minted by {originId:x} but the message came from {senderId:x} (replayed or spoofed).");
                     return "[shared item]";
                 }
+
+                // A shared GIF travels the same road (see GifShareProtocol); its id says so, and its data is
+                // in a cache of its own.
+                if (GifShareProtocol.IsGifId(shareId)) return GifShareProtocol.ResolveFragment(shareId);
 
                 if (ItemShareCache.TryGet(shareId, out ItemShareEntry entry) && entry.DisplayName != null)
                 {

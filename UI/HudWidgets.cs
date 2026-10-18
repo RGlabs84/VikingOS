@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using BarrkUI.Quests;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using SharedUI;
@@ -24,6 +26,12 @@ namespace BarrkUI.UI
     //
     // Both hide with the HUD (Ctrl+F3): a screenshot the player deliberately cleaned of interface should
     // not keep our clock in the corner.
+    //
+    // NONE OF THEM DRAWS A PANEL. The compass shed its box first (0.9.7 - "all we need is the actual
+    // compass piece") and the other two followed at 0.9.8 ("apply the compass ui across the board"): the
+    // text carries a drop shadow instead of a background, the weight bar's inset well is the only chrome,
+    // and the widgets read as instruments lying on the screen rather than three more windows. See
+    // DrawShell for what an unboxed widget still keeps.
     internal static class HudWidgets
     {
         private static readonly ManualLogSource Log = BepInEx.Logging.Logger.CreateLogSource("VikingOS.HudWidgets");
@@ -33,6 +41,10 @@ namespace BarrkUI.UI
         public const int ClockId = 1;
         public const int WeightId = 2;
         public const int CompassId = 3;
+
+        // The pinned-quest display: a fourth widget, drawn from the same machinery (anchor, drag, grip, snapping) but with its content
+        // supplied by the quest windows. It is not part of LayoutDefaults' first-run arrangement, which places the other three.
+        public const int QuestTrackerId = 4;
 
         public const float MinScale = 0.5f;
         public const float MaxScale = 3f;
@@ -75,13 +87,15 @@ namespace BarrkUI.UI
                 bool clockOn = Configuration.ConfigManager.hudClock != null && Configuration.ConfigManager.hudClock.Value;
                 bool weightOn = Configuration.ConfigManager.hudWeight != null && Configuration.ConfigManager.hudWeight.Value;
                 bool compassOn = Configuration.ConfigManager.hudCompass != null && Configuration.ConfigManager.hudCompass.Value;
-                if (!clockOn && !weightOn && !compassOn) return;
+                bool questsOn = Configuration.ConfigManager.hudQuestTracker != null && Configuration.ConfigManager.hudQuestTracker.Value;
+                if (!clockOn && !weightOn && !compassOn && !questsOn) return;
 
                 Configuration.ConfigManager.ApplyTheme();
 
                 if (clockOn) DrawClock();
                 if (weightOn) DrawWeight();
                 if (compassOn) DrawCompass();
+                if (questsOn) DrawQuestTracker();
 
                 // AFTER the three draws, because it arranges them from the boxes they just measured
                 // themselves into - a size that is not knowable until the styles they draw with exist. It
@@ -115,7 +129,10 @@ namespace BarrkUI.UI
             ClockValues[1] = EasternNow().ToString("HH:mm") + " EST";
             ClockValues[2] = GameTimeText();
 
-            float pad = Px(8f, scale);
+            // 2, the compass's pad, for the compass's reason: with no shell box the pad is invisible margin,
+            // and snap lines would sit visibly clear of the text they claim to describe. Cannot creep the
+            // widget - the clock anchors from its centre and the pad is symmetric.
+            float pad = Px(2f, scale);
             float gutter = Px(10f, scale);
 
             float labelW = 0f;
@@ -149,10 +166,12 @@ namespace BarrkUI.UI
             float x = r.x + pad;
             float y = r.y + pad;
 
+            // Shadowed, not painted on a panel: with nothing behind them the shadow is what keeps the rows
+            // legible over snow and sky. The same treatment as the compass readout.
             for (int i = 0; i < 3; i++)
             {
-                GUI.Label(new Rect(x, y, labelW, rowH), ClockLabels[i], key);
-                GUI.Label(new Rect(x + labelW + gutter, y, valueW, rowH), ClockValues[i], value);
+                GiltFrameTheme.DrawShadowed(new Rect(x, y, labelW, rowH), ClockLabels[i], key);
+                GiltFrameTheme.DrawShadowed(new Rect(x + labelW + gutter, y, valueW, rowH), ClockValues[i], value);
                 y += rowH;
             }
         }
@@ -204,7 +223,10 @@ namespace BarrkUI.UI
             const string label = "Weight";
             string plain = $"{current}/{max}";
 
-            float pad = Px(8f, scale);
+            // 2 like the clock and compass (see DrawClock). This one anchors from its RIGHT edge, so the
+            // pad shrink is a one-off six-unit step of the text towards that edge, not a creep - the box
+            // edge the anchor holds is unmoved, and the text now sits where the box says it does.
+            float pad = Px(2f, scale);
             float gutter = Px(10f, scale);
             float barH = Px(7f, scale);
 
@@ -228,11 +250,26 @@ namespace BarrkUI.UI
             float y = r.y + pad;
             float inner = r.width - pad * 2f;
 
-            GUI.Label(new Rect(x, y, l.x, rowH), label, key);
+            GiltFrameTheme.DrawShadowed(new Rect(x, y, l.x, rowH), label, key);
 
             // Same blink vanilla gives an overloaded inventory readout, so the two never disagree in style.
+            // The shadow pass is drawn from the PLAIN string: DrawShadowed recolours the style, and a
+            // <color=red> tag overrides that, so shadowing the rich string would put a red shadow under
+            // the red number.
             string text = over && Mathf.Sin(Time.time * 10f) > 0f ? $"<color=red>{current}</color>/{max}" : plain;
-            GUI.Label(new Rect(x + l.x + gutter, y, r.width - pad - (x + l.x + gutter - r.x), rowH), text, value);
+            var readout = new Rect(x + l.x + gutter, y, r.width - pad - (x + l.x + gutter - r.x), rowH);
+            if (ReferenceEquals(text, plain))
+            {
+                GiltFrameTheme.DrawShadowed(readout, plain, value);
+            }
+            else
+            {
+                Color prev = value.normal.textColor;
+                value.normal.textColor = new Color(0f, 0f, 0f, 0.7f);
+                GUI.Label(new Rect(readout.x + 1.5f, readout.y + 1.5f, readout.width, readout.height), plain, value);
+                value.normal.textColor = prev;
+                GUI.Label(readout, text, value);
+            }
 
             y += rowH + Px(3f, scale);
 
@@ -279,7 +316,12 @@ namespace BarrkUI.UI
             bool labelOn = marksOn && Configuration.ConfigManager.hudCompassPinLabel != null
                                    && Configuration.ConfigManager.hudCompassPinLabel.Value;
 
-            float pad = Px(8f, scale);
+            // 2, not the 8 these widgets carried while boxed: with no shell box (see DrawShell), an 8-unit
+            // pad is invisible margin - the snap lines and the grab bounds would sit visibly clear of the
+            // tape they claim to describe. Shrinking it cannot creep the widget: the compass anchors from
+            // its CENTRE and the pad is symmetric, so the centre the anchor holds is the same point at
+            // any pad.
+            float pad = Px(2f, scale);
             float tapeW = Px(230f, scale);
 
             // The pins get a band of their own along the top of the well rather than sharing the letters'
@@ -308,12 +350,15 @@ namespace BarrkUI.UI
                 Configuration.ConfigManager.hudCompassX, Configuration.ConfigManager.hudCompassY,
                 Configuration.ConfigManager.hudCompassScale, w / Mathf.Max(0.01f, scale));
 
+            // No box of its own: the tape's inset well IS the compass's box, and a shell around it was a
+            // frame around a frame. See DrawShell for what the shell still does.
             DrawShell(r, scale);
 
-            // The bearing readout, centred over the tape.
+            // The bearing readout, centred over the tape. Shadowed, because with no shell box behind it
+            // (see DrawShell) this line reads against the sky, the snow, whatever is there.
             var headRect = new Rect(r.x + pad, r.y + pad, r.width - pad * 2f, headH);
             GUIStyle centred = CentredValue(value);
-            GUI.Label(headRect, bearing, centred);
+            GiltFrameTheme.DrawShadowed(headRect, bearing, centred);
 
             var tape = new Rect(r.x + pad, headRect.yMax + Px(4f, scale), r.width - pad * 2f, tapeH);
             GiltFrameTheme.DrawInset(tape);
@@ -377,7 +422,8 @@ namespace BarrkUI.UI
             if (best < 0) return;
 
             CompassPins.Mark m = marks[best];
-            GUI.Label(where, $"{m.Label}  {CompassPins.DistanceText(m.Distance)}", CentredKey(key));
+            // Shadowed like the bearing readout above it, and for the same reason: no shell box behind it.
+            GiltFrameTheme.DrawShadowed(where, $"{m.Label}  {CompassPins.DistanceText(m.Distance)}", CentredKey(key));
         }
 
         // Ticks and cardinal letters, clipped to the well so a letter half off the end is cut rather than
@@ -611,8 +657,208 @@ namespace BarrkUI.UI
         // Metrics that hold text ride the widget scale as well as the theme's, for the same reason.
         private static float Px(float v, float scale) => Mathf.Round(GiltFrameTheme.S(v) * scale);
 
+        // ---- the pinned quests -----------------------------------------------------------------------
+        //
+        // The quests the player ticked in the journal, standing on the screen on a see-through panel. What is shown is Quests/QuestTracker's
+        // to decide (which quests, how many lines, what the status says); this only measures and paints it. Like its siblings it measures
+        // itself from the text it holds, so no combination of UI scale, font delta and widget scale can clip a line, and a long label is
+        // cut with dots rather than allowed to widen the box without limit.
+        //
+        // It is drawn only while VikingOS is drawing the quest windows (QuestWindows.PinnedBlocks is empty otherwise), so with VALtima's own
+        // plain tracker in charge there is never a second one. The one exception is arranging the screen: with the layout editor up and
+        // nothing pinned, a stand-in is drawn, because a widget with nothing to show cannot be grabbed and put somewhere.
+        private static readonly List<TrackerBlock> PreviewBlocks = MakePreview();
+
+        private static List<TrackerBlock> MakePreview()
+        {
+            var block = new TrackerBlock { Title = "Pinned quests" };
+            block.Objectives.Add(new QuestObjective { Id = "tick", Kind = "talk", Label = "Tick a quest in the journal", Have = 0, Need = 1 });
+            return new List<TrackerBlock> { block };
+        }
+
+        private static GUIStyle _qHead, _qLine, _qDone, _qCount, _qStatus, _qReady, _qSource;
+        private static float _qScale = float.NaN;
+        private static readonly Color DoneGreen = new Color(0.53f, 0.82f, 0.47f, 1f);
+
+        private static void EnsureQuestStyles(float scale)
+        {
+            if (_qHead != null && ReferenceEquals(_qSource, GiltFrameTheme.Header) && Mathf.Approximately(_qScale, scale)) return;
+
+            _qSource = GiltFrameTheme.Header;
+            _qScale = scale;
+
+            // A quest's words are somebody else's text, and the theme's styles obey rich-text markup: every one of these turns it off.
+            _qHead = Scaled(GiltFrameTheme.Header, scale);
+            _qLine = Scaled(GiltFrameTheme.Key, scale);
+            _qDone = Scaled(GiltFrameTheme.Key, scale);
+            _qCount = Scaled(GiltFrameTheme.Key, scale);
+            _qStatus = Scaled(GiltFrameTheme.Key, scale);
+            _qReady = Scaled(GiltFrameTheme.Key, scale);
+
+            foreach (GUIStyle s in new[] { _qHead, _qLine, _qDone, _qCount, _qStatus, _qReady }) s.richText = false;
+
+            _qLine.normal.textColor = GiltFrameTheme.Parchment;
+            _qDone.normal.textColor = DoneGreen;
+            _qCount.alignment = TextAnchor.MiddleRight;
+            _qStatus.fontStyle = FontStyle.Italic;
+            _qReady.normal.textColor = GiltFrameTheme.GoldBright;
+            _qReady.fontStyle = FontStyle.Bold;
+        }
+
+        private static string QuestLabel(QuestObjective o) => o.Label.Length > 0 ? o.Label : o.Id;
+
+        private static float TextWidth(GUIStyle style, string text) => Mathf.Ceil(style.CalcSize(new GUIContent(text)).x);
+
+        // The longest start of `text` that, with dots after it, fits `maxWidth`.
+        private static string Fit(string text, GUIStyle style, float maxWidth)
+        {
+            if (string.IsNullOrEmpty(text) || TextWidth(style, text) <= maxWidth) return text ?? "";
+
+            int lo = 0, hi = text.Length;
+            while (lo < hi)
+            {
+                int mid = (lo + hi + 1) / 2;
+                if (TextWidth(style, text.Substring(0, mid) + "...") <= maxWidth) lo = mid;
+                else hi = mid - 1;
+            }
+            return lo <= 0 ? "..." : text.Substring(0, lo).TrimEnd() + "...";
+        }
+
+        private static void DrawQuestTracker()
+        {
+            List<TrackerBlock> blocks = QuestWindows.PinnedBlocks;
+            int overflow = QuestWindows.PinnedOverflow;
+            if (blocks.Count == 0)
+            {
+                if (!(QuestWindows.Active && Layout.LayoutEditor.Active)) return;
+                blocks = PreviewBlocks;
+                overflow = 0;
+            }
+
+            string overflowText = overflow > 0 ? "+" + overflow + " more pinned" : "";
+
+            float scale = ScaleOf(QuestTrackerId, Configuration.ConfigManager.hudQuestTrackerScale);
+            EnsureQuestStyles(scale);
+
+            float pad = Px(7f, scale);
+            float gutter = Px(10f, scale);
+            float dot = Px(8f, scale);
+            float dotGap = Px(6f, scale);
+            float minContent = Px(150f, scale);
+            float maxContent = Px(320f, scale);
+            float blockGap = Px(8f, scale);
+            float rowH = TextHeight(_qLine) + Px(2f, scale);
+            float headH = TextHeight(_qHead) + Px(3f, scale);
+
+            // Pass one: how wide is the widest line, and how tall is it all.
+            float natural = minContent;
+            float height = 0f;
+            for (int b = 0; b < blocks.Count; b++)
+            {
+                TrackerBlock block = blocks[b];
+                natural = Mathf.Max(natural, TextWidth(_qHead, block.Title));
+                height += headH;
+
+                foreach (QuestObjective o in block.Objectives)
+                {
+                    natural = Mathf.Max(natural, dot + dotGap + TextWidth(_qLine, QuestLabel(o)) + gutter + TextWidth(_qCount, QuestText.Count(o)));
+                    height += rowH;
+                }
+
+                if (block.More > 0) height += rowH;
+                if (block.Status.Length > 0)
+                {
+                    natural = Mathf.Max(natural, TextWidth(_qStatus, block.Status));
+                    height += rowH;
+                }
+                if (b < blocks.Count - 1) height += blockGap;
+            }
+
+            if (overflowText.Length > 0)
+            {
+                natural = Mathf.Max(natural, TextWidth(_qStatus, overflowText));
+                height += blockGap + rowH;
+            }
+
+            float contentW = Mathf.Min(natural, maxContent);
+            float w = pad * 2f + contentW;
+            float h = pad * 2f + height;
+
+            Rect r = WidgetRect(QuestTrackerId,
+                Configuration.ConfigManager.hudQuestTrackerX, Configuration.ConfigManager.hudQuestTrackerY, w, h);
+            HandleInput(QuestTrackerId, ref r,
+                Configuration.ConfigManager.hudQuestTrackerX, Configuration.ConfigManager.hudQuestTrackerY,
+                Configuration.ConfigManager.hudQuestTrackerScale, w / Mathf.Max(0.01f, scale));
+
+            // The see-through panel: the player's own panel colour at the opacity they chose. Under the outline and the grip, which appear
+            // only while the cursor is free.
+            float opacity = Mathf.Clamp01(Configuration.ConfigManager.hudQuestTrackerOpacity.Value);
+            if (opacity > 0.01f)
+            {
+                Color panel = Configuration.ConfigManager.uiPanelColour != null ? Configuration.ConfigManager.uiPanelColour.Value : new Color(0.075f, 0.065f, 0.051f, 1f);
+                GiltFrameTheme.DrawFill(r, new Color(panel.r, panel.g, panel.b, opacity));
+                GiltFrameTheme.DrawOutline(r, GiltFrameTheme.Metal(0.20f * opacity + 0.05f), 1f);
+            }
+
+            DrawShell(r, scale);
+
+            // Pass two: paint.
+            float x = r.x + pad;
+            float y = r.y + pad;
+
+            for (int b = 0; b < blocks.Count; b++)
+            {
+                TrackerBlock block = blocks[b];
+
+                GiltFrameTheme.DrawShadowed(new Rect(x, y, contentW, headH), Fit(block.Title, _qHead, contentW), _qHead);
+                y += headH;
+
+                foreach (QuestObjective o in block.Objectives)
+                {
+                    string count = QuestText.Count(o);
+                    float countW = TextWidth(_qCount, count);
+                    float labelX = x + dot + dotGap;
+                    float labelW = Mathf.Max(Px(20f, scale), contentW - (dot + dotGap) - gutter - countW);
+
+                    GiltFrameTheme.DrawDot(new Rect(x + 1f, y + (rowH - dot) * 0.5f, dot, dot), o.Done ? DoneGreen : GiltFrameTheme.Metal(0.55f));
+                    GiltFrameTheme.DrawShadowed(new Rect(labelX, y, labelW, rowH), Fit(QuestLabel(o), _qLine, labelW), o.Done ? _qDone : _qLine);
+                    GiltFrameTheme.DrawShadowed(new Rect(x + contentW - countW, y, countW, rowH), count, _qCount);
+                    y += rowH;
+                }
+
+                if (block.More > 0)
+                {
+                    GiltFrameTheme.DrawShadowed(new Rect(x + dot + dotGap, y, contentW, rowH), "+" + block.More + " more", _qStatus);
+                    y += rowH;
+                }
+
+                if (block.Status.Length > 0)
+                {
+                    GiltFrameTheme.DrawShadowed(new Rect(x, y, contentW, rowH), Fit(block.Status, block.Ready ? _qReady : _qStatus, contentW), block.Ready ? _qReady : _qStatus);
+                    y += rowH;
+                }
+
+                y += blockGap;
+            }
+
+            if (overflowText.Length > 0)
+            {
+                GiltFrameTheme.DrawShadowed(new Rect(x, y, contentW, rowH), overflowText, _qStatus);
+            }
+        }
+
+        private static float TextHeight(GUIStyle style) => Mathf.Ceil(style.CalcSize(new GUIContent("Ag")).y);
+
         // ---- shared shell / input --------------------------------------------------------------------
 
+        // No panel fill and no standing outline. The compass shed its box first (0.9.7): its tape already
+        // carries an inset well of its own and a second box around that read as pure chrome - "chunkier
+        // than it needs to be" (2026-08-26). 0.9.8 took the box off the clock and weight meter to match
+        // ("apply the compass ui across the board"), and with no caller left wanting a box the flag went
+        // too. Everything FUNCTIONAL about the shell stays: the snap registration, the grip, and - only
+        // while the cursor is free, the one moment it can be grabbed - a faint outline so the grab bounds
+        // are still discoverable. The widgets' text is shadowed (GiltFrameTheme.DrawShadowed) because
+        // nothing is behind it any more.
         private static void DrawShell(Rect r, float scale)
         {
             // Published so the layout editor can snap vanilla panels to these three, and so the other two
@@ -621,12 +867,11 @@ namespace BarrkUI.UI
             // the compass up with the health bar is exactly the thing a player is trying to do.
             Layout.LayoutSnap.RegisterWidgetRect(r);
 
-            GiltFrameTheme.DrawPanelFill(r);
-            GiltFrameTheme.DrawOutline(r, new Color(GiltFrameTheme.Gold.r, GiltFrameTheme.Gold.g, GiltFrameTheme.Gold.b, 0.55f), 1f);
-
-            // The grip only appears when the widget can actually be grabbed, so in ordinary play these are
-            // clean readouts with no controls painted on them.
+            // The outline and grip only appear when the widget can actually be grabbed, so in ordinary
+            // play these are clean readouts with no bounds or controls painted on them.
             if (!Cursor.visible) return;
+
+            GiltFrameTheme.DrawOutline(r, new Color(GiltFrameTheme.Gold.r, GiltFrameTheme.Gold.g, GiltFrameTheme.Gold.b, 0.35f), 1f);
 
             Rect grip = GripRect(r, scale);
             // The player's metal, not the shipped gold - see GiltFrameTheme.Metal for what this used to be
@@ -697,6 +942,10 @@ namespace BarrkUI.UI
                 case WeightId:
                     return Anchor.TopRight;
 
+                // Same reasoning: it hangs from a fixed right edge and grows leftwards with its text.
+                case QuestTrackerId:
+                    return Anchor.TopRight;
+
                 default:
                     return Anchor.TopLeft;
             }
@@ -755,7 +1004,8 @@ namespace BarrkUI.UI
 
             switch (e.type)
             {
-                case EventType.MouseDown when e.button == 0 && _dragging == 0 && _resizing == 0 && Cursor.visible && r.Contains(e.mousePosition):
+                case EventType.MouseDown when e.button == 0 && _dragging == 0 && _resizing == 0 && Cursor.visible && r.Contains(e.mousePosition)
+                                              && !(id == QuestTrackerId && QuestWindows.PanelRect.Contains(e.mousePosition)):
                 {
                     // The grip beats the body: it is drawn on top of it and is the smaller target.
                     if (scaleEntry != null && GripRect(r, ScaleOf(id, scaleEntry)).Contains(e.mousePosition))

@@ -1,0 +1,264 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using BepInEx.Bootstrap;
+using BepInEx.Configuration;
+using BarrkUI.Configuration;
+
+namespace BarrkUI.Layout
+{
+    // A complete screen VikingOS ships as a named preset: arranged in game, embedded in the DLL, and OFFERED - never
+    // imposed - through the main-menu prompt (UI.ShippedLayoutPrompt). Wonderland was the first; VALtima Online is the second,
+    // and each is an instance of this class rather than a copy of the first.
+    //
+    // ⚠️ DELIBERATELY NOT presets/Default.json. LayoutDefaults applies a preset named Default on its own authority whenever a
+    // profile's generation is behind - and every profile upgrading from pre-0.9.4 IS behind, so shipping a Default.json would
+    // rearrange screens whose owners were never asked. A shipped layout is an ordinary named preset instead: it applies when
+    // somebody chooses it, from the prompt or from the preset row, and at no other time.
+    //
+    // EMBEDDED rather than shipped loose, because a package folder cannot be trusted to reach config/ through every mod
+    // manager, while the DLL always arrives whole. The logical name rides RootNamespace, so each resource name is spelled once.
+    internal sealed class ShippedLayout
+    {
+        // VALtimaOnline's BepInEx GUID (its Plugin.cs). VikingOS never references that assembly; it asks BepInEx whether the
+        // mod is loaded, so the two stay independent and either can be installed alone.
+        private const string ValtimaGuid = "wubarrk.valtimaonline";
+        private const string Extension = ".json";
+
+        // Wonderland first: when both are pending, a player is asked about it first.
+        public static readonly ShippedLayout Wonderland = new ShippedLayout(
+            presetName: "Wonderland",
+            resourceName: "BarrkUI.Presets.Wonderland.json",
+            revision: 1,
+            savedAs: "Previous",
+            question: "Keep your current layout, or try Wubarrk's Wonderland default layout?",
+            tryLabel: "Try Wonderland",
+            applicable: () => true,
+            offered: () => ConfigManager.wonderlandOffered,
+            extracted: () => ConfigManager.wonderlandExtracted);
+
+        // Offered only to a profile that has the VALtimaOnline mod loaded. Trying it saves under its own name, so it never
+        // overwrites the "Previous" preset that a Wonderland try left behind.
+        public static readonly ShippedLayout ValtimaOnline = new ShippedLayout(
+            // The file name is the one the in-game save gives the preset, so a player copies that file in unchanged.
+            // MSBuild keeps the space in the manifest name, which the lookup relies on.
+            presetName: "VALtima Online",
+            resourceName: "BarrkUI.Presets.VALtima Online.json",
+            revision: 1,
+            savedAs: "Before VALtima Online",
+            question: "Keep your current layout, or try the VALtima Online layout?",
+            tryLabel: "Try VALtima Online",
+            applicable: () => Chainloader.PluginInfos.ContainsKey(ValtimaGuid),
+            offered: () => ConfigManager.valtimaOnlineOffered,
+            extracted: () => ConfigManager.valtimaOnlineExtracted);
+
+        public static readonly ShippedLayout[] All = { Wonderland, ValtimaOnline };
+
+        // Layouts tried before this profile's first world. They wait for that world, and are not counted as answered until they
+        // are in place. A player who quits first is asked again next time, which is the honest outcome.
+        private static readonly List<ShippedLayout> Deferred = new List<ShippedLayout>();
+
+        private readonly string _resourceName;
+        private readonly Func<bool> _applicable;
+        private readonly Func<ConfigEntry<int>> _offered;
+        private readonly Func<ConfigEntry<int>> _extracted;
+        private bool? _available;
+        private bool _extractGaveUp;
+
+        private ShippedLayout(string presetName, string resourceName, int revision, string savedAs, string question,
+            string tryLabel, Func<bool> applicable, Func<ConfigEntry<int>> offered, Func<ConfigEntry<int>> extracted)
+        {
+            PresetName = presetName;
+            _resourceName = resourceName;
+            Revision = revision;
+            SavedAs = savedAs;
+            Question = question;
+            TryLabel = tryLabel;
+            _applicable = applicable;
+            _offered = offered;
+            _extracted = extracted;
+        }
+
+        public string PresetName { get; }
+        public string SavedAs { get; }      // the preset the screen is saved under before a Try
+        public string Question { get; }     // the prompt's first line, asked once per revision
+        public string TryLabel { get; }     // the button that applies this layout
+
+        // Bumped when a NEW arrangement ships, so the refreshed file reaches players who took the old one - and so a player who
+        // deliberately overwrote their copy keeps theirs until a new one genuinely ships.
+        public int Revision { get; }
+
+        // Whether this build actually carries the layout. The whole feature stands down when it does not, which is what lets
+        // the mechanism ship BEFORE the layout file exists.
+        public bool Available
+        {
+            get
+            {
+                if (_available == null)
+                {
+                    try
+                    {
+                        using (Stream s = typeof(ShippedLayout).Assembly.GetManifestResourceStream(_resourceName))
+                        {
+                            _available = s != null;
+                        }
+                    }
+                    catch
+                    {
+                        _available = false;
+                    }
+                }
+
+                return _available.Value;
+            }
+        }
+
+        // Offered to this profile right now: the build carries it, this profile has the mod it is for, the question has not been
+        // answered at this revision, and it is not already waiting for the first world.
+        public bool Pending
+        {
+            get
+            {
+                ConfigEntry<int> offered = _offered();
+                return offered != null && Available && _applicable() && offered.Value < Revision && !Deferred.Contains(this);
+            }
+        }
+
+        // Records that the question was answered at this revision, whichever way the player went.
+        public void MarkAnswered()
+        {
+            ConfigEntry<int> offered = _offered();
+            if (offered != null) offered.Value = Revision;
+        }
+
+        // Writes presets/<name>.json when this build carries a newer revision than the profile has seen, so the F10 preset row
+        // lists it. A preset this profile already had under the same name is someone's own screen: it is set aside with a
+        // timestamp, never overwritten. A write that fails is not retried, so a read-only folder costs one log line.
+        public void EnsureExtracted()
+        {
+            try
+            {
+                if (_extractGaveUp || !Available || !_applicable()) return;
+
+                ConfigEntry<int> extracted = _extracted();
+                if (extracted == null || extracted.Value >= Revision) return;
+
+                string path = Path.Combine(LayoutPresets.Folder, PresetName + Extension);
+                if (extracted.Value == 0 && File.Exists(path))
+                {
+                    string copy = KeepExisting(PresetName);
+                    Plugin.Log.LogInfo($"{PresetName}: a preset of that name already existed, so it was kept as {copy}.");
+                }
+
+                using (Stream s = typeof(ShippedLayout).Assembly.GetManifestResourceStream(_resourceName))
+                {
+                    if (s == null) return;
+
+                    Directory.CreateDirectory(LayoutPresets.Folder);
+                    using (FileStream file = File.Create(path))
+                    {
+                        s.CopyTo(file);
+                    }
+                }
+
+                extracted.Value = Revision;
+                LayoutPresets.Refresh();
+                Diagnostics.Trace(() => $"{PresetName}: revision {Revision} extracted into presets/");
+            }
+            catch (Exception ex)
+            {
+                _extractGaveUp = true;
+                Plugin.Log.LogWarning($"could not extract the {PresetName} preset (non-fatal; the prompt and preset row go without it this session). Reason: {ex.Message}");
+            }
+        }
+
+        // What the prompt's Try does. Before this profile's first world its screen has not been measured, so the apply waits for
+        // that world: the saved "before" screen and the layout then both take the converted form. When the measurement has been
+        // abandoned this session, there is nothing to wait for, so the apply happens now. Otherwise it happens at once.
+        public string Try()
+        {
+            if (!LayoutDefaults.Settled && !LayoutDefaults.GaveUpThisSession)
+            {
+                if (!Deferred.Contains(this)) Deferred.Add(this);
+                return $"The {PresetName} layout will be put in place when you enter your next world, once VikingOS has measured your screen. "
+                       + $"Your screen is saved as the \"{SavedAs}\" preset at that point.";
+            }
+
+            return ApplyNow();
+        }
+
+        // Runs every frame once a world is running (LayoutEngine calls it). Applies whatever was tried before the first world.
+        // Each one is attempted on its own, so a failure cannot drop the others.
+        public static void ApplyDeferred()
+        {
+            if (Deferred.Count == 0) return;
+            if (!LayoutDefaults.Settled && !LayoutDefaults.GaveUpThisSession) return;
+
+            ShippedLayout[] waiting = Deferred.ToArray();
+            Deferred.Clear();
+            foreach (ShippedLayout layout in waiting)
+            {
+                try
+                {
+                    Plugin.Log.LogInfo($"{layout.PresetName}: {layout.ApplyNow()}");
+                }
+                catch (Exception ex)
+                {
+                    Plugin.Log.LogWarning($"{layout.PresetName}: could not be put in place when the world started (non-fatal, it will be offered again). Reason: {ex.Message}");
+                }
+            }
+        }
+
+        // Saves the screen as it is, then loads this layout. The layout must be there to load before anything is saved, so a
+        // missing file cannot replace the "before" preset, and a preset already holding the save's name is kept as a copy first.
+        // The question counts as answered only once the layout is in place.
+        private string ApplyNow()
+        {
+            try
+            {
+                if (!LayoutPresets.Exists(PresetName))
+                {
+                    return $"The {PresetName} layout is not in your presets folder, so nothing was changed.";
+                }
+
+                string kept = KeepExisting(SavedAs);
+
+                bool saved = LayoutPresets.Save(SavedAs, out string savedMessage);
+                if (!saved) Plugin.Log.LogWarning($"{PresetName}: could not save the \"{SavedAs}\" preset first. Reason: {savedMessage}");
+
+                if (!LayoutPresets.Load(PresetName, out string loadedMessage))
+                {
+                    return $"That did not work, and nothing was changed: {loadedMessage}";
+                }
+
+                // The layout's positions are already in the form this build writes, so the next pass must not convert them again.
+                LayoutDefaults.SettleForLayout();
+                MarkAnswered();
+
+                string message = $"The {PresetName} layout is in place - it will greet you in the next world you enter."
+                                 + (saved
+                                     ? $" The screen you had before is saved as the \"{SavedAs}\" preset."
+                                     : " (The screen you had before could not be saved as a preset, but layout.backup.json was written.)");
+                if (kept != null) message += $" An earlier preset called \"{SavedAs}\" is kept as \"{kept}\".";
+                return message;
+            }
+            catch (Exception ex)
+            {
+                return $"That did not work, and nothing was changed: {ex.Message}";
+            }
+        }
+
+        // Moves a preset that already has this name to a timestamped copy, so a save cannot destroy it. Returns the copy's name,
+        // or null when there was nothing to keep.
+        private static string KeepExisting(string name)
+        {
+            string path = Path.Combine(LayoutPresets.Folder, name + Extension);
+            if (!File.Exists(path)) return null;
+
+            string copy = name + ".your-copy-" + DateTime.Now.ToString("yyyyMMddHHmmss") + Extension;
+            File.Move(path, Path.Combine(LayoutPresets.Folder, copy));
+            LayoutPresets.Refresh();
+            return copy;
+        }
+    }
+}

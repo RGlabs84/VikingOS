@@ -14,7 +14,7 @@
 
 And the chat becomes **BarrkChat**: ~1,900 emojis under the `:shortcodes:` you already know — a good chunk of them animated — with a picker, autocomplete, server-supplied custom emotes, item sharing by drag-and-drop, shouts that keep their capitals, and a chat window that finally moves, scales and resizes as one piece.
 
-Every frame VikingOS draws is generated in code. No textures ship with this mod, and the metal is a colour picker.
+Every frame VikingOS draws is generated in code, so the interface ships no textures and the metal is a colour picker. The only pictures built into the mod are the emoji, and they are credited under **Credits** at the end.
 
 > 🚧 **THIS IS AN OPEN BETA.** VikingOS is actively being built and it is not finished. Expect rough edges, and expect things to change between versions — features are still being added and fixes still being made, release by release. What you see today is not the final shape of it.
 >
@@ -144,13 +144,16 @@ The parts that make the engine feel like a desktop instead of a debug tool:
 - **Rotated panels keep their text readable** — the rotation is cancelled back out of the labels alone, at any depth.
 
 ### 😀 An Emoji Library Like A Phone's
-**~1,900 emojis are built into the mod itself**, under the shortcodes you already know from Discord — `:joy:`, `:fire:`, `:sob:`, `:skull:`, `:rocket:`, `:100:` and the rest of the standard set. Nothing to download, nothing to set up. **~150 of the most-used are animated**, powered by a GIF engine written for this mod, and an animated `:joy:` replaces the static one the way a phone keyboard would.
+**~1,900 emojis are built into the mod itself**, under the shortcodes you already know from Discord — `:joy:`, `:fire:`, `:sob:`, `:skull:`, `:rocket:`, `:100:` and the rest of the standard set. Nothing to download, nothing to set up. **~150 of the most-used are animated**, powered by a GIF engine written for this mod, and an animated `:joy:` replaces the static one the way a phone keyboard would. The pictures are [Twemoji](https://github.com/jdecked/twemoji) (static) and Google's [Noto Emoji Animation](https://googlefonts.github.io/noto-emoji-animation/) (animated), both under CC BY 4.0 — full credit under **Credits** at the end.
 
 - **The picker:** a **☺ Emoji** button on the chat panel opens a browsable grid of everything — click one to chat it.
 - **Autocomplete:** type `:fi` in chat and matching suggestions pop above the input — click to complete. No second search box fighting the chat input for your keys.
+- **Every Discord name works** — `:+1:`, the one-letter `:x:` `:o:` `:a:` `:b:` `:m:` `:v:`, and the long ones like `:hand_with_index_finger_and_thumb_crossed:` (names run to 48 characters). A single letter counts only once you close it yourself, so `:x` and `:o` typed as faces stay faces.
+- **A name typed in full completes itself.** Type `:smile` and press space, or just send the line, and it becomes `:smile:` — the picture, not the letters — with no click and no second colon. Only exact names do this; a half-typed one waits for you or the strip. **Complete Typed Emoji**, under Chat, switches it off.
 - Emojis render **in the floating text over people's heads** too, not just in the log.
 - **Wide emotes render wide** — up to 4:1 — instead of being squeezed into a square.
 - **They are big enough to actually watch.** An emote draws at twice the height of a line of chat by default, and `Emote Size` sets that to anything from half a line to four. It is a *multiple of your chat text*, so it keeps its proportions when you change the text size rather than needing setting again.
+- **Hover to see one big.** Point at any emote or GIF in the log and a large, animated copy pops up beside the cursor, decoded from its own file at its own resolution — so it is sharp even where `Emote Size` has run out of detail. Moving off hides it. **Zoom Emotes On Hover**, under Chat, switches it off.
 
 <!-- SCREENSHOT SLOT — save as shot-emoji.png beside this README, then delete these comment markers:
 ![The emoji picker open over the chat window, autocomplete suggestions above the input line](shot-emoji.png)
@@ -163,6 +166,17 @@ Admins drop PNGs **and GIFs** into the server's emote folder; every player recei
 - `vikingos_emotereload` (admins only) picks up new files live, without a restart.
 - Priority when names collide: **server → your packs → built-ins.**
 
+What that buys you: a guild's own emote set that everyone at the table has, with nothing to install and no modpack to rebuild. **Oversized GIFs are transcoded by the server itself** rather than rejected, so you can drop a full-size internet GIF straight in and let the server deal with it.
+
+### 🎞️ GIF Search, Like Discord's
+Type **`/gif cat dance`** — or press the **GIF** button beside Emoji — and a panel of results opens above the chat. Click one and it goes out to everyone in range as a link in the chat log, **and pops up big and animated above the chat window for a few seconds**, so nobody has to find it in the scrollback or hover anything to see it. Hover the link whenever you like to watch it again.
+
+- **Enter sends the first result** for what you typed; clicking sends the one you click. Rest the pointer on a tile and it plays before you commit.
+- **Powered by [KLIPY](https://klipy.com)**, the free GIF service that took over from Google's Tenor, whose developer API was shut down in 2026. Results go through KLIPY's own adult-content filter, **set to its strictest level by default**, and on a server the level is the *server's* to set — one setting for everybody.
+- **Searching and sending uses a KLIPY API key; seeing a GIF needs none.** This build comes with a shared one, so there is nothing to set up. The shared key has one hourly allowance for everybody using it; if the panel says it is used up, or you would rather have your own, setting one up (see **Turn On GIF Search** under How-To) takes a couple of minutes and costs nothing.
+- **Your game talks to KLIPY directly** — your searches from your machine, each viewer's pictures from theirs. The server relays only a short address, never a picture, and **nothing is saved to disk**. If you would rather your game never contacted KLIPY, **Show Shared GIFs** switches it off and a shared GIF is just a line of text.
+- **Server owners:** `Allow Shared GIFs` switches GIF sharing off for everyone, and `GIF Content Filter` (High / Medium / Low) sets how strict the filter is. KLIPY's filter is good, not perfect — on a server with younger players, leave it on High.
+
 ### 💬 One Chat Window
 The vanilla chat is a pile of hardcoded rectangles wearing a window costume — its input line does not even follow its own box. VikingOS restructures it once, at load, into an actual window:
 
@@ -170,6 +184,8 @@ The vanilla chat is a pile of hardcoded rectangles wearing a window costume — 
 - **Corner grip to resize** — available while typing, the one moment your cursor is already free. The input line stays glued inside the box.
 - **Mouse wheel over the control strip to scale the whole window.**
 - **The log's text size is yours** — vanilla's 18-point text was written for smaller monitors. Applies live.
+- **The history stays inside the box.** Vanilla lets the log overflow its own window — the newest lines sit in the box and the other twenty draw straight over the game above it, which turns into a wall of text the moment the chat text is any bigger than vanilla's. What doesn't fit is simply not drawn: the game's own chat scrolling still pages older lines back into view, and a taller box shows more at once. (Missing the vanilla spill is one switch away.)
+- **The window keeps itself on screen.** A chat box hanging past a screen edge is an input line you cannot read, so it is never left there — the whole window pulls itself fully back on when it first appears, when you start typing, and when the resolution changes, and the corrected spot is saved like anything else you place.
 - The VikingOS controls **dock to the chat box** — as a row across the top, a row underneath, or the original column beside it. The row is the default: it puts the buttons next to the emoji picker and hands the whole width back to the chat log instead of spending it on an empty grey column. Switch between them whenever you like; the chat box takes back or gives up the column's width to match.
 - Wherever they dock, the controls sit inside **one shared frame** with the log, so chat and buttons read as a single window. In the row, the **three gold dots** on the left are the handle.
 
@@ -232,14 +248,14 @@ Every message your machine sees is written to a dated text file, one per day. On
 ### ⬛ The Inventory In Black And Gold
 The inventory, container, crafting and item-info panel backgrounds re-skin in VikingOS black and gold — **whole panels, never a half-themed seam** — following your chosen metal colour, and toggling **live** so you can compare. **The Compendium, your skills, your trophies and the variant picker come with them**, so nothing you open from the inventory screen drops back to vanilla wood halfway through. Bars, slots and icons are deliberately never touched: the game redraws bars from cached values every frame, and fighting that produces flicker, not theming.
 
-The background colour and its opacity are yours, and they reach these panels as well as the VikingOS windows — so "lighter" means lighter everywhere, not just on the mod's own boxes.
+The background colour and its opacity are yours, and they reach these panels as well as the VikingOS windows — so "lighter" means lighter everywhere, not just on the mod's own boxes. The one exception is a panel the UO art skin is drawing (see Settings): the art is its own picture, so the colour and opacity do not reach it.
 
 ### 🕰️ The Clock, The Compass And The Weight Meter
-A small clock — **your local time, server time, and the in-game day and time of day** — and a live **carry-weight meter** with a fill bar that blinks red when you are overloaded, so you can read `45/300` without opening anything. Drag either one anywhere while the cursor is free, and **drag the gold grip in its bottom-right corner to resize it**. Both remember their place as a fraction of the screen, so a resolution change cannot strand them, and both hide with the HUD.
+A small clock — **your local time, server time, and the in-game day and time of day** — and a live **carry-weight meter** with a fill bar that blinks red when you are overloaded, so you can read `45/300` without opening anything. Drag either one anywhere while the cursor is free, and **drag the gold grip in its bottom-right corner to resize it**. Both remember their place as a fraction of the screen, so a resolution change cannot strand them, and both hide with the HUD. Neither sits in a box: the text lies straight on the screen with a drop shadow under it, and a faint outline shows a widget's bounds only while the cursor is free to grab it.
 
 **They start out lined up, and they stay lined up.** The clock and the compass share the screen's centre line and the weight meter stands off the right edge by the same margin the chat window uses, so VikingOS's own furniture reads as one set out of the box. Each piece is held by a chosen point on itself — the clock and compass by their centres, the weight meter by its right edge — so growing the text, or switching compass pins on, makes a widget grow *about* the line it sits on instead of sliding off it. **Nothing of Valheim's own is moved on a first run**; where the game puts your health bar is where it stays until you say otherwise.
 
-Beside them, a **compass across the top of the screen**: a sliding tape of the horizon centred on where you are looking, marked with the eight cardinal points and a bearing in degrees, with **north lit** because north is the one you are looking for. It follows the *camera* rather than your body, so it turns with the view instead of lagging a step behind it, and the bearings it gives match the ones on your map.
+Beside them, a **compass across the top of the screen**: a sliding tape of the horizon centred on where you are looking, marked with the eight cardinal points and a bearing in degrees, with **north lit** because north is the one you are looking for. It follows the *camera* rather than your body, so it turns with the view instead of lagging a step behind it, and the bearings it gives match the ones on your map. And the tape is all there is — no panel boxed around it, just the strip, its readout and its pins lying on the screen like an instrument rather than another window, the same way the clock and weight meter do.
 
 **And your map pins ride it.** Every pin the map knows about slides along the top of the tape as you turn — your own markers, your death, your bed, the boss stones — and **so does every pin any other mod leaves behind**: portals, shops, quest targets, resource nodes, whatever it is. There is no list of supported mods here and there never needs to be one, because the compass reads *the same pin list the minimap reads*. If it is on your map it is on your compass, including a mod released tomorrow.
 
@@ -276,7 +292,7 @@ Every frame is **generated at runtime, pixel by pixel** — every rail, rune, ri
 ### 🎨 And Everything Else Is A Setting Too
 **Nothing cascades from one dial any more.** Window titles, sub-titles, the small gold labels, button text, list rows, footers and input fields each have **their own size**, on top of a single "everything a bit bigger" dial and a proportional zoom. If the body text is right but the titles are shouting, you change the titles.
 
-The same goes for colour. Set the **window background and how solid it is**, the **body and muted text colours**, and — if you would rather not have them worked out from the metal — the metal's **shadow and highlight** by hand. The background colour reaches **Valheim's own re-skinned panels** as well, and the buttons, list rows and text fields are derived from it, so lightening the interface lightens the things you *click* rather than leaving them black on a pale panel.
+The same goes for colour. Set the **window background and how solid it is**, the **body and muted text colours**, and — if you would rather not have them worked out from the metal — the metal's **shadow and highlight** by hand. The background colour reaches **Valheim's own re-skinned panels** as well (not a panel the UO art skin is drawing), and the buttons, list rows and text fields are derived from it, so lightening the interface lightens the things you *click* rather than leaving them black on a pale panel.
 
 > 🎛️ **Want the features but not the look?** One switch turns off everything VikingOS paints onto Valheim's own interface — the panel re-skin and the gilt frames — while leaving the chat window, emoji, item sharing and the entire layout editor exactly as they are. The two halves can also be turned off separately if you want one but not the other.
 
@@ -320,7 +336,15 @@ Your players do not need your files. **The server can hand them out.**
 2. Run **`vikingos_emotereload`** from any admin's console, or restart the server.
 3. That's it. Each client downloads what it is missing and caches it, so the download happens **once per machine**.
 
-What that buys you: a guild's own emote set that everyone at the table has, with nothing to install and no modpack to rebuild. **Oversized GIFs are transcoded by the server itself** rather than rejected, so you can drop a full-size internet GIF straight in and let the server deal with it.
+### 🎞️ Turn On GIF Search
+
+**Most players can skip this:** VikingOS 0.10.0-rc.1 and later carry a shared KLIPY key, so GIF search works as soon as you install it. That key has one hourly allowance for everybody who uses it. Follow the steps below if the GIF panel says the allowance is used up, if it tells you it wants a key, or if you would rather have searches that are only yours.
+
+1. Make a free account at the [KLIPY Partner Panel](https://partner.klipy.com/), open **API Keys** and create your platform (a name like "VikingOS" is fine). KLIPY's own [quickstart](https://docs.klipy.com/getting-started) walks through it.
+2. Copy the key into **Configuration Manager > VikingOS > 5 - Chat > GIF Search API Key** (or the `GIF Search API Key` line in `wubarrk.VikingOS.cfg`).
+3. Type `/gif` in chat. A new key starts in KLIPY's testing mode, which allows 100 searches an hour — plenty for one player.
+
+The key stays on your machine and is used only to ask KLIPY for GIFs. **`vikingos_gifcheck`** tests the whole thing and says what is wrong; **`vikingos_gifcheck send`** shares a sample GIF with yourself so you can see how a shared GIF looks without a second player.
 
 ### 🧭 When Something Is Not Working
 
@@ -328,6 +352,7 @@ What that buys you: a guild's own emote set that everyone at the table has, with
 - **`vikingos_debug on`** turns on verbose logging live: shares, emote sync, layout captures, and the reason anything was rejected.
 - **`vikingos_layout`** lists every change you have made; **`vikingos_layout edit`** opens edit mode from the console.
 - **`vikingos_emotes`** lists every emote currently loaded and where each came from.
+- **`vikingos_gifcheck`** checks GIF search end to end: the settings, the safety checks on addresses, whether KLIPY answers, and whether a GIF downloads and plays.
 
 > 🩺 Some warnings are **never** silenced. VikingOS's riskiest mechanisms — the chat case fix, which edits Valheim's own compiled code, and the item-share channel — fail *quietly* if a game update moves what they hook. Each one checks that it actually attached and says so in the log if it did not.
 
@@ -345,6 +370,7 @@ What that buys you: a guild's own emote set that everyone at the table has, with
 | Built-in emojis | ✅ Yes — a player without VikingOS just sees the `:joy:` you typed |
 | **Server emotes** | 🏰 The **server** must run VikingOS; players with it get them automatically |
 | **Item share cards** | ❌ **Needs VikingOS on both ends** — see the note above |
+| **Shared GIFs** | ❌ **Needs VikingOS on both ends** — a player without it simply does not see GIF lines |
 
 > ⚠️ **Versions must match.** A server running VikingOS requires every client to run **the same version**, and refuses clients that do not have it at all. Half the chat overhaul is built while the game starts up, so a mismatched pair would disagree about what exists — better a clear refusal at the door than a session that breaks an hour in. **In practice: update the server and its players together.** A single-player game is unaffected, and a vanilla server does not care what you are running.
 
@@ -376,6 +402,7 @@ Checked against, and specifically built to coexist with:
 
 - **KG Marketplace & Server NPCs** — see the callout above. Chat aside, the two run together with no conflicts.
 - **AzuExtendedPlayerInventory** (Azumatt) — item dragging reads the inventory's drag state directly; extended hotbars re-flow like vanilla ones because the grid *shape* is detected, not the class name; and the wide panel it builds across the character and crafting area is themed and framed along with everything else.
+- **VALtimaOnline** — in a world that runs it, VikingOS can draw its quest dialog, journal and a pinned-quest panel in the same frame as everything else (**J** opens the journal; tick a quest to pin it). Without that mod none of it does anything.
 - **Hygge**, **MarsarahTweaks** — no conflicts; anything they move becomes the baseline VikingOS adjusts from.
 - **Fatty**, **TortalPortal** — share VikingOS's frame. See the colour-matching note above.
 
@@ -392,21 +419,21 @@ All of it is safe to leave alone. Change it in-game with **Configuration Manager
 
 **1 – General** · `Lock Configuration` — server admins only may change synced settings.
 
-**2 – Theme** · `Gold Theme` master switch for everything painted onto Valheim's own UI · `Theme Inventory Panels` the panel re-skin · `Ornate Frames` the carved borders · `Frame Style` Gilt / Runic / Serpent / Ironbound.
+**2 – Theme** · `Gold Theme` master switch for everything painted onto Valheim's own UI · `Theme Inventory Panels` the panel re-skin · `Ornate Frames` the carved borders · `Frame Style` Gilt / Runic / Serpent / Ironbound · `UO Art Skin Mode` Auto / On / Off, the UO art on the inventory and container panels, the paperdoll, the small minimap's frame and ring, and the frames of VikingOS's own windows (chat, item sharing, trade, the pickers, the quest windows). Auto draws it only in a world that runs VALtimaOnline, single player included; with no art there it does nothing.
 
 **3 – Theme Colours** · `Metal Colour` every frame, rail and heading · `Derive Metal Tones` work the next two out from it · `Metal Shadow` · `Metal Highlight` (turn this down if headings read too bright) · `Panel Colour` window and panel background · `Panel Opacity` 0.15–1 · `Text Colour` · `Muted Text Colour` labels and hints.
 
 **4 – Text Sizes** · `Text Scale` proportional zoom · `All Text Size` flat points on everything · then `Window Title Size`, `Sub-Title Size`, `Small Label Size`, `Button Text Size`, `List Row Size`, `Footer Size`, `Input Field Size` — each added on top of All Text Size.
 
-**5 – Chat** · `Embedded Emoji Library` the ~1,900 built-in emojis · `Chat Transcript` the daily log file · `Chat Button Bar` Top / Bottom / Side · `Chat Text Size` 12–40 · `Emote Size` 0.5–4, how many lines of chat text tall an emote draws. **Server-owned** (set on the server, hidden on clients): `Enable VikingOS Chat` — needs a server restart · `Share Emotes` · `Always Shout`.
+**5 – Chat** · `Embedded Emoji Library` the ~1,900 built-in emojis · `Chat Transcript` the daily log file · `Chat Button Bar` Top / Bottom / Side · `Chat Text Size` 12–40 · `Emote Size` 0.5–4, how many lines of chat text tall an emote draws · `Zoom Emotes On Hover` the big popup over an emote · `GIF Search API Key` your free KLIPY key · `Show Shared GIFs` load and show the GIFs others share · `Auto-Show Shared GIFs` the popup above the chat when one arrives. **Server-owned** (set on the server, hidden on clients): `Enable VikingOS Chat` — needs a server restart · `Share Emotes` · `Always Shout` · `Allow Shared GIFs` · `GIF Content Filter` High / Medium / Low.
 
-**6 – HUD Widgets** · `Clock` · `Weight Meter` · `Compass` · `Compass Map Pins` · `Compass Players` · `Compass Pin Names` · `Compass Pin Range` metres, 0 = no limit · `Compass Pin Limit` 1–100 · `Compass Pin Size` 0.4–2.
+**6 – HUD Widgets** · `Clock` · `Weight Meter` · `Quest Tracker` and `Quest Tracker Opacity` (VALtimaOnline worlds only) · `Compass` · `Compass Map Pins` · `Compass Players` · `Compass Pin Names` · `Compass Pin Range` metres, 0 = no limit · `Compass Pin Limit` 1–100 · `Compass Pin Size` 0.4–2.
 
 **7 – Layout** · `Edit Mode Key` default F10 · `Element Depth` 1–5, how far into each panel the editor looks · `Scale And Rotate In Place` grow and turn about the centre, not the pivot · `Re-Flow Grids On Resize` slots refit their box · `Snap While Dragging` · `Snap Distance` 1–30 px · `Grab Whole Sections` drag moves the panel, Ctrl the piece · `Keep Text Upright When Rotated` — text *and* icons, so a rotated status effect row keeps its buff icons square.
 
-**8 – Window Positions** — all set by dragging; listed only so you can reset one by hand. `Clock X/Y`, `Weight Meter X/Y`, `Compass X/Y` (screen fractions) · `Clock Size`, `Weight Meter Size`, `Compass Size` 0.5–3 · `Share Item Box X/Y` — **below zero means "never moved"**, and an unmoved box docks itself beside your character panel · `Trade Window X/Y` · `Layout Menu X/Y`, `Layout Menu Open` · `Default Arrangement Applied` bookkeeping — set it to 0 to lay the default screen out again, which is what the menu's **Default** button does.
+**8 – Window Positions** — all set by dragging; listed only so you can reset one by hand. `Clock X/Y`, `Weight Meter X/Y`, `Compass X/Y` (screen fractions) · `Clock Size`, `Weight Meter Size`, `Compass Size`, `Quest Tracker Size` 0.5–3 · `Quest Tracker X/Y`, `Quest Dialog X/Y`, `Quest Journal X/Y` · `Share Item Box X/Y` — **below zero means "never moved"**, and an unmoved box docks itself beside your character panel · `Trade Window X/Y` · `Layout Menu X/Y`, `Layout Menu Open` · `Default Arrangement Applied` bookkeeping — set it to 0 to lay the default screen out again, which is what the menu's **Default** button does.
 
-**9 – Compatibility** · `Disable KG Chat` stops KG Marketplace replacing the chat window. See [🧩 Compatibility](#compatibility).
+**9 – Compatibility** · `Disable KG Chat` stops KG Marketplace replacing the chat window. See [🧩 Compatibility](#compatibility). · `VALtima Quest Windows` draw VALtimaOnline's quest dialog, journal and pinned quests in VikingOS's frame (only in a world that runs that mod) · `Quest Journal Key` default J.
 
 **99 – Debug** · `Debug Logging` · `Debug Overlay`.
 
@@ -416,8 +443,20 @@ All of it is safe to leave alone. Change it in-game with **Configuration Manager
 
 ## 📦 Dependencies
 
-- [BepInExPack Valheim](https://valheim.thunderstore.io/package/denikson/BepInExPack_Valheim/) — `denikson-BepInExPack_Valheim-5.4.2333`
+- [BepInExPack Valheim](https://valheim.thunderstore.io/package/denikson/BepInExPack_Valheim/) — `denikson-BepInExPack_Valheim-5.4.2351`
 - [JsonDotNET](https://valheim.thunderstore.io/package/ValheimModding/JsonDotNET/) — `ValheimModding-JsonDotNET-13.0.4`
+
+---
+
+## 🎨 Credits
+
+VikingOS's code and interface are MIT-licensed (see `LICENSE.md`). The pictures and names below are other people's work, built into the mod and used under their own licences; the full notices are in `LICENSE.md` too. Thank you to everyone who made and shared them.
+
+- **Static emoji — [Twemoji](https://github.com/jdecked/twemoji).** Graphics © 2019 Twitter, Inc and other contributors, now maintained by Jason Sofonia and Justine De Caires. Licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The complete v15.1.0 set is included exactly as published, with no changes.
+- **Animated emoji — [Noto Emoji Animation](https://googlefonts.github.io/noto-emoji-animation/), by Google.** Licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes were made: each animation was resized to about 64 px and re-encoded as a small GIF so it fits in a line of chat.
+- **Emoji `:shortcode:` names** follow the list in GitHub's [gemoji](https://github.com/github/gemoji) (MIT, © 2019 GitHub, Inc.).
+- **GIF search is powered by [KLIPY](https://klipy.com).** Those GIFs come from KLIPY straight to your game while you play; none of them is part of VikingOS or saved by it.
+- **The six Viking animations** — `:skol:`, `:chop:`, `:huzzah:`, `:longboat:`, `:dwarfrage:` and `:vikingdance:` — are original VikingOS art.
 
 ---
 
@@ -426,11 +465,6 @@ All of it is safe to leave alone. Change it in-game with **Configuration Manager
 <br>
 <small>
 
-**License to Modify:**
-User may alter, translate, or create derivative works based on the original material, provided two conditions are met: 1) A request to alter the work is made and approved by the original author (waived in the case of simple translations), and 2) Full attribution is given to the original author along with a link to the original work (if still available). All changes should be clearly marked or noted as modified from the original source.
-
-Modification or reuse of the work does not grant the user any right to imply official endorsement or sponsorship by the original creator.
-
-The permission granted herein is non-exclusive, and the original creator retains all rights, title, and interest in the original work.
+**License:** MIT — use, modify, and redistribute freely, including commercially; just keep the copyright notice. The built-in emoji pictures are other people's work under their own licences (see **Credits**). See `LICENSE.md` for the full text.
 
 </small>

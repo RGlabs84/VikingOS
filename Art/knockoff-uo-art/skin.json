@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "roles": {
+    "inventory.panel": { "item": "own-inventory-panel", "slice": [36, 36, 36, 36] },
+    "container.panel": { "item": "own-container-panel", "slice": [48, 48, 48, 48] },
+    "paperdoll.frame": { "item": "own-paperdoll-frame" },
+    "minimap.frame.small": { "item": "own-minimap-frame-small" }
+  }
+}

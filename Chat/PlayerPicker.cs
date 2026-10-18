@@ -90,7 +90,7 @@ namespace BarrkUI.ChatOverhaul
             _rect = new Rect(x, Mathf.Clamp(y, 0f, Mathf.Max(0f, Screen.height - h)), w, h);
 
             GiltFrameTheme.DrawPanelFill(_rect);
-            GiltFrameTheme.DrawFrame(_rect);
+            Skin.ValtimaTrim.DrawFrame(_rect);
 
             float ix = _rect.x + pad;
             float iy = _rect.y + pad;

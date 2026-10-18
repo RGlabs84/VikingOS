@@ -23,6 +23,14 @@ namespace BarrkUI.ChatOverhaul
     //
     // Clicking any cell inserts the token into the chat input and refocuses it, so the flow never leaves
     // the keyboard for more than the one click.
+    //
+    // AND A NAME TYPED IN FULL NEEDS NO CLICK AT ALL. Reported 2026-09-01: *"typing displays it in the
+    // emoji section but unless you click it it will only print the text"* - the player types :smile, sees
+    // the smile in the strip, presses Enter, and ":smile" goes out as five letters because the renderer
+    // only expands CLOSED tokens (EmoteRenderer.TokenRegex wants both colons). So an exact name closes
+    // itself: on the space that follows it (CompleteOnSpace, live from Draw) and on send
+    // (CloseTypedShortcodes, from ChatCommands.InputTextPatch). Exact names only - ":smi" could be
+    // :smile:, :smiley: or :smile_cat:, and guessing would put the wrong picture in someone's mouth.
     internal static class EmojiPicker
     {
         private static readonly ManualLogSource Log = BepInEx.Logging.Logger.CreateLogSource("VikingOS.EmojiPicker");
@@ -228,7 +236,13 @@ namespace BarrkUI.ChatOverhaul
 
                 ReleaseFocus();
 
-                if (chatFocused) DrawAutocomplete(anchor);
+                if (chatFocused)
+                {
+                    // Repaint only: one pass per frame is plenty, and the text it rewrites is the text
+                    // DrawAutocomplete is about to read, so the strip drops the moment the token closes.
+                    if (Event.current != null && Event.current.type == EventType.Repaint) CompleteOnSpace();
+                    DrawAutocomplete(anchor);
+                }
             }
             catch (Exception ex)
             {
@@ -258,7 +272,7 @@ namespace BarrkUI.ChatOverhaul
             _panelRect = panel;
 
             GiltFrameTheme.DrawPanelFill(panel);
-            GiltFrameTheme.DrawFrame(panel);
+            Skin.ValtimaTrim.DrawFrame(panel);
 
             Rect body = GiltFrameTheme.Body(panel);
 
@@ -432,8 +446,8 @@ namespace BarrkUI.ChatOverhaul
                 label, GiltFrameTheme.Note);
         }
 
-        // The token fragment the player is mid-typing: text after the last ':' when that tail is 1-24
-        // token characters. ":fire: hello" has no fragment (the tail contains a space); ":fi" does.
+        // The token fragment the player is mid-typing: text after the last ':' when that tail is 1-48
+        // token characters (EmoteNames). ":fire: hello" has no fragment (the tail contains a space); ":fi" does.
         private static string CurrentFragment()
         {
             Chat chat = Chat.instance;
@@ -446,15 +460,87 @@ namespace BarrkUI.ChatOverhaul
             if (colon < 0) return null;
 
             string tail = text.Substring(colon + 1);
-            if (tail.Length < 1 || tail.Length > 24) return null;
+            return EmoteNames.IsName(tail, 1) ? tail : null;
+        }
 
-            foreach (char c in tail)
+        // ---- typed-in-full completion ---------------------------------------------------------------
+
+        // A colon, an emote name, and then anything that is not a name character or another colon. The
+        // lookahead is what keeps an already-closed ":smile:" untouched: its name is followed by ':'.
+        private static readonly System.Text.RegularExpressions.Regex OpenTokenRegex = EmoteNames.Open;
+
+        private static bool CompletionOn =>
+            Configuration.ConfigManager.chatCompleteEmoji == null || Configuration.ConfigManager.chatCompleteEmoji.Value;
+
+        // Closes every unclosed shortcode whose name is EXACTLY an emote the renderer has: ":smile hi
+        // :wink" -> ":smile: hi :wink:". Names nobody offers are left as typed, so "12:30" and "re:fire"
+        // stay what they were unless "30" or "fire" is an emote - and :fire: is, which is the Discord
+        // behaviour too. Returns the input unchanged (same instance) when there is nothing to do, so a
+        // caller can test with ReferenceEquals instead of comparing strings.
+        public static string CloseTypedShortcodes(string text)
+        {
+            if (!CompletionOn) return text;
+            if (string.IsNullOrEmpty(text) || text.IndexOf(':') < 0) return text;
+            if (EmoteRenderer.Count == 0) return text;
+
+            bool changed = false;
+            string result = OpenTokenRegex.Replace(text, m =>
             {
-                bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-';
-                if (!ok) return null;
-            }
+                if (!EmoteRenderer.IsReady(m.Groups[1].Value)) return m.Value;
+                changed = true;
+                return m.Value + ":";
+            });
 
-            return tail;
+            return changed ? result : text;
+        }
+
+        // The live half: the moment a space lands after a full name, close it, so the player watches
+        // ":smile" become ":smile: " as they type and never has to think about the second colon. Only
+        // the tail is looked at, and only when it ends in exactly one space - the caret is at the end
+        // and a token elsewhere in the line is the send-time pass's business. Called from Draw while the
+        // chat input is focused; idempotent, because once closed the tail ends in ": " and no longer
+        // matches.
+        private static string _lastSeenInput;
+
+        private static void CompleteOnSpace()
+        {
+            if (!CompletionOn) return;
+
+            Chat chat = Chat.instance;
+            if (chat == null || chat.m_input == null) return;
+
+            string text = chat.m_input.text;
+            if (ReferenceEquals(text, _lastSeenInput)) return;   // nothing typed since last look
+            _lastSeenInput = text;
+
+            if (string.IsNullOrEmpty(text) || text.Length < 4 || text[text.Length - 1] != ' ') return;
+            if (text[text.Length - 2] == ' ') return;   // ":smile  " - the first space already had its look
+
+            int colon = text.LastIndexOf(':', text.Length - 2);
+            if (colon < 0) return;
+
+            string name = text.Substring(colon + 1, text.Length - 2 - colon);
+            // Two characters or more: ":x" and ":o" are faces people type on purpose, and are not closed behind their backs.
+            if (!EmoteNames.IsName(name, 2) || !EmoteRenderer.IsReady(name)) return;
+
+            try
+            {
+                string result = text.Substring(0, text.Length - 1) + ": ";
+                chat.m_input.text = result;
+                _lastSeenInput = result;
+
+                // The field is still focused - this is not the picker's deselect - so only the caret needs
+                // putting back at the end, after the text it now trails.
+                if (chat.m_input is TMP_InputField input)
+                {
+                    input.caretPosition = result.Length;
+                    input.stringPosition = result.Length;
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.LogError($"closing a typed emoji failed (non-fatal). Reason: {ex}");
+            }
         }
 
         // ---- insertion -------------------------------------------------------------------------------

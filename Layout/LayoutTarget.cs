@@ -14,6 +14,7 @@ namespace BarrkUI.Layout
     internal sealed class LayoutTarget
     {
         public string Id;
+        public string Leaf;           // the object's own name, not its path: the paperdoll skin recognises its objects by it
         public string Label;          // friendly name where we have one, otherwise the object's own name
         public string Category;
         public int Depth;             // 0 = a discovery root's direct child
@@ -231,6 +232,7 @@ namespace BarrkUI.Layout
                 _found.Add(new LayoutTarget
                 {
                     Id = path,
+                    Leaf = child.name,
                     Label = FriendlyNames.TryGetValue(child.name, out string friendly) ? friendly : child.name,
                     Category = category,
                     Depth = depth,

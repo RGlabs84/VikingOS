@@ -63,6 +63,13 @@ namespace BarrkUI.UI
             (Configuration.ConfigManager.goldTheme == null || Configuration.ConfigManager.goldTheme.Value)
             && (Configuration.ConfigManager.themePanels == null || Configuration.ConfigManager.themePanels.Value);
 
+        // Whether the UO-art skin is actually drawing the panels right now: the theme is applying, and the inventory picture is
+        // loaded. PanelFrame asks this, so frames stay on vanilla wood whenever the panels are not skinned.
+        public static bool UoPanelsDrawn => Wanted && _skinSwapped;
+
+        // Set when a panel was actually given the skin's picture, and cleared when the panels are put back.
+        private static bool _skinSwapped;
+
         private static Sprite _panelSprite;
         private static Texture2D _panelTexture;
         private static Sprite _badgeSprite;
@@ -148,6 +155,10 @@ namespace BarrkUI.UI
 
         private static void Apply(InventoryGui gui)
         {
+            // Recomputed by this pass: Swap sets it when a picture is drawn. Left set, it would keep PanelFrame from drawing the
+            // gilt rails after the picture has been switched off, because the gilt is now on the panels again.
+            _skinSwapped = false;
+
             int swapped = 0;
             int adopted = 0;
 
@@ -274,10 +285,37 @@ namespace BarrkUI.UI
             Rect rect = image.rectTransform.rect;
             bool badge = Mathf.Min(rect.width, rect.height) < 120f;
 
-            image.sprite = badge ? BadgeSprite() : PanelSprite();
+            // The UO-art skin draws the big panels when it is on and its picture is loaded. Badges keep the gilt ring,
+            // because the skin has no badge art yet. SpriteFor is null whenever the skin is off or the art is absent,
+            // so a player without the art sees exactly the gilt they always had.
+            // The open UO bag is the leather picture (container.panel). The backpack is a UO bag too, so every big panel takes it:
+            // the backpack and each container alike. The inventory's wood picture is the fallback while the leather one is absent.
+            bool container = IsUnderContainer(image);
+            Sprite skin = badge ? null
+                : Skin.UoArtSkin.SpriteFor(Skin.UoArtSkin.ContainerPanel)
+                  ?? Skin.UoArtSkin.SpriteFor(Skin.UoArtSkin.InventoryPanel);
+            // Only the main panel picture decides the gilt rails: a container picture alone must not strip the frames from the rest.
+            if (skin != null && !container) _skinSwapped = true;
+            image.sprite = badge ? BadgeSprite() : (skin ?? PanelSprite());
             image.material = null;      // drop litpanel - flat, unlit, per instruction
             image.color = Color.white;
             image.type = Image.Type.Sliced;
+        }
+
+        // Whether an Image sits inside the container panel (the chest, the cart, a ship's storage). Walks up from the Image, so
+        // a picture nested anywhere under the container counts. False when there is no inventory screen.
+        private static bool IsUnderContainer(Image image)
+        {
+            InventoryGui gui = InventoryGui.instance;
+            if (image == null || gui == null || gui.m_container == null) return false;
+
+            Transform container = gui.m_container;
+            for (Transform t = image.transform; t != null; t = t.parent)
+            {
+                if (t == container) return true;
+            }
+
+            return false;
         }
 
         // Keeps the biggest woodpanel ever seen as the panel original, and the smallest as the badge one -
@@ -331,6 +369,7 @@ namespace BarrkUI.UI
         // test a copy cannot slip through. Strays go back to the session's remembered vanilla dressing.
         private static void Restore()
         {
+            _skinSwapped = false;
             foreach (KeyValuePair<Image, Original> pair in _swapped)
             {
                 if (pair.Key == null) continue;   // Unity's destroyed-object null
@@ -599,6 +638,7 @@ namespace BarrkUI.UI
         {
             if (image == null || image.sprite == null) return false;
             if (image.sprite == _panelSprite || image.sprite == _badgeSprite) return true;
+            if (Skin.UoArtSkin.IsOurs(image.sprite)) return true;
 
             string name = image.sprite.name;
             return name == "VikingOS_Panel" || name == "VikingOS_Badge";

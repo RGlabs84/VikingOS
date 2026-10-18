@@ -100,6 +100,11 @@ namespace BarrkUI.Configuration
         // is the one config entry whose TYPE comes from it. Nothing outside the assembly reads it.
         internal static ConfigEntry<FrameStyle> frameStyle;
 
+        // The UO-art skin: parts of the interface drawn with pictures cut from the player's own Ultima Online client
+        // (see Skin/UoArtSkin.cs). Auto by default, which is on in VALtima mode. The art is VALtimaOnline's: with none, Valheim's
+        // own look stays.
+        internal static ConfigEntry<Skin.UoArtSkinMode> uoArtSkin;
+
         // ---- 3 - Theme Colours -------------------------------------------------------------------------
         //
         // Client-only, deliberately unsynced - a server has no business dictating another player's colours.
@@ -132,6 +137,10 @@ namespace BarrkUI.Configuration
 
         public static ConfigEntry<ChatStripPlacement> chatStripPlacement;
 
+        // How strict the GIF search's safety filter is. There is deliberately no "off": the filter is the
+        // server's to tighten or loosen, not to remove. See GifSearch.ContentFilter.
+        public enum GifContentFilter { Low, Medium, High }
+
         // How deep LayoutDiscovery walks each UI root.
         public static ConfigEntry<int> layoutDepth;
 
@@ -140,15 +149,42 @@ namespace BarrkUI.Configuration
         public static ConfigEntry<bool> alwaysShout;
         public static ConfigEntry<float> chatTextSize;
 
+        // Whether the chat history is clipped to the chat box. See ChatWindowFix.ApplyLogClip for why
+        // vanilla's overflow was tolerable at 18pt and is not at ours.
+        public static ConfigEntry<bool> chatLogClipped;
+
         // How big an emote draws, as a multiple of a line of chat text. See EmoteRenderer.Scale for why it
         // is a multiple rather than a pixel size, and what caps the top of the range.
         public static ConfigEntry<float> chatEmoteSize;
         public static ConfigEntry<bool> embeddedEmoji;
+
+        // A shortcode typed in full closes itself - see EmojiPicker.CloseTypedShortcodes.
+        public static ConfigEntry<bool> chatCompleteEmoji;
+
+        // Hover an emote in the log to see it big - see ChatOverhaulWindow.DrawEmoteZoomTooltip.
+        public static ConfigEntry<bool> chatZoomEmotes;
+
+        // GIF search and sharing (Chat/Gif*.cs). The key and the two display switches are the player's own;
+        // whether GIFs may be shared at all, and how strict the safety filter is, are the server's.
+        public static ConfigEntry<string> gifApiKey;
+        public static ConfigEntry<bool> gifShowShared;
+        public static ConfigEntry<bool> gifAutoShow;
+        public static ConfigEntry<string> gifCustomerId;
+        public static ConfigEntry<bool> gifAllowShared;
+        public static ConfigEntry<GifContentFilter> gifContentFilter;
         public static ConfigEntry<bool> chatLog;
 
         // Compatibility overrides. LOCAL, and deliberately an exception to "chat is the server's": it does
         // not change what chat DOES, it decides which chat implementation your own client draws.
         public static ConfigEntry<bool> killKgChat;
+
+        // Whether VikingOS draws VALtimaOnline's quest dialog, journal and tracker instead of VALtima's own plain windows. LOCAL: it is
+        // which windows YOUR client draws, and the quests themselves are the VALtima server's. See Quests/QuestWindows.cs.
+        public static ConfigEntry<bool> questWindows;
+
+        // VikingOS's own key for the journal. VALtimaOnline's key (L) still works as well: while VikingOS holds the quest UI, VALtima reports
+        // that key to it, and VikingOS opens the journal on either.
+        public static ConfigEntry<KeyboardShortcut> questJournalKey;
 
         // ---- 6 - HUD Widgets ---------------------------------------------------------------------------
         //
@@ -166,6 +202,14 @@ namespace BarrkUI.Configuration
         public static ConfigEntry<float> hudClockScale;
         public static ConfigEntry<float> hudWeightScale;
         public static ConfigEntry<float> hudCompassScale;
+
+        // The quest tracker is a fourth widget, drawn from the same machinery (anchors, snapping, the grip), but its content belongs to the
+        // quest windows - it shows the quest VALtimaOnline says is tracked, and only in a world that runs that mod. See Quests/QuestTracker.cs.
+        public static ConfigEntry<bool> hudQuestTracker;
+        public static ConfigEntry<float> hudQuestTrackerX;
+        public static ConfigEntry<float> hudQuestTrackerY;
+        public static ConfigEntry<float> hudQuestTrackerScale;
+        public static ConfigEntry<float> hudQuestTrackerOpacity;
 
         // What the compass points at besides north. Read straight off the minimap's own pin list, so these
         // switches govern every mod's pins as well as vanilla's - see CompassPins.
@@ -187,6 +231,13 @@ namespace BarrkUI.Configuration
         public static ConfigEntry<float> tradeWindowX;
         public static ConfigEntry<float> tradeWindowY;
 
+        // The quest dialog and the journal. Fractions of the screen, the CENTRE of the window, so each holds through a resolution change and
+        // opens in the same place however its size moves with the text scale.
+        public static ConfigEntry<float> questDialogX;
+        public static ConfigEntry<float> questDialogY;
+        public static ConfigEntry<float> questJournalX;
+        public static ConfigEntry<float> questJournalY;
+
         // Bookkeeping, not a preference: which generation of the shipped default arrangement this profile
         // has already had applied. Deliberately NOT in PresetEntries - a preset describes a screen, and
         // "the default has been applied" is a fact about this install, not part of what a screen looks like.
@@ -194,10 +245,12 @@ namespace BarrkUI.Configuration
         // loaded. See Layout/LayoutDefaults.cs.
         public static ConfigEntry<int> layoutDefaultsGeneration;
 
-        // The shipped Wonderland layout's bookkeeping - same reasoning, same exclusion from PresetEntries.
-        // See Layout/WonderlandLayout.cs and UI/WonderlandPrompt.cs.
+        // The shipped layouts' bookkeeping - same reasoning, same exclusion from PresetEntries. See
+        // Layout/ShippedLayout.cs and UI/ShippedLayoutPrompt.cs.
         public static ConfigEntry<int> wonderlandOffered;
         public static ConfigEntry<int> wonderlandExtracted;
+        public static ConfigEntry<int> valtimaOnlineOffered;
+        public static ConfigEntry<int> valtimaOnlineExtracted;
 
         // Layout edit mode.
         public static ConfigEntry<KeyboardShortcut> layoutEditorKey;
@@ -247,6 +300,9 @@ namespace BarrkUI.Configuration
             frameStyle = BindLocal(config, "2 - Theme", "Frame Style", FrameStyle.Gilt,
                 "Which carving the ornate frames are cut from. GILT is the original: a polished double rail with acanthus corners and a palmette crest. RUNIC is a broad chiselled band with square shoulders, a cut bind-rune at each corner and drilled pits along the edges - the most austere of the four. SERPENT braids two strands down every rail and resolves them into a beast head biting each corner. IRONBOUND is a heavy riveted strap with a bracket at each corner and a shield boss at the crest. All four are drawn at the same size, so switching moves nothing - and all four take their metal from the colours below, so a silver serpent or a black iron rune band is a second setting away.");
 
+            uoArtSkin = BindLocal(config, "2 - Theme", "UO Art Skin Mode", Skin.UoArtSkinMode.Auto,
+                "Chooses when the Ultima Online art is drawn. Auto draws it in VALtima mode, which is while you are in a world that runs the VALtimaOnline mod (a single-player world counts, because its host runs the mod), and draws nothing otherwise. On draws it always, and Off never does. The art is the inventory panels, the small minimap's frame, and on the VALtima world the minimap picture. The VALtimaOnline mod writes the art into BepInEx/config/VALtimaOnline/uo-art/ once it has made it. The panels take the place of the Gold Theme's frames, so they need Gold Theme and Theme Inventory Panels on; the minimap needs nothing else. With no art there this does nothing.");
+
             // ---- 3 - Theme Colours ---------------------------------------------------------------------
 
             uiGoldColour = BindLocal(config, "3 - Theme Colours", "Metal Colour",
@@ -265,10 +321,10 @@ namespace BarrkUI.Configuration
             // THE ANSWER TO "this is too dark". Until 0.9.0 the window fill was a hardcoded near-black with
             // no setting anywhere, and the only colour a player could reach was the metal on top of it.
             uiPanelColour = BindLocal(config, "3 - Theme Colours", "Panel Colour", new Color(0.075f, 0.065f, 0.051f, 1f),
-                "The background of every VikingOS window and re-skinned panel. The default is the warm near-black the mod shipped with. Raise it for a lighter, parchment-ish interface; the buttons, list rows and text fields are all derived from it, so they lighten with it instead of staying black on a pale panel.");
+                "The background of every VikingOS window and re-skinned panel. The default is the warm near-black the mod shipped with. Raise it for a lighter, parchment-ish interface; the buttons, list rows and text fields are all derived from it, so they lighten with it instead of staying black on a pale panel. While the UO Art Skin is drawing the inventory panels this does not reach them, because the picture is the panel; it still colours the VikingOS windows and the badges.");
 
             uiPanelOpacity = BindLocalRanged(config, "3 - Theme Colours", "Panel Opacity", 0.955f,
-                "How solid the window backgrounds are. 1 is opaque; lower it to let the game show through. Below about 0.5 the text starts competing with whatever is behind it.", 0.15f, 1f);
+                "How solid the window backgrounds are. 1 is opaque; lower it to let the game show through. Below about 0.5 the text starts competing with whatever is behind it. While the UO Art Skin is drawing the inventory panels this does not reach them: the picture sets its own transparency.", 0.15f, 1f);
 
             uiTextColour = BindLocal(config, "3 - Theme Colours", "Text Colour", new Color(0.90f, 0.86f, 0.75f, 1f),
                 "The main body text in VikingOS windows - values, list rows, field contents.");
@@ -292,6 +348,9 @@ namespace BarrkUI.Configuration
             uiGoldColour.SettingChanged += (_, __) => UI.PanelTheme.OnColourChanged();
             uiPanelColour.SettingChanged += (_, __) => UI.PanelTheme.OnColourChanged();
             uiPanelOpacity.SettingChanged += (_, __) => UI.PanelTheme.OnColourChanged();
+
+            // Clears the art cache first, so a regenerated folder is read again, then re-skins the open panels.
+            uoArtSkin.SettingChanged += (_, __) => { Skin.UoArtSkin.Reset(); UI.PanelTheme.OnToggled(); };
 
             // ---- 4 - Text Sizes ------------------------------------------------------------------------
 
@@ -346,6 +405,9 @@ namespace BarrkUI.Configuration
                 Legacy("3 - Chat", "Embedded Emoji Library", true),
                 "The standard emoji set built into VikingOS: ~1,900 emojis under their usual :shortcodes: (:joy:, :fire:, :sob: - the same names Discord uses) plus an animated set that takes priority over its static twins. Type :name: in chat. Costs some video memory for the atlas; turn it off to keep only server emotes and your own emojipacks folder.");
 
+            chatCompleteEmoji = BindLocal(config, "5 - Chat", "Complete Typed Emoji", true,
+                "Type an emoji's full name after a colon - :smile, :wink, :fire - and it closes itself: the moment you press space, and again when the line is sent, so a shortcode you typed out in full is drawn as the picture without having to click it in the strip or remember the second colon. Only EXACT names are completed; a half-typed name is left alone for the strip to offer. Turn it off if you write things like 3:100 and would rather they stayed text.");
+
             chatLog = BindLocal(config, "5 - Chat", "Chat Transcript",
                 Legacy("3 - Chat", "Chat Transcript", true),
                 "Writes every chat message this machine sees to config/VikingOS/Chats/chat-YYYY-MM-DD.log, one file per day. On a SERVER that is every message it relays, which is the closest thing Valheim has to a shout log. The same folder holds outbox.txt: anything written into that file is broadcast to every player as a shout and the file is then emptied, which is how a headless server can talk without a console.");
@@ -364,6 +426,34 @@ namespace BarrkUI.Configuration
                 0.5f, 4f);
             chatEmoteSize.SettingChanged += (_, __) => ChatOverhaul.EmoteRenderer.ApplyScale();
 
+            chatZoomEmotes = BindLocal(config, "5 - Chat", "Zoom Emotes On Hover", true,
+                "Hover an emote or GIF in the chat log and it pops up big next to the cursor, decoded fresh from its own file rather than stretched from its small shared atlas cell - the cell is what caps Emote Size, so this is the way to actually see detail past that point. Moving off hides it again. Turn it off if the popups get in the way while you read fast-moving chat.");
+
+            gifApiKey = BindLocal(config, "5 - Chat", "GIF Search API Key", string.Empty,
+                "OPTIONAL - your own free KLIPY API key for GIF search (the GIF button, or /gif cat). VikingOS comes with a shared key, so search works out of the box; that key has one hourly allowance for everybody who uses it. If the GIF panel says the allowance is used up, or you want searches that are only yours, get a key at partner.klipy.com (create an account, add an app under API Keys) and paste it here. It stays on this machine and is used only to ask KLIPY for GIFs - the search runs from YOUR game, not the server's, which is what KLIPY's terms require. You do NOT need any key to SEE GIFs other players send.");
+
+            gifShowShared = BindLocal(config, "5 - Chat", "Show Shared GIFs", true,
+                "Load and show the GIFs other players share. Each one is fetched straight from KLIPY's servers by your game when it is shown (and never saved to disk), so turn this off if you do not want your game contacting KLIPY. With it off a shared GIF is just a line of text.");
+
+            gifAutoShow = BindLocal(config, "5 - Chat", "Auto-Show Shared GIFs", true,
+                "When a GIF is shared, pop it up big above the chat window for a few seconds, even with the chat hidden. Turn it off to see GIFs only when you hover their link in the chat log. Needs Show Shared GIFs.");
+
+            // Hidden from the in-game screen (nobody should edit it) and never synced: an anonymous random id
+            // KLIPY asks every app to send so it can tell users apart without knowing who they are.
+            gifCustomerId = config.Bind("5 - Chat", "GIF Customer Id", string.Empty,
+                new ConfigDescription("Anonymous random id sent to KLIPY with GIF searches (it asks for a stable one per user). Generated on first use; not your name or account.",
+                    null, new SharedUI.ConfigManagerAttributes { Browsable = false }));
+
+            gifAllowShared = BindServerOwned(config, "5 - Chat", "Allow Shared GIFs", true,
+                "Whether players on this server may share GIFs in chat. Server-owned: it decides what everyone sees, so it is the server's to set. Turn it off and the GIF button greys out for everyone and any GIF a client does send is ignored. GIFs are fetched from KLIPY by each player's own game; the server only relays a short address, never a picture.");
+
+            gifContentFilter = BindServerOwned(config, "5 - Chat", "GIF Content Filter", GifContentFilter.High,
+                "How strictly KLIPY filters GIF search results for adult content: High (the default) is the strictest, Low the loosest. Server-owned, so one setting covers everybody on the server. KLIPY's own filter is good, not perfect - on a server with younger players keep it on High and consider turning Allow Shared GIFs off if something gets through.");
+
+            chatLogClipped = BindLocal(config, "5 - Chat", "Chat Log Stays In The Box", true,
+                "Keeps the chat history inside the chat box. Vanilla lets the log overflow its own window - the box only ever shows the newest few lines and the rest draw straight over the game above it, which at a raised Chat Text Size or Emote Size becomes a wall of text covering half the screen. With this on, what does not fit is simply not drawn; vanilla's own chat scrolling still pages older lines back into the box, and making the box taller shows more at once. Turn it off to get vanilla's overflow back. Applies live.");
+            chatLogClipped.SettingChanged += (_, __) => ChatOverhaul.ChatWindowFix.OnLogClipChanged();
+
             // ---- 6 - HUD Widgets -----------------------------------------------------------------------
 
             hudClock = BindLocal(config, "6 - HUD Widgets", "Clock",
@@ -376,6 +466,12 @@ namespace BarrkUI.Configuration
 
             hudCompass = BindLocal(config, "6 - HUD Widgets", "Compass", true,
                 "A compass across the top of the screen: a sliding tape of the horizon centred on where you are looking, with the eight cardinal points and a bearing in degrees. North is lit, because north is the one you look for. It reads the CAMERA rather than your body, so it turns with the view rather than lagging behind it, and its bearings match the map's. Drag it anywhere while the cursor is free, and drag the corner grip to resize. Hides with the HUD (Ctrl+F3).");
+
+            hudQuestTracker = BindLocal(config, "6 - HUD Widgets", "Quest Tracker", true,
+                "The quests you have pinned to the screen: each one's name, its objectives with how far along they are, and a line when it is ready to hand in, on a see-through panel. Pin a quest by ticking it in the journal (the journal key, J by default). Part of the VALtima quest windows, so it shows only in a world that runs the VALtimaOnline mod and only while VALtima Quest Windows (9 - Compatibility) is on. Drag it anywhere while the cursor is free (the journal open, the inventory open, edit mode), and drag the corner grip to resize. Hides with the HUD (Ctrl+F3).");
+
+            hudQuestTrackerOpacity = BindLocalRanged(config, "6 - HUD Widgets", "Quest Tracker Opacity", 0.45f,
+                "How solid the panel behind the pinned quests is. 0 draws no panel at all, only the shadowed text, like the clock and the compass; 1 is as solid as a window. The text itself is always fully opaque.", 0f, 1f);
 
             hudSeNamesDown = BindLocal(config, "6 - HUD Widgets", "Buff Names Read Downward", true,
                 "Valheim writes each status effect's name vertically beside its icon, reading BOTTOM TO TOP. While this is on, the names are turned to read top to bottom instead - the way a book spine reads - and modded buffs drawn through the same list get the same treatment. Turn it off for vanilla's upward text. Applies live.");
@@ -427,6 +523,15 @@ namespace BarrkUI.Configuration
             hudCompassScale = BindLocalRanged(config, "8 - Window Positions", "Compass Size", 1f,
                 "How big the compass is. Drag the gold grip in its bottom-right corner to resize. A wider compass shows the same half-turn of horizon spread over more pixels, so the marks separate rather than the sweep changing.", 0.5f, 3f);
 
+            // Right-anchored, like the weight meter: the tracker hangs from a fixed right edge, so it grows leftwards as its text does instead
+            // of walking off the screen. 0.30 down is where VALtima's own plain tracker sits, so the switch between the two moves nothing.
+            hudQuestTrackerX = BindLocal(config, "8 - Window Positions", "Quest Tracker X", 0.985f,
+                "Where the quest tracker's right edge sits, as a fraction of screen width. Drag the widget to move it - this just remembers where you left it.");
+            hudQuestTrackerY = BindLocal(config, "8 - Window Positions", "Quest Tracker Y", 0.30f,
+                "Where the quest tracker's top sits, as a fraction of screen height.");
+            hudQuestTrackerScale = BindLocalRanged(config, "8 - Window Positions", "Quest Tracker Size", 1f,
+                "How big the quest tracker is. Drag the gold grip in its bottom-right corner to resize.", 0.5f, 3f);
+
             shareBoxX = BindLocal(config, "8 - Window Positions", "Share Item Box X",
                 Legacy("10 - Window Positions", "Share Item Box X", -1f),
                 "Where the Share Item box sits, as a fraction of screen width. Drag the box by its title bar to move it - this just remembers where you left it. Below zero means 'not placed yet', and an unplaced box docks itself beside your character panel wherever your layout puts it; set this back to -1 to get that behaviour again.");
@@ -441,6 +546,15 @@ namespace BarrkUI.Configuration
                 Legacy("10 - Window Positions", "Trade Window Y", 180f),
                 "Where the trade window opens. Drag it by its title bar to move it - this just remembers where you left it.");
 
+            questDialogX = BindLocal(config, "8 - Window Positions", "Quest Dialog X", 0.5f,
+                "Where the middle of a quest giver's dialog opens, as a fraction of screen width. Drag the window by its title bar to move it - this just remembers where you left it.");
+            questDialogY = BindLocal(config, "8 - Window Positions", "Quest Dialog Y", 0.46f,
+                "Where the middle of a quest giver's dialog opens, as a fraction of screen height.");
+            questJournalX = BindLocal(config, "8 - Window Positions", "Quest Journal X", 0.5f,
+                "Where the middle of the quest journal opens, as a fraction of screen width. Drag the window by its title bar to move it - this just remembers where you left it.");
+            questJournalY = BindLocal(config, "8 - Window Positions", "Quest Journal Y", 0.46f,
+                "Where the middle of the quest journal opens, as a fraction of screen height.");
+
             layoutDefaultsGeneration = BindLocal(config, "8 - Window Positions", "Default Arrangement Applied", 0,
                 "Bookkeeping. Which generation of VikingOS's shipped default arrangement this profile has already had. Set it back to 0 to have the default screen applied again on the next frame - which is also what the layout menu's \"Default arrangement\" button does. If a preset called \"Default\" exists it is used in preference to the built-in one, so saving your own screen under that name makes it the default.");
 
@@ -449,6 +563,12 @@ namespace BarrkUI.Configuration
 
             wonderlandExtracted = BindLocal(config, "8 - Window Positions", "Wonderland Layout Extracted", 0,
                 "Bookkeeping. Which revision of the shipped Wonderland layout has been copied into config/VikingOS/presets/. Set it back to 0 to restore the shipped file on the next visit to the main menu - the way back if you deleted or overwrote it.");
+
+            valtimaOnlineOffered = BindLocal(config, "8 - Window Positions", "VALtima Online Layout Offered", 0,
+                "Bookkeeping. Which revision of the VALtima Online layout this profile has been asked about at the main menu. Only asked while the VALtimaOnline mod is installed. Set it back to 0 to be asked again the next time the menu loads.");
+
+            valtimaOnlineExtracted = BindLocal(config, "8 - Window Positions", "VALtima Online Layout Extracted", 0,
+                "Bookkeeping. Which revision of the VALtima Online layout has been copied into config/VikingOS/presets/, which happens only while the VALtimaOnline mod is installed. Set it back to 0 to restore the shipped file on the next visit to the main menu - the way back if you deleted or overwrote it.");
 
             layoutMenuX = BindLocal(config, "8 - Window Positions", "Layout Menu X",
                 Legacy("10 - Window Positions", "Layout Menu X", 24f),
@@ -505,6 +625,12 @@ namespace BarrkUI.Configuration
             killKgChat = BindLocal(config, "9 - Compatibility", "Disable KG Chat",
                 Legacy("4 - Compatibility", "Disable KG Chat", true),
                 "KG Chat (bundled inside KG Marketplace & Server NPCs) replaces Valheim's chat outright - it DESTROYS the vanilla Chat component, deactivates the vanilla input field and unregisters vanilla's ChatMessage RPC, then installs its own. VikingOS cannot skin, extend or coexist with what is no longer there. While this is on, VikingOS stops that swap from ever happening; the rest of KG Marketplace - the marketplace, NPCs, quests, everything else - is untouched and works normally. NOTE: if you run the server, the tidier fix is KG's own switch - set EnableKGChat=false in the server's MarketPlace.cfg (it defaults to true and is server-side only, so it cannot be set from a client). This setting is for when you are NOT the admin. Turn it OFF to keep KG Chat and give up VikingOS's chat features.");
+
+            questWindows = BindLocal(config, "9 - Compatibility", "VALtima Quest Windows", true,
+                "VALtimaOnline has quest windows of its own - a giver's dialog, a journal, a small tracker - plain ones, there so the quests work with no other mod. With this on, VikingOS draws them instead, in the same gilt frame as every other VikingOS window, and VALtima's plain ones stay hidden: the dialog opens when you speak to a giver, the journal opens and closes on VALtimaOnline's own journal key, and the tracker is the Quest Tracker widget (6 - HUD Widgets). VALtima still decides everything - what you may take, what a quest asks, what it pays - VikingOS only draws it and sends your clicks back. It does nothing outside a world that runs VALtimaOnline, nor with a VALtimaOnline too old to offer it; VALtima's own windows serve then. Turn it OFF to have VALtima's plain windows back. Applies live.");
+
+            questJournalKey = BindLocal(config, "9 - Compatibility", "Quest Journal Key", new KeyboardShortcut(KeyCode.J),
+                "Opens and closes the quest journal while VikingOS is drawing the VALtima quest windows. In the journal, tick a quest to pin it to the screen. VALtimaOnline's own journal key (L unless it has been changed) opens it too, so nobody who learned that one is left without. Applies live.");
 
             // ---- 99 - Debug ----------------------------------------------------------------------------
 
@@ -623,13 +749,15 @@ namespace BarrkUI.Configuration
                 hudClock, hudWeight, hudCompass,
                 hudClockX, hudClockY, hudWeightX, hudWeightY, hudCompassX, hudCompassY,
                 hudClockScale, hudWeightScale, hudCompassScale,
+                hudQuestTracker, hudQuestTrackerX, hudQuestTrackerY, hudQuestTrackerScale, hudQuestTrackerOpacity,
+                questDialogX, questDialogY, questJournalX, questJournalY,
                 hudCompassPins, hudCompassPlayers, hudCompassPinLabel,
                 hudCompassPinRange, hudCompassPinLimit, hudCompassPinSize,
                 shareBoxX, shareBoxY,
                 layoutMenuX, layoutMenuY,
                 tradeWindowX, tradeWindowY,
 
-                frameStyle,
+                frameStyle, uoArtSkin,
                 uiGoldColour, uiDeriveTones, uiMetalShadow, uiMetalHighlight,
                 uiPanelColour, uiPanelOpacity, uiTextColour, uiMutedTextColour,
 
@@ -637,7 +765,7 @@ namespace BarrkUI.Configuration
                 uiTitleSizeDelta, uiSubTitleSizeDelta, uiHeaderSizeDelta,
                 uiButtonSizeDelta, uiRowSizeDelta, uiFooterSizeDelta, uiFieldSizeDelta,
 
-                chatTextSize, chatEmoteSize
+                chatTextSize, chatEmoteSize, chatLogClipped
             };
         }
 

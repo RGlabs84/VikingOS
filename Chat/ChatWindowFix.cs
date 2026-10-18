@@ -4,6 +4,7 @@ using HarmonyLib;
 using SharedUI;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 using BarrkUI.Layout;
 
 namespace BarrkUI.ChatOverhaul
@@ -39,6 +40,7 @@ namespace BarrkUI.ChatOverhaul
             try
             {
                 NormaliseRoot(__instance);
+                ApplyLogClip(__instance);
                 FixAnchors(__instance);
                 ApplyTextSize(__instance);
             }
@@ -98,6 +100,52 @@ namespace BarrkUI.ChatOverhaul
 
             Diagnostics.Health("Chat window", true,
                 $"chat root rect normalised onto its content (was displaced {shift.x:F0},{shift.y:F0})");
+        }
+
+        // ⚠️ VANILLA LETS THE LOG OVERFLOW ITS OWN WINDOW, AND AT VANILLA SIZES NOBODY EVER NOTICED.
+        // m_output is bottom-aligned with overflow=Overflow (live dump), and Terminal.UpdateChat
+        // (decompile 37941) pours up to m_maxVisibleBufferLength (20) buffered lines into it as one
+        // string - the box only ever holds the newest few, and the rest tower out of its top edge, over
+        // the world, over the button bar and over the gold frame. At 18pt that excess is a faint vanilla
+        // quirk fading into the sky; raise Chat Text Size or Emote Size and it is a wall of chat
+        // covering half the screen (tester screenshot, 2026-08-26).
+        //
+        // Chat_box DOES carry a RectMask2D - screen-sized, on the canvas root, clipping nothing. The
+        // working mask goes on root, whose rect NormaliseRoot has just made the truth about where the
+        // box is; nested RectMask2Ds intersect, so the outer one stays harmless. Everything under root
+        // (bkg, log, input) lives inside the box by construction, so the only pixels this removes are
+        // the overflow. History is not lost: vanilla's own chat scroll still pages older lines into the
+        // box, where they are now actually readable against bkg instead of floating over the world.
+        private static void ApplyLogClip(Chat chat)
+        {
+            if (chat == null || chat.m_output == null) return;
+            if (!(chat.m_output.rectTransform.parent is RectTransform root)) return;
+
+            bool wanted = Configuration.ConfigManager.chatLogClipped == null
+                          || Configuration.ConfigManager.chatLogClipped.Value;
+
+            RectMask2D mask = root.GetComponent<RectMask2D>();
+            if (mask == null)
+            {
+                if (!wanted) return;   // vanilla spill chosen; leave the prefab untouched
+                mask = root.gameObject.AddComponent<RectMask2D>();
+                Diagnostics.Health("Chat window", true,
+                    "chat log clipped to its box - history no longer spills past the frame");
+            }
+
+            mask.enabled = wanted;
+        }
+
+        public static void OnLogClipChanged()
+        {
+            try
+            {
+                ApplyLogClip(Chat.instance);
+            }
+            catch (Exception ex)
+            {
+                Log.LogError($"applying the chat log clip failed (non-fatal). Reason: {ex}");
+            }
         }
 
         private static void FixAnchors(Chat chat)

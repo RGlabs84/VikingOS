@@ -191,7 +191,7 @@ namespace BarrkUI.ChatOverhaul
         // Talker.RPC_Say (26885-26898), while Shout is NOT - it is sent per-recipient across the whole
         // player list with no distance test at all (34568-34574). Distances are read off the local Talker
         // rather than hardcoded so any mod that retunes them is respected.
-        private static bool InSpeakingRange(Vector3 pos, Talker.Type type)
+        internal static bool InSpeakingRange(Vector3 pos, Talker.Type type)
         {
             if (type == Talker.Type.Shout || type == Talker.Type.Ping) return true;
 

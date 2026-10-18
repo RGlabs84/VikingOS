@@ -117,6 +117,7 @@ namespace BarrkUI.Layout
                         // and marking the default as done would hide it behind a config edit.
                         Diagnostics.Health("Default layout", false,
                             $"the \"{OverridePresetName}\" preset could not be applied, so the screen is unarranged. {message}");
+                        GaveUpThisSession = true;
                     }
 
                     return;
@@ -158,6 +159,7 @@ namespace BarrkUI.Layout
                 // Never retried and never fatal: a half-applied arrangement is worse than none, and the
                 // widgets all have working bound defaults to fall back on.
                 _ranThisSession = true;
+                GaveUpThisSession = true;
                 Log.LogError($"{nameof(ApplyIfDue)} failed (non-fatal, the widgets keep their bound default positions). Reason: {ex}");
             }
         }
@@ -324,6 +326,25 @@ namespace BarrkUI.Layout
             float left = Mathf.Clamp01(entry.Value) * screenWidth;
             Set(entry, Mathf.Clamp01((left + insetPixels) / screenWidth));
             return true;
+        }
+
+        // Whether this profile's first-run measurements have happened: the built-in arrangement was placed, or the existing
+        // positions converted, in world. A named layout waits for this before it touches the HUD, because its positions are
+        // already in the anchored form and the converter would shift them a second time.
+        public static bool Settled =>
+            Configuration.ConfigManager.layoutDefaultsGeneration != null
+            && Configuration.ConfigManager.layoutDefaultsGeneration.Value >= CurrentGeneration;
+
+        // True when this session's first-run measurement was abandoned (a Default preset that would not load, or an exception), so
+        // the generation was never recorded and Settled will not become true this session. A named layout then applies at once.
+        public static bool GaveUpThisSession { get; private set; }
+
+        // Records the generation after a named layout has been applied: the layout's positions are already in the form this build
+        // writes, so the next pass must neither convert nor arrange them. Used by ShippedLayout.ApplyNow.
+        public static void SettleForLayout()
+        {
+            ConfigEntry<int> generation = Configuration.ConfigManager.layoutDefaultsGeneration;
+            if (generation != null && generation.Value < CurrentGeneration) generation.Value = CurrentGeneration;
         }
 
         // ---- putting the built-in arrangement back ------------------------------------------------------

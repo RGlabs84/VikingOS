@@ -183,6 +183,10 @@ namespace BarrkUI.Layout
 
             EnsureDiscovered();
 
+            // A layout tried before this profile's first world is put in place now, after discovery: the same path the F10
+            // preset row takes, once the screen has been measured. Returns at once when nothing is waiting.
+            ShippedLayout.ApplyDeferred();
+
             // PASS ONE: measure everything, before anything is written.
             //
             // Baselines used to be captured lazily inside the apply loop, which was subtly wrong for any
@@ -234,6 +238,9 @@ namespace BarrkUI.Layout
         // any of them is acted on - see the comment in LateUpdate.
         private static void Capture(Entry entry)
         {
+            // The paperdoll skin holds this element: it is neither measured nor written until the skin lets go.
+            if (Skin.PaperdollSkin.Holds(entry.Target.Leaf)) return;
+
             RectTransform rt = Resolve(entry);
 
             if (rt == null)
@@ -308,6 +315,9 @@ namespace BarrkUI.Layout
 
         private static void ApplyOne(Entry entry)
         {
+            // The paperdoll skin holds this element (see Capture).
+            if (Skin.PaperdollSkin.Holds(entry.Target.Leaf)) return;
+
             RectTransform rt = Resolve(entry);
 
             // Both are the capture pass's verdict: no transform, or one it declined to measure because the
@@ -476,6 +486,9 @@ namespace BarrkUI.Layout
         // Pull an element back on screen if a drag has taken it entirely off. Call only from edit mode.
         public static void ClampToScreen(LayoutTarget target)
         {
+            // The paperdoll skin holds this element: its pose and offset are not written while the skin holds it.
+            if (Skin.PaperdollSkin.Holds(target.Leaf)) return;
+
             // A minimised or mid-resize screen reports 0 for a frame. This method WRITES entry.Offset -
             // which reaches layout.json on the next Commit - so against a degenerate screen it would pull
             // every touched element toward a point, the 0.0.1 disaster in miniature. Nothing real to clamp
@@ -522,6 +535,9 @@ namespace BarrkUI.Layout
         // band on screen too, not just the box it wraps.
         public static void FitOnScreen(LayoutTarget target, float margin)
         {
+            // The paperdoll skin holds this element: its pose and offset are not written while the skin holds it.
+            if (Skin.PaperdollSkin.Holds(target.Leaf)) return;
+
             // Same degenerate-screen guard as ClampToScreen, for the same reason: this writes entry.Offset,
             // which reaches layout.json. CHECK-ON-THIS.md §3 (2026-08-14).
             if (Screen.width < 1 || Screen.height < 1) return;

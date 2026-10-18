@@ -16,6 +16,7 @@
 # documents in its CLAUDE.md.
 HexiumDist/*.zip
 HexiumDist/plugins/*.dll
+ThunderstoreDist/*.zip
 
 # Other people's code. `compat-against/` holds DECOMPILED SOURCE of the mods VikingOS is written to
 # coexist with - reference material, reproducible from their DLLs at any time, and not ours to
@@ -28,3 +29,10 @@ compat-against/
 # Authored assets are NOT build artifacts and stay tracked - do not add icon.png or icon-source.png
 # here. icon.png is generated from icon-source.png, but the source is the only full-resolution master
 # of the artwork, so both are worth keeping.
+
+# The AzuExtendedPlayerInventory decompile read while designing Hall of Arms (2026-10-18). Same rule as
+# compat-against/: someone else's code, reading material only, never built, shipped or committed.
+HELPER/
+
+# Unpacked release packages (each holds a built DLL); the zips beside them are already ignored.
+HexiumDist/*-hexium/

@@ -1,5 +1,69 @@
 # Changelog — VikingOS
 
+## [0.10.0-rc.4] — Release candidate
+
+### 🩹 Fixes
+- **The paperdoll holds still, is static, and stays in the Left Panel.** With the UO art on, the character paperdoll frame now uses a static, deterministic layout anchored within the extended Left Panel (`AzuEPI_PlayerBkg`), safely to the left of `m_crafting`. It never covers or overlaps the crafting panel, resizes, swings, or gets bullied by AzuEPI when recipe buttons load or tabs switch.
+- **Dedicated space for Quiver and Backpack.** Extra equipment slots (Backpack, Quiver, rings, etc.) now sit neatly in a dedicated column immediately to the right of the paperdoll frame (between the frame and the crafting panel) rather than overlapping the armor wells, while bottom quickslots (`Finger`, `Alt + Z`, `Alt + X`, `Alt + C`) remain untouched in their bottom row.
+
+## [0.10.0-rc.3] — Release candidate
+
+### ✨ Added
+- **Minimap zoom buttons and wheel scroll:** Added `+` and `-` zoom buttons on the small minimap ring, as well as mouse-wheel zoom support when hovering over the small minimap.
+- **Minimap direct dragging:** The small minimap can now be dragged directly across the screen whenever the cursor is free (e.g. inventory or chat open) without needing to open the F10 layout editor.
+- **Moongates on map and minimap:** Discovered moongates now appear as portal pins on both the full map (M) and the small minimap.
+
+## [0.10.0-rc.2] — Release candidate
+
+### 🩹 Fixes
+- **The paperdoll holds still.** With the UO art on, the character paperdoll had a two-size cycle on the crafting tab — about every half-second it would jump between a small box low down and a larger one in the middle, swinging between them. It settles to a single size now and stays there.
+
+### 🔧 Changed
+- **Art update:** VikingOS's own windows (chat, item sharing, trade, the emoji and GIF panels, the quest windows) wear the same frame as the inventory panels when the UO art is on. Only active in a world running VALtimaOnline; everywhere else they keep the gold frame.
+
+## [0.10.0-rc.1] — Release candidate
+
+### ✨ Added
+- **Every Discord emoji name works.** 42 of the standard shortcodes were in the library with their pictures embedded but could not be typed: `:+1:` (the plus), the one-letter ones — `:x:`, `:o:`, `:a:`, `:b:`, `:m:`, `:v:` — and thirty-odd long ones such as `:hand_with_index_finger_and_thumb_crossed:` and `:family_woman_woman_girl_girl:`, which ran past the 24-character limit on a name. A name can now be up to 48 characters and may contain `+`. A single letter counts only once you close it yourself, so `:x` and `:o` typed as faces stay faces, and ordinary text such as `12:30:45` is left exactly as typed.
+- **VALtimaOnline quest windows:** its quest dialog and journal drawn in VikingOS's frame, with a see-through, draggable panel for the quests you tick to pin (**J** opens the journal). Only active in a world running VALtimaOnline; `VALtima Quest Windows`, under Compatibility, switches it off.
+
+### 🔧 Changed
+- **GIF search works with no setup.** This build carries a shared KLIPY key, so `/gif` and the **GIF** button search straight away. The key has one hourly allowance for everybody who uses it (KLIPY's testing tier is 100 requests an hour); if the panel says it is used up, or you want searches that are only yours, put your own free key in **GIF Search API Key** (README: *Turn On GIF Search*). Seeing a GIF never needed a key.
+
+## [0.10.0] — Public beta
+
+### ✨ Added
+- **GIF search, like Discord's.** Type `/gif cat dance` (or press the new **GIF** button) and a panel of results opens above the chat; click one — or press Enter to send the first — and it goes to everyone in range as a link in the chat log, **and pops up big and animated above the chat window for a few seconds**, so it is seen without hovering anything. Results come from KLIPY (the free service that replaced Google's Tenor) through its adult-content filter, **on its strictest setting by default**. Your game talks to KLIPY directly; the server only relays a short address, and nothing is written to disk. Searching and sending needs a free KLIPY API key (the panel explains how); seeing a GIF does not. **GIF Search API Key**, **Show Shared GIFs** and **Auto-Show Shared GIFs**, under Chat, are yours; servers get **Allow Shared GIFs** and **GIF Content Filter**. `vikingos_gifcheck` tests the whole path.
+- **Hover an emote to see it big.** Point at any emote or GIF in the chat log and a large copy pops up beside the cursor, animated at the GIF's own speed and frame count. It is decoded fresh from the emote's own file rather than stretched from the small shared cell the chat draws it from — that cell is why **Emote Size** stops at 4 and softens before then — so it shows the detail the original actually has. Move off and it goes. **Zoom Emotes On Hover**, under Chat, turns it off.
+- **Art update:** the inventory panels, containers, the paperdoll and the small minimap can draw from art supplied by the VALtimaOnline mod, including a radar picture inside a full-ring minimap frame. `UO Art Skin Mode`, under Theme, Auto by default — only active in a world running VALtimaOnline.
+
+## [0.9.10] — Public beta
+
+### 🔧 Changed
+- **Rebuilt for Valheim 1.0.16.** Rebuilt against the 1.0.16 game assemblies (client build 25527674 / server build 25527701, network version 40) with no source change: every Harmony target and every game member VikingOS reaches into was checked against the 1.0.16 decompile and nothing moved. Verified by a static reference check against both the client and dedicated-server assemblies and by loading on a real 1.0.16 Linux dedicated server. **Behaviour is unchanged.**
+
+## [0.9.9] — Public beta
+
+### 🔧 Changed
+- **Built for Valheim 1.0.7.** Rebuilt against the 1.0.7 game assemblies (client build 25185596 / server build 25185644, network version 39) and BepInExPack Valheim **5.4.2350**, which the package now lists as its dependency in place of 5.4.2333. Every Harmony target and every game member VikingOS reaches into was checked against the 1.0.7 decompile: all 44 targets still resolve, unambiguously, and nothing VikingOS uses moved. The one shape change the rebuild absorbed without a source edit: the console-command constructor gained a `hideBehindDevCommands` flag in the middle of its optional-parameter list, and because VikingOS passes its flags by name the seven `vikingos_*` commands bind to the new shape as they are. **Behaviour is unchanged.** Verified by loading on a real 1.0.7 Linux dedicated server: every patch group reports healthy and the three case-preservation transpilers still find exactly the two case-forcing calls they remove, so mixed-case chat keeps working.
+
+## [0.9.8] — Public beta
+
+### ✨ Added
+- **Type an emoji's name and it just works.** Typing `:smile` showed the smile in the suggestion strip, but unless you clicked it the message went out as the letters — the renderer only draws a shortcode with *both* colons, and nobody remembers the second one. Now a name typed in full closes itself: the moment you press space after it, and again when the line is sent, so `:smile` and `:wink` become the pictures without a click. Only exact names are completed — a half-typed name is left for the strip to offer, rather than guessed at. **Complete Typed Emoji**, under Chat, turns it off if you would rather `3:100` stayed text.
+
+### 🔧 Changed
+- **The clock and the weight meter lost their boxes too.** 0.9.7 took the panel off the compass; this finishes the job, so the three VikingOS widgets read as one set — text with a drop shadow lying straight on the screen, the weight bar's recessed well the only chrome left, and nothing framed around any of them. Dragging, resizing, snapping and the corner grip all work exactly as before, and the faint outline still appears whenever the cursor is free to grab a widget. The weight readout keeps its red overload blink, now over a shadow rather than a panel.
+
+## [0.9.7] — Public beta
+
+### 🩹 Fixes
+- **Chat history stays inside the chat box.** Valheim lets the chat log overflow its own window — the box only ever shows the newest few lines and the other twenty draw straight up over the game above it, which at a raised Chat Text Size or Emote Size becomes a wall of text covering half the screen and running over VikingOS's own button bar and gold frame. The log is now clipped to the box: what doesn't fit isn't drawn, the game's own chat scrolling still pages older lines back into view, and making the box taller shows more at once. **Chat Log Stays In The Box**, under Chat, turns the vanilla overflow back on.
+- **The chat window puts itself back on screen.** A chat box left hanging past a screen edge — after a resolution change, or a drag that ended low — is a chat box whose input line you cannot read, so it is no longer allowed to stay there: the whole ensemble pulls itself fully back on screen when it first appears, whenever you start typing, and whenever the resolution changes. The corrected position is saved like any other layout change.
+
+### 🔧 Changed
+- **The compass lost its box.** The tape already sits in a recessed well of its own, and the panel drawn around *that* was a frame around a frame — chunkier than it needed to be. Now the tape is all there is: the bearing readout and the pin caption carry a drop shadow instead of a background, and the widget still snaps, drags and resizes exactly as before (a faint outline shows its bounds whenever the cursor is free to grab it).
+
 ## [0.9.6] — Public beta
 
 ### 🩹 Fixes

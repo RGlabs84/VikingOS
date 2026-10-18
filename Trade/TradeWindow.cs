@@ -166,7 +166,7 @@ namespace BarrkUI.Trading
             var win = new Rect(0f, 0f, _rect.width, _rect.height);
 
             GiltFrameTheme.DrawPanelFill(win);
-            GiltFrameTheme.DrawFrame(win);
+            Skin.ValtimaTrim.DrawFrame(win);
 
             string title = TradeRpc.State == TradeRpc.Phase.Invited
                 ? "TRADE REQUEST"

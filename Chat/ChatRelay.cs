@@ -51,10 +51,12 @@ namespace BarrkUI.ChatOverhaul
 
         private const string ChatMessageRpc = "ChatMessage";
         private const string ItemShareRpcName = "VikingOS_ChatItem";
+        private const string GifShareRpcName = "VikingOS_ChatGif";
 
         // GetStableHashCode is Valheim's own, so these match what ZRoutedRpc keyed the method by.
         private static readonly int ChatMessageHash = ChatMessageRpc.GetStableHashCode();
         private static readonly int ItemShareHash = ItemShareRpcName.GetStableHashCode();
+        private static readonly int GifShareHash = GifShareRpcName.GetStableHashCode();
 
         private const string OutboxName = "outbox.txt";
         private const float OutboxPollSeconds = 1f;
@@ -144,11 +146,13 @@ namespace BarrkUI.ChatOverhaul
         private static void Observe(ZRoutedRpc.RoutedRPCData data)
         {
             if (!Enabled || data == null || data.m_parameters == null) return;
-            if (data.m_methodHash != ChatMessageHash && data.m_methodHash != ItemShareHash) return;
+            if (data.m_methodHash != ChatMessageHash && data.m_methodHash != ItemShareHash && data.m_methodHash != GifShareHash) return;
 
             try
             {
-                bool share = data.m_methodHash == ItemShareHash;
+                // Which kind of line this is, for the transcript's channel column. Item and GIF shares open
+                // with the same four fields as ordinary chat, which is why one parser serves all three.
+                string kind = data.m_methodHash == ItemShareHash ? "item" : data.m_methodHash == GifShareHash ? "gif" : "text";
 
                 // Read BEFORE the dedupe now, because the key is made of what was said. Cheap - four reads
                 // off a buffer that is already in hand - and bounded by how fast people can type.
@@ -163,12 +167,12 @@ namespace BarrkUI.ChatOverhaul
                     id ?? string.Empty,
                     name ?? string.Empty,
                     type.ToString(CultureInfo.InvariantCulture),
-                    share ? "item" : "text",
+                    kind,
                     text ?? string.Empty);
 
                 if (!FirstSighting(key)) return;
 
-                Append(type, name, id, text, share);
+                Append(type, name, id, text, kind);
             }
             catch (Exception ex)
             {
@@ -217,7 +221,7 @@ namespace BarrkUI.ChatOverhaul
 
         // One file per day, appended. Named by DATE rather than by session because a server restart mid-day
         // should continue the same transcript, not start a rival one.
-        private static void Append(int type, string name, string id, string text, bool share)
+        private static void Append(int type, string name, string id, string text, string kind)
         {
             DateTime now = DateTime.Now;
             string path = Path.Combine(ChatsDir, $"chat-{now:yyyy-MM-dd}.log");
@@ -234,7 +238,7 @@ namespace BarrkUI.ChatOverhaul
             }
             _writtenHeaderFor = path;
 
-            string channel = Channel(type) + (share ? "+item" : string.Empty);
+            string channel = Channel(type) + (kind == "text" ? string.Empty : "+" + kind);
             sb.AppendLine($"{now:HH:mm:ss} | {channel,-8} | {name} ({id}) | {text}");
 
             File.AppendAllText(path, sb.ToString(), Encoding.UTF8);

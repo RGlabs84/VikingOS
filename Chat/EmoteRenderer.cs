@@ -54,7 +54,8 @@ namespace BarrkUI.ChatOverhaul
         private const int MaxGifFrames = 14;          // evenly sampled, so the loop keeps its whole arc
         private const double BuildBudgetMs = 6.0;     // decode time per frame before yielding
 
-        private static readonly Regex TokenRegex = new Regex(":([A-Za-z0-9_\\-]{2,24}):", RegexOptions.Compiled);
+        // What a shortcode looks like is EmoteNames' business: it is the same rule the picker's autocomplete and completion use.
+        private static readonly Regex TokenRegex = EmoteNames.Closed;
 
         private sealed class Emote
         {
@@ -80,6 +81,13 @@ namespace BarrkUI.ChatOverhaul
         private static readonly Dictionary<string, Emote> _emotes = new Dictionary<string, Emote>(StringComparer.OrdinalIgnoreCase);
         private static readonly List<TMP_SpriteAsset> _assets = new List<TMP_SpriteAsset>();
         private static readonly List<Texture2D> _textures = new List<Texture2D>();
+
+        // Kept alongside the atlas so EmoteZoom (hover-to-enlarge) can re-decode one emote's own bytes at
+        // full resolution on demand, instead of stretching its small, shared atlas cell. Same lifetime as
+        // the atlas: rebuilt whenever it is, read-only to everyone else.
+        private static readonly Dictionary<string, EmoteSource> _sourcesByName = new Dictionary<string, EmoteSource>(StringComparer.OrdinalIgnoreCase);
+
+        public static bool TryGetSource(string name, out EmoteSource source) => _sourcesByName.TryGetValue(name, out source);
 
         private static Coroutine _build;
         private static bool _rebuildQueued;
@@ -137,6 +145,9 @@ namespace BarrkUI.ChatOverhaul
             watch.Start();
 
             List<EmoteSource> sources = EmoteSources.Gather();
+
+            _sourcesByName.Clear();
+            foreach (EmoteSource source in sources) _sourcesByName[source.Name] = source;
 
             var prepared = new List<Prepared>(sources.Count);
             double sliceStart = watch.Elapsed.TotalMilliseconds;
@@ -257,7 +268,9 @@ namespace BarrkUI.ChatOverhaul
             return Mathf.Clamp(Mathf.RoundToInt(cellH * (srcW / (float)srcH)), 8, maxW);
         }
 
-        private static void FlipRows(Color32[] pixels, int w, int h)
+        // Internal, not private: EmoteZoom re-decodes one emote's own bytes at full resolution and needs
+        // the same bottom-up/top-down conversion this file already works out for the atlas.
+        internal static void FlipRows(Color32[] pixels, int w, int h)
         {
             var row = new Color32[w];
             for (int y = 0; y < h / 2; y++)
@@ -586,7 +599,8 @@ namespace BarrkUI.ChatOverhaul
             typeof(ImageConversion).GetMethod("LoadImage", new[] { typeof(Texture2D), typeof(byte[]), typeof(bool) })
             ?? typeof(ImageConversion).GetMethod("LoadImage", new[] { typeof(Texture2D), typeof(byte[]) });
 
-        private static bool LoadImage(Texture2D tex, byte[] bytes)
+        // Internal, not private: EmoteZoom loads a static emote's own bytes the same way, at full size.
+        internal static bool LoadImage(Texture2D tex, byte[] bytes)
         {
             if (LoadImageMethod == null) return false;
 
