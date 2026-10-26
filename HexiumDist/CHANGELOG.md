@@ -1,5 +1,9 @@
 # Changelog — VikingOS
 
+## Unreleased
+
+- Website link moved to https://wubarrk.rossgilsonlabs.dev.
+
 ## [0.11.0]
 
 ### ✨ Added
