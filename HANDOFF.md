@@ -1,5 +1,26 @@
 # HANDOFF — VikingOS
 
+## 2026-12-07 afternoon (newest, read this first): 0.11.4 PUBLISHED on all three (owner: "fold it and pub to 3")
+
+- **Released:** `HexiumDist\VikingOS-v0.11.4.zip` (7 files, sha256 7cb9d2ef...; DLL sha256 d5b96d16..., the build the tests ran on).
+  Commit `5f9ba0c` "VikingOS 0.11.4 - the Compact Hall, arrow slots, ten languages" on `master` (pushed; it also carries the
+  0.11.1-0.11.3 work that was published but never committed), annotated tag `v0.11.4`, GitHub release with the zip.
+  The working tree is still on the branch `fix/hall-dialogs-chat-arrow-slots` at the same commit (no checkout, so file times stand).
+- **Gate on the released build:** build 0 warnings 0 errors; translations checker PASS (0 failed of 29847); server smoke
+  PASS (0 failed of 12); client autotest run 7 (`runs\20261207-090309`) **NOT ASSESSED: 349 pass, 0 fail, 1 skipped of 350**
+  (the skip: quest windows, which need VALtimaOnline, and a two-player trade); fold with the PDB (`pdb_match`: match, no home
+  path); forge PASS, 32 badges. NOT ASSESSED: reference check (no refcheck tool here), design check (no DESIGN.md), clean
+  install of the zip in a fresh profile, old saves, a second client. Published on the owner's word with that verdict.
+- **New this release for the package:** the studio PDB rule (csproj: Deterministic, PathMap for the project, `../libs-Tools`
+  and the NuGet root, portable PDB, SourceLink off; PostBuild copies the PDB; `fold-packages.py` packs `plugins/VikingOS.pdb`
+  and refuses a pair `pdb_match.py` fails) and a ServerSync credit in the README's Needs line.
+- **Served back (2026-12-07, right after the uploads):** Thunderstore 7 of 7 files identical (listing "unreviewed", `latest`
+  0.11.4), GitHub 7 of 7, Hexium CDN 6 of 7 (`manifest.json` rewritten, as always; upload id 2221). **Hexium's API did not
+  list 0.11.4 yet** (version endpoint 404; `latest` answered 0.10.0-rc.4, its page still offered 0.11.3): the usual lag or a
+  review hold. Check `https://valheim.hexium.gg/api/experimental/package/Wubarrk/VikingOS/` before telling players to update.
+- **Not done:** the build is NOT in the Blood Fury Admin profile (needs the owner's go in plain words) and the Blood Fury
+  modpack still pins the old VikingOS. A 0.11.3 client cannot join a 0.11.4 server: server and players update together.
+
 ## 2026-12-07 (newest, read this first): 0.11.4, the README, the full auto tester, the standards audit
 
 - **Owner, in order:** "perform all tests with auto tester!", then "001 bump, readme v3.1 studio v2.1".
