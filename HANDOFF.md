@@ -15,9 +15,7 @@
   and the NuGet root, portable PDB, SourceLink off; PostBuild copies the PDB; `fold-packages.py` packs `plugins/VikingOS.pdb`
   and refuses a pair `pdb_match.py` fails) and a ServerSync credit in the README's Needs line.
 - **Served back (2026-12-07, right after the uploads):** Thunderstore 7 of 7 files identical (listing "unreviewed", `latest`
-  0.11.4), GitHub 7 of 7, Hexium CDN 6 of 7 (`manifest.json` rewritten, as always; upload id 2221). **Hexium's API did not
-  list 0.11.4 yet** (version endpoint 404; `latest` answered 0.10.0-rc.4, its page still offered 0.11.3): the usual lag or a
-  review hold. Check `https://valheim.hexium.gg/api/experimental/package/Wubarrk/VikingOS/` before telling players to update.
+  0.11.4), GitHub 7 of 7, Hexium CDN 6 of 7 (`manifest.json` rewritten, as always; upload id 2221). Hexium's API did not list 0.11.4 at first (404, `latest` 0.10.0-rc.4); **on the recheck the same day it listed 0.11.4** (`latest` 0.11.4, version endpoint 200, the page's install link 0.11.4). All three are live.
 - **Not done:** the build is NOT in the Blood Fury Admin profile (needs the owner's go in plain words) and the Blood Fury
   modpack still pins the old VikingOS. A 0.11.3 client cannot join a 0.11.4 server: server and players update together.
 
