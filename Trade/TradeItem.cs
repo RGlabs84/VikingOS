@@ -131,7 +131,7 @@ namespace BarrkUI.Trading
         public string DisplayName()
         {
             ItemDrop.ItemData rebuilt = Rebuild();
-            if (rebuilt?.m_shared == null) return PrefabName + "  (unknown here)";
+            if (rebuilt?.m_shared == null) return VosText.L("vos_trade_unknown_here", PrefabName);
 
             string name = Localization.instance != null
                 ? Localization.instance.Localize(rebuilt.m_shared.m_name)

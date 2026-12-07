@@ -7,7 +7,8 @@ namespace BarrkUI.HallOfArms
     {
         UoBody,   // UO's paperdoll: gear in two columns either side of the figure, hands below it
         Strip,    // the VALtima frame's strip of wells on the right
-        Grid      // three columns to the left of the figure, like an extended-inventory panel
+        Grid,     // three columns to the left of the figure, like an extended-inventory panel
+        Compact   // no figure at all: every slot as a bag-sized cell, four to a column, in a slim panel hung on the bag
     }
 
     // Where everything goes on the Hall of Arms panel, in panel units (top-left origin, y down). Pure: no Unity or Valheim types, so the
@@ -16,10 +17,29 @@ namespace BarrkUI.HallOfArms
     //
     // Rules every layout keeps: no two rectangles overlap, nothing leaves the panel, every socket is at least MinSocket across, and the
     // same input always gives the same output.
+    //
+    // The three figure arrangements share one fixed canvas (Width x Height) and may run out of room: a slot they cannot place has no
+    // socket. Compact has no fixed canvas: its panel is as wide as its columns (Result.PanelW/PanelH), so every slot gets a socket.
     internal static class SlotMap
     {
         public const float Width = 620f, Height = 690f;
         public const float MinSocket = 40f;
+
+        // Compact: four sockets to a column, because a vanilla bag is four rows tall and the panel hangs beside it.
+        public const int CompactRows = 4;
+
+        // The bag's own numbers in vanilla: the distance from one cell to the next, and a cell's width. The panel measures both on the
+        // live grid and passes them in; these stand in where nothing was measured (the offline harness).
+        public const float BagPitch = 70f, BagCell = 64f;
+
+        // Compact's frame: the margin round the sockets (a thin iron edge and a little oak), the gap left between two sockets (so the
+        // socket's rim shows round the bag-sized cell inside it: a socket is the pitch less this), and the row of small rune stones
+        // under the sockets.
+        public const float CompactPad = 8f, CompactSeam = 2f, CompactRuneGap = 6f, CompactRuneHeight = 30f;
+
+        // The size a page (Stats, Wardrobe, Loadouts) opens at: the UO Body doorway and its margin. The figure arrangements open a
+        // page over the figure; Compact has none, and hangs a box of this size outside the panel.
+        public const float PageW = 312f, PageH = 384f;
 
         public struct Box
         {
@@ -40,17 +60,33 @@ namespace BarrkUI.HallOfArms
 
         public sealed class Result
         {
+            // The panel these boxes are laid out on: the fixed canvas for the figure arrangements, as wide as its columns in Compact.
+            public float PanelW = Width, PanelH = Height;
+
+            // False in Compact: no figure, plaque, hand sockets or stats strip (those boxes stay empty), and Runes is a row, not a column.
+            public bool Figure = true;
+
+            // Compact only: from the panel's top edge down to the top of the first row's cells (a bag-sized cell sits in the middle
+            // of its socket), so the panel can be hung with its rows level with the bag's.
+            public float CellTop;
+
+            // Compact only: the empty strip at the panel's left edge (see Layout); 0 for every other arrangement.
+            public float Gutter;
+
             public Box Doll, Plaque, MainHand, OffHand, Runes, Stats;
             public float SatchelLabelY = -1f, PouchLabelY;
             public readonly Dictionary<string, Box> Sockets = new Dictionary<string, Box>(StringComparer.Ordinal);
         }
 
-        public static Result Layout(ArmsPreset preset, IList<SlotIn> slots)
+        // pitch and cell are the bag's own (see BagPitch); only Compact reads them. gutter (Compact only, panel units) is empty oak
+        // left of the sockets and the rune row: the panel reaches back over it to the bag's wood, and the bag's roundels stand on it.
+        public static Result Layout(ArmsPreset preset, IList<SlotIn> slots, float pitch = BagPitch, float cell = BagCell, float gutter = 0f)
         {
             switch (preset)
             {
                 case ArmsPreset.Strip: return Strip(slots);
                 case ArmsPreset.Grid: return Grid(slots);
+                case ArmsPreset.Compact: return Compact(slots, pitch, cell, gutter);
                 default: return UoBody(slots);
             }
         }
@@ -127,6 +163,68 @@ namespace BarrkUI.HallOfArms
             return r;
         }
 
+        // ---- Compact -------------------------------------------------------------------------------------------------------------
+
+        // The order the sockets are dealt in: what is worn, head to pack, then the satchel, then every quiver slot together, then the
+        // quick slots. Several slots may share one place on the body (four arrow slots and a quiver are all Quiver); they follow each
+        // other in the order they came in.
+        private static readonly Anatomy[] CompactBody =
+        {
+            Anatomy.Head, Anatomy.Neck, Anatomy.Chest, Anatomy.Legs, Anatomy.Back, Anatomy.Belt, Anatomy.Finger, Anatomy.Trinket, Anatomy.Pack
+        };
+
+        private const int SatchelRank = 9, QuiverRank = 10, QuickRank = 11;
+
+        private static int CompactRank(SlotIn s)
+        {
+            if (s.Kind == SlotKind.Quick) return QuickRank;
+            if (s.Anatomy == Anatomy.Quiver) return QuiverRank;
+            int body = Array.IndexOf(CompactBody, s.Anatomy);
+            return body >= 0 ? body : SatchelRank;
+        }
+
+        // Sockets only, as cells of the bag's own size: columns of four, filled top to bottom and then left to right, with no holes (a
+        // slot that is missing leaves no gap, unlike UO Body) and no limit (another column is added; nothing is ever left without a
+        // socket). A socket is one pitch less the seam, so the cell the grid draws in its middle, at the bag's size, keeps the bag's
+        // spacing and shows a thin rim of the socket round it. The five rune stones sit in one small row underneath.
+        private static Result Compact(IList<SlotIn> slots, float pitch, float cell, float gutter)
+        {
+            if (!(gutter > 0f) || float.IsInfinity(gutter)) gutter = 0f;   // none, negative or not a number: no gutter
+            float left = CompactPad + gutter;   // where the sockets and the rune row start; with no gutter, exactly CompactPad
+            // Whatever was measured, the rules above hold: a pitch too small for a MinSocket socket (or not a number) is raised to
+            // one, and a cell that cannot be right (none, or wider than its own pitch) is taken to fill its socket.
+            float least = MinSocket + CompactSeam;
+            if (!(pitch >= least)) pitch = least;
+            float side = pitch - CompactSeam;
+            if (!(cell > 0f && cell <= pitch)) cell = side;
+
+            var order = new List<SlotIn>(slots.Count);
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (int rank = 0; rank <= QuickRank; rank++)
+            {
+                foreach (SlotIn s in slots)
+                {
+                    if (s.Key != null && CompactRank(s) == rank && seen.Add(s.Key)) order.Add(s);
+                }
+            }
+
+            var r = new Result { Figure = false, Gutter = gutter };
+            for (int i = 0; i < order.Count; i++)
+            {
+                int col = i / CompactRows, row = i % CompactRows;
+                r.Sockets[order[i].Key] = new Box(left + col * pitch, CompactPad + row * pitch, side, side);
+            }
+
+            int columns = Math.Max(1, (order.Count + CompactRows - 1) / CompactRows);
+            float inner = columns * pitch - CompactSeam;
+            float runesY = CompactPad + CompactRows * pitch - CompactSeam + CompactRuneGap;
+            r.Runes = new Box(left, runesY, inner, CompactRuneHeight);
+            r.PanelW = left + inner + CompactPad;
+            r.PanelH = runesY + CompactRuneHeight + CompactPad;
+            r.CellTop = CompactPad + (side - cell) / 2f;
+            return r;
+        }
+
         // ---- shared --------------------------------------------------------------------------------------------------------------
 
         private static Result Common(Box doll, Box plaque, Box main, Box off)
@@ -187,20 +285,26 @@ namespace BarrkUI.HallOfArms
             return false;
         }
 
-        // The checks the harness runs, and the panel logs once: overlaps, out-of-bounds, too small. Empty when the layout is sound.
+        // The checks the harness runs, and the panel logs once: overlaps, out-of-bounds (of this layout's own panel), too small. Empty
+        // when the layout is sound.
         public static List<string> Problems(Result r)
         {
             var problems = new List<string>();
+            if (!(r.PanelW > 0f && r.PanelH > 0f) || float.IsInfinity(r.PanelW) || float.IsInfinity(r.PanelH))
+                problems.Add($"the panel has no size ({r.PanelW} x {r.PanelH})");
             var named = new List<KeyValuePair<string, Box>>(r.Sockets);
-            named.Add(new KeyValuePair<string, Box>("(figure)", r.Doll));
-            named.Add(new KeyValuePair<string, Box>("(plaque)", r.Plaque));
-            named.Add(new KeyValuePair<string, Box>("(main hand)", r.MainHand));
-            named.Add(new KeyValuePair<string, Box>("(off hand)", r.OffHand));
+            if (r.Figure)
+            {
+                named.Add(new KeyValuePair<string, Box>("(figure)", r.Doll));
+                named.Add(new KeyValuePair<string, Box>("(plaque)", r.Plaque));
+                named.Add(new KeyValuePair<string, Box>("(main hand)", r.MainHand));
+                named.Add(new KeyValuePair<string, Box>("(off hand)", r.OffHand));
+            }
             named.Add(new KeyValuePair<string, Box>("(runes)", r.Runes));
             if (r.Stats.W > 0f) named.Add(new KeyValuePair<string, Box>("(stats)", r.Stats));
             for (int i = 0; i < named.Count; i++)
             {
-                if (!named[i].Value.Inside(Width, Height)) problems.Add($"{named[i].Key} {named[i].Value} leaves the panel");
+                if (!named[i].Value.Inside(r.PanelW, r.PanelH)) problems.Add($"{named[i].Key} {named[i].Value} leaves the panel");
                 if (r.Sockets.ContainsKey(named[i].Key) && named[i].Value.W < MinSocket) problems.Add($"{named[i].Key} is smaller than {MinSocket}");
                 for (int j = i + 1; j < named.Count; j++)
                 {

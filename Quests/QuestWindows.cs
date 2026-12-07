@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using BarrkUI.Configuration;
-using BepInEx.Configuration;
 using BarrkUI.Skin;
+using BarrkUI.UI;
 using HarmonyLib;
 using SharedUI;
 using UnityEngine;
@@ -22,18 +22,40 @@ namespace BarrkUI.Quests
     // facade it can use. It then CLAIMS the quest UI, which hides VALtima's plain windows; and it lets the claim go the moment any of that
     // stops being true - including when its own drawing throws, so a bug here costs the player VikingOS's windows and never the quest UI.
     //
-    // INPUT. An open dialog or journal is modal, as VALtima's own are: it frees the cursor and holds the game's input through SharedUI.UIFocus
-    // (raised from Update, not OnGUI - see UIFocus gotcha 3 for the frame this saves). Esc closes it from OnGUI, where the key event lives,
-    // and Menu.Show is held off for the frame so the same press does not also open the pause menu (the Menu's own Esc test reads the chat
-    // INPUT's focus, not the Chat.HasFocus the claim raises, so the claim alone would not stop it).
+    // THE WINDOWS (Menus schema v2, 0.11.4). Each is a UI.VosWindow registered with UI.VosWindows - "VikingOS.QuestDialog" and
+    // "VikingOS.QuestJournal" - and modal, as VALtima's own are: the cursor is free and the game's input is held, Esc closes the newest, the
+    // pause menu stays shut on that press, the wheel does not zoom the camera, and the window shuts for the pause menu and the map. That
+    // is the registry's, not this file's: what this file used to do for itself (its own frame and drag, the 28-pixel clamp, the saved
+    // centre, UIFocus claims raised from Update, Esc read from OnGUI, a Menu.Show gate and the wheel through ZInput) is gone.
+    // The journal is registered WITH the inventory: the Hall of Arms' journal rune is clicked inside the open inventory and opens it
+    // there (RuneActions), which a window that shuts when the inventory is up could not do.
+    //
+    // The windows follow the quest state, not the other way round: SyncWindows opens a VosWindow when the dialog or the journal is up and
+    // closes it when that state goes (a read, a fault, a key, a giver walking away, the registry's Esc), so there is one truth.
     internal static class QuestWindows
     {
-        public const string WindowId = "VikingOS_QuestWindows";
-
         private static readonly BepInEx.Logging.ManualLogSource Log = BepInEx.Logging.Logger.CreateLogSource("VikingOS.Quests");
 
         private const float ReadInterval = 0.4f;
         private const float ClaimRetrySeconds = 2f;
+
+        // ---- the two windows -----------------------------------------------------------------------------------------------------------
+        //
+        // Their entries hold the window's CENTRE as a fraction of the screen (defaults 0.5 / 0.46), which is what legacyFractions reads;
+        // the first drag writes pixels.
+
+        private static readonly VosWindow DialogWin = new VosWindow("VikingOS.QuestDialog", DialogSize,
+            () => ConfigManager.questDialogX, () => ConfigManager.questDialogY, legacyFractions: true);
+
+        private static readonly VosWindow JournalWin = new VosWindow("VikingOS.QuestJournal", JournalSize,
+            () => ConfigManager.questJournalX, () => ConfigManager.questJournalY, legacyFractions: true);
+
+        static QuestWindows()
+        {
+            // Both close through CloseAll (Esc, the pause menu, the map, another window opening): it is safe when nothing is open.
+            VosWindows.Register(DialogWin.Id, () => DialogShown, CloseAll, modal: true);
+            VosWindows.Register(JournalWin.Id, () => JournalWinShown, CloseAll, modal: true, withInventory: true);
+        }
 
         // ---- state ---------------------------------------------------------------------------------------------------------------------
 
@@ -53,11 +75,15 @@ namespace BarrkUI.Quests
         private static string _armedAbandon;
         private static float _nextRead;
         private static bool _readNow;
-        private static int _closedFrame = -10;
         private static bool _hooked;
 
         private static readonly Dictionary<string, int> Picked = new Dictionary<string, int>(StringComparer.Ordinal);
         private static readonly Dictionary<string, string> Refused = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        // Everything a click starts that changes what exists (rule 11): queued by the window's callback, run by Draw after the window
+        // has been laid out. Kept as this file's own queue rather than moved onto VosWindow.Queue: the actions are not about one window
+        // (a pin changes the tracker, a reward pick the dialog, an abandon the journal), the two windows share it, and it already
+        // runs on every event, so moving it would change nothing but the risk.
         private static readonly Queue<Action> Pending = new Queue<Action>();
 
         // ---- what the rest of the mod asks ----------------------------------------------------------------------------------------------
@@ -71,23 +97,29 @@ namespace BarrkUI.Quests
 
         public static bool WindowOpen => Active && (_dialog != null || JournalShown);
 
+        // What the registry asks: the dialog is up, the journal is up and no giver is talking (the dialog comes first).
+        private static bool DialogShown => Active && _dialog != null && DialogWin.IsOpen;
+        private static bool JournalWinShown => Active && JournalShown && _dialog == null && JournalWin.IsOpen;
+
         private static readonly List<TrackerBlock> NoBlocks = new List<TrackerBlock>();
         private static List<TrackerBlock> _blocks = NoBlocks;
         private static int _blocksMore;
         private static bool _blocksDirty = true;
+        private static string _blocksLanguage;
 
         // The quests the player has pinned to the screen, as blocks for the HUD panel. Empty unless VikingOS is drawing the quest windows: with
-        // VALtima's own in charge, its tracker is the one on screen and a second would double it. Rebuilt when the journal or the pins change,
-        // not on each of the several OnGUI passes a frame makes.
+        // VALtima's own in charge, its tracker is the one on screen and a second would double it. Rebuilt when the journal or the pins change
+        // - or the game's language does, the status lines in the blocks being words - not on each of the several OnGUI passes a frame makes.
         public static List<TrackerBlock> PinnedBlocks
         {
             get
             {
                 if (!Active || _journal == null) return NoBlocks;
-                if (_blocksDirty)
+                if (_blocksDirty || _blocksLanguage != VosText.Language)
                 {
                     _blocks = QuestTracker.Build(_journal, QuestPins.IsPinned, out _blocksMore);
                     _blocksDirty = false;
+                    _blocksLanguage = VosText.Language;
                 }
                 return _blocks;
             }
@@ -102,12 +134,14 @@ namespace BarrkUI.Quests
             get
             {
                 if (!WindowOpen) return default;
-                return _dialog != null ? DialogFrame.Rect : JournalFrame.Rect;
+                if (DialogWin.IsOpen) return DialogWin.Rect;
+                return JournalWin.IsOpen ? JournalWin.Rect : default;
             }
         }
 
-        // The pause menu is held off while a window is open, and for the frame after one closed on Esc.
-        public static bool SwallowsMenu => Active && (WindowOpen || Time.frameCount - _closedFrame <= 1);
+        // For the test driver: the two window objects (Rect, IsOpen); the registry ids are their Id.
+        internal static VosWindow DialogWindow => DialogWin;
+        internal static VosWindow JournalWindow => JournalWin;
 
         public static string Describe()
         {
@@ -129,55 +163,85 @@ namespace BarrkUI.Quests
         {
             try
             {
-                ValtimaQuestBridge.Poll();
-                HookEvents();
-
-                bool want = !_failed && ConfigManager.questWindows != null && ConfigManager.questWindows.Value
-                            && ValtimaQuestBridge.Bound && ValtimaMode.Active;
-
-                if (want && !_claimed) TryClaim();
-                else if (!want && _claimed) Unclaim("no longer wanted");
-
-                if (!_claimed) return;
-
-                Player me = Player.m_localPlayer;
-                if (me == null || me.IsDead())
-                {
-                    if (_journalOpen || _dialog != null) CloseAll();
-                    return;
-                }
-
-                // The character's pins are loaded once per character. A journal read before they were could not forget the stale ones, so
-                // the load prunes against whatever journal is already in hand.
-                if (QuestPins.Sync(me))
-                {
-                    _blocksDirty = true;
-                    if (_journal != null) QuestPins.Prune(_journal);
-                }
-
-                float now = Time.unscaledTime;
-                if (_readNow || now >= _nextRead)
-                {
-                    _readNow = false;
-                    _nextRead = now + ReadInterval;
-                    Refresh();
-
-                    // An unreadable document hands the quest UI back (Fail), and nothing below should act on what that just cleared.
-                    if (_failed || !_claimed) return;
-                }
-
-                HandleJournalKeys();
-
-                // The journal's document went away under an open window (a new character, a reload): there is nothing left to show.
-                if (_journalOpen && _journal == null) _journalOpen = false;
-
-                Watchdog(now);
-                WheelScroll();
+                TickCore();
             }
             catch (Exception ex)
             {
                 Fail("Tick", ex);
             }
+
+            // However the state moved this frame (a read, a key, a fault, the registry's Esc), the windows follow it.
+            try
+            {
+                SyncWindows();
+            }
+            catch (Exception ex)
+            {
+                Fail("the windows", ex);
+            }
+        }
+
+        private static void TickCore()
+        {
+            ValtimaQuestBridge.Poll();
+            HookEvents();
+
+            bool want = !_failed && ConfigManager.questWindows != null && ConfigManager.questWindows.Value
+                        && ValtimaQuestBridge.Bound && ValtimaMode.Active;
+
+            if (want && !_claimed) TryClaim();
+            else if (!want && _claimed) Unclaim("no longer wanted");
+
+            if (!_claimed) return;
+
+            // Rule 12: the player is dead, gone, or in a cutscene - the window has nobody to talk to. (A giver who is out of reach is
+            // VALtima's to decide: it closes the dialog from its side, and OnDialogChanged follows.)
+            Player me = Player.m_localPlayer;
+            if (me == null || me.IsDead() || me.InCutscene())
+            {
+                if (_journalOpen || _dialog != null) CloseAll();
+                return;
+            }
+
+            // The character's pins are loaded once per character. A journal read before they were could not forget the stale ones, so
+            // the load prunes against whatever journal is already in hand.
+            if (QuestPins.Sync(me))
+            {
+                _blocksDirty = true;
+                if (_journal != null) QuestPins.Prune(_journal);
+            }
+
+            float now = Time.unscaledTime;
+            if (_readNow || now >= _nextRead)
+            {
+                _readNow = false;
+                _nextRead = now + ReadInterval;
+                Refresh();
+
+                // An unreadable document hands the quest UI back (Fail), and nothing below should act on what that just cleared.
+                if (_failed || !_claimed) return;
+            }
+
+            HandleJournalKeys();
+
+            // The journal's document went away under an open window (a new character, a reload): there is nothing left to show.
+            if (_journalOpen && _journal == null) _journalOpen = false;
+
+            Watchdog(now);
+        }
+
+        // The VosWindows are open exactly while there is something to show in them: a giver's dialog, or the journal with no giver talking.
+        // Closes first, so a window going away never holds the registry's "newest" over one that is coming.
+        private static void SyncWindows()
+        {
+            bool wantDialog = Active && _dialog != null;
+            bool wantJournal = Active && JournalShown && _dialog == null;
+
+            if (!wantDialog && DialogWin.IsOpen) DialogWin.Close();
+            if (!wantJournal && JournalWin.IsOpen) JournalWin.Close();
+
+            if (wantDialog && !DialogWin.IsOpen) DialogWin.Open();
+            if (wantJournal && !JournalWin.IsOpen) JournalWin.Open();
         }
 
         // A window that is open while nothing draws it is the worst thing this file could do: the cursor is free and the game's input is held,
@@ -229,21 +293,10 @@ namespace BarrkUI.Quests
             _watchdogTrips = 0;
         }
 
-        // The claim on the game's cursor and input, raised from Update (UIFocus gotcha 3).
+        // The cursor and input claims are the registry's now (UI.VosWindows.Tick raises them for every registered window that is open).
+        // Kept only because Plugin.cs still calls it each frame; it does nothing.
         public static void PumpInputClaim()
         {
-            bool up = false;
-            try
-            {
-                up = WindowOpen && Player.m_localPlayer != null;
-            }
-            catch (Exception)
-            {
-                up = false;
-            }
-
-            UIFocus.SetWantsCursor(WindowId, up);
-            UIFocus.SetBlocksGameInput(WindowId, up);
         }
 
         // Called when a world ends: nothing that belonged to the old session may stand.
@@ -253,8 +306,6 @@ namespace BarrkUI.Quests
             {
                 if (_claimed) Unclaim("the world ended");
                 ClearState();
-                UIFocus.SetWantsCursor(WindowId, false);
-                UIFocus.SetBlocksGameInput(WindowId, false);
             }
             catch (Exception ex)
             {
@@ -317,9 +368,11 @@ namespace BarrkUI.Quests
             _blocks = NoBlocks;
             _blocksMore = 0;
             _blocksDirty = true;
-            DialogFrame.Reset();
-            JournalFrame.Reset();
-            _dialogScroll = _journalListScroll = _journalDetailScroll = Vector2.zero;
+            _journalListScroll = Vector2.zero;
+
+            // Rule 12 for the whole session going: nothing is left to show, so the windows (and with them the registry's claims) go too.
+            DialogWin.Close();
+            JournalWin.Close();
         }
 
         // A fault in this file hands the quest UI straight back to VALtima: the player keeps a working (plain) quest window, and the log says why.
@@ -331,8 +384,6 @@ namespace BarrkUI.Quests
             try
             {
                 Unclaim("a fault");
-                UIFocus.SetWantsCursor(WindowId, false);
-                UIFocus.SetBlocksGameInput(WindowId, false);
             }
             catch (Exception)
             {
@@ -355,8 +406,7 @@ namespace BarrkUI.Quests
             _readNow = true;
             if (npcId == null && _dialog != null)
             {
-                // Closed from VALtima's side (or by our own CloseAll, which has already done this).
-                _closedFrame = Time.frameCount;
+                // Closed from VALtima's side (or by our own CloseAll, which has already done this). SyncWindows closes the window.
                 _dialog = null;
                 _dialogText = null;
                 Picked.Clear();
@@ -393,13 +443,24 @@ namespace BarrkUI.Quests
             _readNow = true;
             if (_journal == null)
             {
-                Tell("No quest journal yet - the world may have quests switched off.");
+                Tell(VosText.L("vos_quest_no_journal"));
                 return;
             }
 
+            // A trade is not given up for a journal: the trade window is a holder in the registry, so a journal opened over it would be
+            // shut again on the spot, and silently. Say why instead. The journal key cannot get here (the trade window holds the game's
+            // input, so the key's own test says no); the Hall of Arms' journal rune, clicked inside the open inventory beside the
+            // trade, can.
+            if (Trading.TradeWindow.IsOpen)
+            {
+                Tell(VosText.L("vos_quest_trade_busy"));
+                return;
+            }
+
+            if (_dialog != null) return;   // a giver is talking: the dialog comes first
+
             _journalOpen = true;
             _armedAbandon = null;
-            _journalDetailScroll = Vector2.zero;
         }
 
         // The Hall of Arms journal rune: the same toggle as the journal key. False when VikingOS is not drawing the VALtima quest windows.
@@ -502,7 +563,6 @@ namespace BarrkUI.Quests
                 _dialogText = d;
                 if (d == null)
                 {
-                    if (wasOpen) _closedFrame = Time.frameCount;
                     _dialog = null;
                 }
                 else if (QuestJson.TryParseDialog(d, out QuestDialog parsed, out string error))
@@ -523,15 +583,16 @@ namespace BarrkUI.Quests
         {
             _journalOpen = false;
             _armedAbandon = null;
-            _dialogScroll = Vector2.zero;
             Picked.Clear();
             Refused.Clear();
+
+            // Another giver's dialog while one is open: Open() puts the window back at its saved place and at the top of its body.
+            if (DialogWin.IsOpen) DialogWin.Open();
         }
 
+        // Closes whichever of the two is up, and tells VALtima when it was a giver's dialog. The registry's close for both windows.
         private static void CloseAll()
         {
-            if (_journalOpen || _dialog != null) _closedFrame = Time.frameCount;
-
             _journalOpen = false;
             _armedAbandon = null;
 
@@ -544,64 +605,57 @@ namespace BarrkUI.Quests
 
             Picked.Clear();
             Refused.Clear();
+
+            DialogWin.Close();
+            JournalWin.Close();
         }
 
         // ---- the pause menu ------------------------------------------------------------------------------------------------------------
 
+        // Plugin.cs registers this class by name, so it stays; it no longer does anything. One Esc closing one thing - the pause menu staying
+        // shut on the press that closed a window - is rule 8b, and UI.VosWindows.MenuShowPatch does it for EVERY VikingOS window, these two
+        // included. (It used to ask the Hall of Arms window too; that window's own rule 8b is the Hall's, through the same registry.)
         [HarmonyPatch(typeof(Menu), nameof(Menu.Show))]
         internal static class MenuShowPatch
         {
             private static bool Prefix()
             {
-                try
-                {
-                    // The Hall of Arms window (P) closes on Esc the same way, and shares this patch rather than adding a second one.
-                    return !SwallowsMenu && !HallOfArms.HallOfArmsWindow.SwallowsMenu;
-                }
-                catch (Exception)
-                {
-                    return true;
-                }
+                return true;
             }
         }
 
         // ---- the wheel -----------------------------------------------------------------------------------------------------------------
         //
-        // Scrolled through ZInput, which is the one reading of the wheel known to reach the game here (LayoutEditor's header says why the
-        // IMGUI ScrollWheel event is not trusted). But if IMGUI does deliver a ScrollWheel event over a scroll view, that notch is taken from
-        // the event instead and marked used, and the ZInput reading of the same notch is dropped - one notch must never scroll twice.
-        private static float _wheel;
+        // The windows' bodies scroll in the foundation's scroll view. The one list here that scrolls by itself is the journal's list of quests,
+        // which is long by nature, and it is scrolled from the wheel the registry keeps for windows (VosWindows.Wheel): the game itself is told 0
+        // while a modal window is open, so ZInput would say nothing. But if IMGUI does deliver a ScrollWheel event over the list, that notch is
+        // taken from the event instead and marked used, and the registry's reading of the same notch is dropped - one notch must never scroll
+        // twice (LayoutEditor's header says why the IMGUI event alone is not trusted).
+        private static int _wheelFrame = -1;
 
-        private static void WheelScroll()
-        {
-            _wheel = WindowOpen ? ZInput.GetMouseScrollWheel() : 0f;
-        }
-
-        // `inside` is the scroll view's rect in the window's own space (where Event.mousePosition is, inside a GUI.Window), and
-        // `windowRect` places that on the screen (where Input.mousePosition is). Returns how far to move the scroll position.
-        private static float TakeWheel(Rect inside, Rect windowRect)
+        // `viewport` is the list's rect in the space the caller draws in; Event.mousePosition is in that space too. Returns how far to move the
+        // scroll position.
+        private static float TakeListWheel(Rect viewport)
         {
             Event e = Event.current;
-            if (e != null && e.type == EventType.ScrollWheel && inside.Contains(e.mousePosition))
+            if (e == null) return 0f;
+
+            if (e.type == EventType.ScrollWheel && viewport.Contains(e.mousePosition))
             {
                 float eventStep = Mathf.Sign(e.delta.y) * GiltFrameTheme.S(54f);
                 e.Use();
-                _wheel = 0f;
+                _wheelFrame = Time.frameCount;
                 return eventStep;
             }
 
-            if (Mathf.Approximately(_wheel, 0f) || !Cursor.visible) return 0f;
-            if (!WindowToScreen(windowRect, inside).Contains(GuiMouse())) return 0f;
+            // Otherwise the real wheel, once a frame, on the pass that paints (the one pass with a settled mouse position).
+            if (e.type != EventType.Repaint || _wheelFrame == Time.frameCount || !Cursor.visible) return 0f;
 
-            float step = -Mathf.Sign(_wheel) * GiltFrameTheme.S(54f);
-            _wheel = 0f;
-            return step;
-        }
+            float wheel = VosWindows.Wheel;
+            if (Mathf.Approximately(wheel, 0f) || !viewport.Contains(e.mousePosition)) return 0f;
 
-        private static Vector2 GuiMouse()
-        {
-            Vector3 m = Input.mousePosition;
-            return new Vector2(m.x, Screen.height - m.y);
+            _wheelFrame = Time.frameCount;
+            return -Mathf.Sign(wheel) * GiltFrameTheme.S(54f);
         }
 
         // ---- drawing -------------------------------------------------------------------------------------------------------------------
@@ -610,49 +664,30 @@ namespace BarrkUI.Quests
         {
             if (!Active)
             {
-                DialogFrame.Hide();
-                JournalFrame.Hide();
+                // Whatever is left of a window goes with the claim (ClearState did this already; this is the belt to that brace).
+                SafeSync();
                 return;
             }
 
             try
             {
-                if (!WindowOpen)
-                {
-                    DialogFrame.Hide();
-                    JournalFrame.Hide();
-                    return;
-                }
+                SyncWindows();
+
+                if (!WindowOpen) return;
 
                 ConfigManager.ApplyTheme();
                 EnsureStyles();
 
-                // Esc, from here: the key event is IMGUI's, and a press that closes the window must not also reach the pause menu
-                // (SwallowsMenu covers the Update that already ran this frame).
-                Event e = Event.current;
-                if (e != null && e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape)
+                // Esc and the pause-menu gate are the registry's (VosWindows.Tick), not read from here any more.
+                if (_dialog != null && DialogWin.IsOpen)
                 {
-                    CloseAll();
-                    e.Use();
-                    return;
-                }
-
-                if (_dialog != null)
-                {
-                    JournalFrame.Hide();
                     DrawDialog();
                     Drawn();
                 }
-                else if (JournalShown)
+                else if (JournalShown && JournalWin.IsOpen)
                 {
-                    DialogFrame.Hide();
                     DrawJournal();
                     Drawn();
-                }
-                else
-                {
-                    DialogFrame.Hide();
-                    JournalFrame.Hide();
                 }
 
                 // Everything that changes what exists waits until the window function has returned.
@@ -675,12 +710,23 @@ namespace BarrkUI.Quests
             }
         }
 
+        private static void SafeSync()
+        {
+            try
+            {
+                SyncWindows();
+            }
+            catch (Exception)
+            {
+            }
+        }
+
         // ---- styles --------------------------------------------------------------------------------------------------------------------
         //
         // Built from the theme's own, and rebuilt when the theme rebuilds (its style objects are replaced, never mutated, so a reference
         // compare is a sound cache key). RICH TEXT IS OFF on every style that draws a quest's words: a title or a line of dialog is somebody
         // else's text, and the theme's own styles would obey markup in it.
-        private static GUIStyle _body, _bodyMuted, _quote, _line, _lineDone, _count, _tag, _tagReady, _tagLocked, _option, _small, _hint, _entryTitle, _rowText, _rowBright;
+        private static GUIStyle _body, _bodyMuted, _quote, _line, _lineDone, _count, _tag, _tagReady, _tagLocked, _option, _hint, _entryTitle, _rowText, _rowBright;
         private static GUIStyle _themeMark;
 
         private static readonly Color Green = new Color(0.53f, 0.82f, 0.47f, 1f);
@@ -703,7 +749,6 @@ namespace BarrkUI.Quests
             _tagReady.fontStyle = FontStyle.Bold;
             _tagLocked = Plain(GiltFrameTheme.Key, Red, TextAnchor.UpperRight, false);
             _option = Plain(GiltFrameTheme.Key, GiltFrameTheme.Parchment, TextAnchor.MiddleLeft, true);
-            _small = Plain(GiltFrameTheme.Key, GiltFrameTheme.Muted, TextAnchor.MiddleCenter, false);
             _hint = Plain(GiltFrameTheme.Key, GiltFrameTheme.Muted, TextAnchor.UpperCenter, true);
 
             // A line in a list is one line, cut at the edge of its row: a wrapped title in a row of fixed height would spill onto the next.
@@ -727,87 +772,24 @@ namespace BarrkUI.Quests
             return s;
         }
 
-        // ---- the windows' frame: placement and dragging ------------------------------------------------------------------------------------
-
-        // Each window keeps its own rect, placed from the config's centre fractions while nothing is being dragged and written back when a
-        // drag ends. The config is the truth between drags, so a layout preset that moves the window moves it on the next frame.
-        private sealed class WindowFrame
-        {
-            public Rect Rect;
-            private bool _shown;
-            private bool _wasDown;
-            private Vector2 _downAt;
-
-            public void Reset()
-            {
-                Rect = default;
-                _shown = false;
-                _wasDown = false;
-            }
-
-            public void Hide()
-            {
-                _shown = false;
-                _wasDown = false;
-            }
-
-            public void Layout(Vector2 size, ConfigEntry<float> cx, ConfigEntry<float> cy)
-            {
-                bool down = Input.GetMouseButton(0);
-
-                if (_shown && _wasDown && !down && Vector2.Distance(Rect.position, _downAt) > 0.5f)
-                {
-                    // A drag ended: remember where the middle of the window is, as a fraction.
-                    cx.Value = Mathf.Clamp01(Rect.center.x / Mathf.Max(1f, Screen.width));
-                    cy.Value = Mathf.Clamp01(Rect.center.y / Mathf.Max(1f, Screen.height));
-                }
-
-                if (down && !_wasDown) _downAt = Rect.position;
-                _wasDown = down && _shown;
-
-                Rect.width = size.x;
-                Rect.height = size.y;
-
-                if (!down || !_shown)
-                {
-                    Rect.x = Mathf.Clamp01(cx.Value) * Screen.width - size.x * 0.5f;
-                    Rect.y = Mathf.Clamp01(cy.Value) * Screen.height - size.y * 0.5f;
-                }
-
-                // A minimised screen reports 0, and Clamp with min > max alternates rather than settling (the TradeWindow's note).
-                if (Screen.width >= 1 && Screen.height >= 1)
-                {
-                    float margin = GiltFrameTheme.S(28f);
-                    Rect.x = Mathf.Clamp(Rect.x, -Rect.width + margin, Mathf.Max(-Rect.width + margin, Screen.width - margin));
-                    Rect.y = Mathf.Clamp(Rect.y, 0f, Mathf.Max(0f, Screen.height - margin));
-                }
-
-                _shown = true;
-            }
-        }
-
-        private static readonly WindowFrame DialogFrame = new WindowFrame();
-        private static readonly WindowFrame JournalFrame = new WindowFrame();
-        private static readonly int DialogWindowId = "VikingOS_QuestDialog".GetStableHashCode();
-        private static readonly int JournalWindowId = "VikingOS_QuestJournal".GetStableHashCode();
-
-        private static Vector2 _dialogScroll, _journalListScroll, _journalDetailScroll;
-
         // ---- a column of things drawn top to bottom, measured first -----------------------------------------------------------------------
         //
         // IMGUI wants to know the height of a scroll view's content before it draws any of it, and wrapped text has no height until it is
         // measured against its width. So each window lays itself out twice: once with Drawing off, which only adds up heights, and once with
         // it on. Explicit rectangles, not GUILayout, on purpose: the quest windows change shape between events (an entry accepted, a
-        // reward picked) and GUILayout throws when the control count differs between its Layout and Repaint passes.
+        // reward picked) and GUILayout throws when the control count differs between its Layout and Repaint passes. The window's body takes
+        // ONE layout rect of the measured height (GUILayoutUtility.GetRect), and the drawing pass starts at that rect's corner.
         private sealed class Flow
         {
             public float X, Y, Width;
             public bool Drawing;
 
-            public Flow(float width, bool drawing)
+            public Flow(float width, bool drawing, float x = 0f, float y = 0f)
             {
                 Width = width;
                 Drawing = drawing;
+                X = x;
+                Y = y;
             }
 
             public void Gap(float h) => Y += h;
@@ -843,14 +825,15 @@ namespace BarrkUI.Quests
                 Y += h;
             }
 
-            public bool Button(string label, GUIStyle style, float width, float height, bool enabled = true)
+            // A button as wide as it was asked for (callers size it from its words), with the tooltip that floats at the cursor.
+            public bool Button(string label, GUIStyle style, float width, float height, bool enabled = true, string tip = null)
             {
                 bool clicked = false;
                 if (Drawing)
                 {
                     bool was = GUI.enabled;
                     GUI.enabled = was && enabled;
-                    clicked = GUI.Button(new Rect(X, Y, width, height), label, style);
+                    clicked = GUI.Button(new Rect(X, Y, width, height), new GUIContent(label, tip ?? string.Empty), style);
                     GUI.enabled = was;
                 }
                 return clicked;
@@ -861,6 +844,23 @@ namespace BarrkUI.Quests
                 if (Drawing) GiltFrameTheme.DrawFill(new Rect(X, Y + GiltFrameTheme.S(4f), Width, 1f), GiltFrameTheme.Metal(0.30f));
                 Y += GiltFrameTheme.S(9f);
             }
+        }
+
+        // The width a body's content may use: the body area inside the frame, less the gutter the scroll bar takes when the body is taller than
+        // the window. From the window's own size, so the Layout pass (which cannot ask the layout for a width) and the Repaint pass agree.
+        private static float ContentWidth(VosWindow window)
+        {
+            Rect body = GiltFrameTheme.Body(new Rect(0f, 0f, window.Rect.width, window.Rect.height));
+            float gutter = Mathf.Max(GiltFrameTheme.S(18f), GUI.skin.verticalScrollbar.fixedWidth + 2f);
+            return Mathf.Max(GiltFrameTheme.S(120f), body.width - gutter);
+        }
+
+        // A button as wide as its own words need (a German or Russian label is longer), never narrower than `least`.
+        private static bool SizedButton(string text, string tip, GUIStyle style, float least)
+        {
+            var content = new GUIContent(text, tip);
+            float width = Mathf.Max(least, style.CalcSize(content).x + 16f);
+            return GUILayout.Button(content, style, GUILayout.Width(width));
         }
 
         // ---- the pieces both windows use ------------------------------------------------------------------------------------------------
@@ -913,7 +913,7 @@ namespace BarrkUI.Quests
             if (line.Length == 0) return;
 
             f.Gap(GiltFrameTheme.S(4f));
-            f.Text("Reward: " + line, _bodyMuted);
+            f.Text(QuestText.Say("vos_quest_reward_line", line), _bodyMuted);
         }
 
         // The progress of a quest as a coloured tag: "Ready to hand in", "Quest gone", or nothing.
@@ -921,69 +921,62 @@ namespace BarrkUI.Quests
 
         // ---- the giver's dialog --------------------------------------------------------------------------------------------------------
 
-        private static void DrawDialog()
+        private static readonly Action DialogHeaderCallback = DialogHeader;
+        private static readonly Action DialogBodyCallback = DialogBody;
+
+        private static Vector2 DialogSize()
         {
-            Vector2 size = new Vector2(
+            return new Vector2(
                 Mathf.Min(GiltFrameTheme.S(600f), Screen.width * 0.94f),
                 Mathf.Min(GiltFrameTheme.S(560f), Screen.height * 0.9f));
-
-            DialogFrame.Layout(size, ConfigManager.questDialogX, ConfigManager.questDialogY);
-            DialogFrame.Rect = GUI.Window(DialogWindowId, DialogFrame.Rect, DialogWindow, GUIContent.none, GUIStyle.none);
         }
 
-        private static void DialogWindow(int id)
+        private static void DrawDialog()
         {
             QuestDialog d = _dialog;
             if (d == null) return;
 
-            var win = new Rect(0f, 0f, DialogFrame.Rect.width, DialogFrame.Rect.height);
-            DrawChrome(win, d.NpcName.Length > 0 ? d.NpcName : "Quests");
+            // The NPC's name is the other mod's text, drawn through a rich-text style, hence Plain.
+            string title = QuestText.Plain(d.NpcName.Length > 0 ? d.NpcName : VosText.L("vos_quest_title_quests")).ToUpperInvariant();
 
-            Rect body = GiltFrameTheme.Body(win);
-            float buttonH = GiltFrameTheme.S(32f);
-            float gap = GiltFrameTheme.S(8f);
-            float top = body.y;
+            // Close (the foundation's button, and Esc) is the way out, and it tells VALtima the dialog is done.
+            if (DialogWin.Draw(title, DialogHeaderCallback, DialogBodyCallback, null)) CloseAll();
+        }
 
-            if (d.PlayerTitle.Length > 0)
-            {
-                string greeting = "Well met, " + d.PlayerTitle + ".";
-                float gh = _bodyMuted.CalcHeight(new GUIContent(greeting), body.width);
-                GUI.Label(new Rect(body.x, top, body.width, gh), greeting, _bodyMuted);
-                top += gh + gap * 0.5f;
-            }
+        // The greeting stays put while the entries scroll under it.
+        private static void DialogHeader()
+        {
+            QuestDialog d = _dialog;
+            if (d == null || d.PlayerTitle.Length == 0) return;
 
-            var viewport = new Rect(body.x, top, body.width, Mathf.Max(GiltFrameTheme.S(60f), body.yMax - buttonH - gap - top));
-            float contentW = viewport.width - GiltFrameTheme.S(18f);
+            GUILayout.Label(VosText.L("vos_quest_greeting", d.PlayerTitle), _bodyMuted);
+            GUILayout.Space(GiltFrameTheme.S(4f));
+        }
 
+        private static void DialogBody()
+        {
+            QuestDialog d = _dialog;
+            if (d == null) return;
+
+            float contentW = ContentWidth(DialogWin);
             float height = LayDialog(d, new Flow(contentW, false));
-            var content = new Rect(0f, 0f, contentW, Mathf.Max(height, viewport.height - 1f));
 
-            _dialogScroll.y += TakeWheel(viewport, DialogFrame.Rect);
-            _dialogScroll.y = Mathf.Clamp(_dialogScroll.y, 0f, Mathf.Max(0f, content.height - viewport.height));
+            Rect area = GUILayoutUtility.GetRect(contentW, Mathf.Max(1f, height));
+            if (Event.current.type == EventType.Layout) return;   // the space is reserved; nothing is drawn or clicked in a layout pass
 
-            _dialogScroll = GUI.BeginScrollView(viewport, _dialogScroll, content);
-            LayDialog(d, new Flow(contentW, true));
-            GUI.EndScrollView();
-
-            float closeW = GiltFrameTheme.S(140f);
-            if (GUI.Button(new Rect(body.xMax - closeW, body.yMax - buttonH, closeW, buttonH), "Close", GiltFrameTheme.Button))
-            {
-                Pending.Enqueue(CloseAll);
-            }
-
-            GUI.Label(new Rect(body.x, body.yMax - buttonH, body.width - closeW - gap, buttonH), "Esc closes.", _small);
-
-            GUI.DragWindow(new Rect(0f, 0f, win.width, GiltFrameTheme.Band + GiltFrameTheme.TitleHeight));
+            LayDialog(d, new Flow(contentW, true, area.x, area.y));
         }
 
         // Lays the whole dialog out into a Flow. Returns its height. With Drawing on it also draws, and queues what a click should do.
         private static float LayDialog(QuestDialog d, Flow f)
         {
+            float top = f.Y;
+
             if (d.Entries.Count == 0)
             {
                 f.Gap(GiltFrameTheme.S(6f));
                 f.Text(d.NothingText.Length > 0 ? d.NothingText : "...", _body);
-                return f.Y;
+                return f.Y - top;
             }
 
             for (int i = 0; i < d.Entries.Count; i++)
@@ -991,13 +984,15 @@ namespace BarrkUI.Quests
                 if (i > 0) f.Rule();
                 LayEntry(d.Entries[i], f);
             }
-            return f.Y + GiltFrameTheme.S(6f);
+            return f.Y + GiltFrameTheme.S(6f) - top;
         }
 
         private static void LayEntry(DialogEntry e, Flow f)
         {
             f.Gap(GiltFrameTheme.S(4f));
-            string tag = e.State == "progress" ? "In progress" : e.State == "report" ? "Ready to hand in" : e.State == "locked" ? "Locked" : "";
+            string tag = e.State == "progress" ? QuestText.Say("vos_quest_tag_progress")
+                : e.State == "report" ? QuestText.Say("vos_quest_ready_to_hand_in")
+                : e.State == "locked" ? QuestText.Say("vos_quest_tag_locked") : "";
             f.Pair(e.Title, _entryTitle, tag, TagStyle(e.State));
 
             if (e.State == "locked")
@@ -1008,7 +1003,7 @@ namespace BarrkUI.Quests
 
             if (e.State == "cooldown")
             {
-                f.Text("Available again in " + QuestText.Duration(e.TimeLeftS) + ".", _bodyMuted);
+                f.Text(QuestText.Say("vos_quest_cooldown", QuestText.Duration(e.TimeLeftS)), _bodyMuted);
                 return;
             }
 
@@ -1029,7 +1024,7 @@ namespace BarrkUI.Quests
             {
                 picked = Math.Min(Picked.TryGetValue(e.QuestId, out int p) ? p : 0, chooser.Options.Count - 1);
                 f.Gap(GiltFrameTheme.S(6f));
-                f.Text("Choose your reward:", _bodyMuted);
+                f.Text(VosText.L("vos_quest_choose_reward"), _bodyMuted);
                 for (int i = 0; i < chooser.Options.Count; i++)
                 {
                     if (DrawOption(f, QuestText.Reward(chooser.Options[i]), picked == i))
@@ -1049,19 +1044,26 @@ namespace BarrkUI.Quests
 
             f.Gap(GiltFrameTheme.S(8f));
             float bh = GiltFrameTheme.S(34f);
-            float bw = Mathf.Min(GiltFrameTheme.S(150f), (f.Width - GiltFrameTheme.S(10f)) * 0.5f);
 
             if (e.State == "offer")
             {
-                if (f.Button("Accept", GiltFrameTheme.Primary, bw, bh))
+                string accept = VosText.L("vos_quest_accept");
+                string decline = VosText.L("vos_quest_decline");
+                float gap = GiltFrameTheme.S(10f);
+
+                // As wide as the longer of the two words needs (a longer language), and never wider than half the row.
+                float bw = Mathf.Max(GiltFrameTheme.S(150f), Mathf.Max(ButtonWidth(accept, GiltFrameTheme.Primary), ButtonWidth(decline, GiltFrameTheme.Button)));
+                bw = Mathf.Min(bw, (f.Width - gap) * 0.5f);
+
+                if (f.Button(accept, GiltFrameTheme.Primary, bw, bh, true, VosText.L("vos_quest_accept_tip")))
                 {
                     string quest = e.QuestId;
                     Pending.Enqueue(() => ValtimaQuestBridge.Accept(quest));
                 }
 
                 float x = f.X;
-                f.X += bw + GiltFrameTheme.S(10f);
-                if (f.Button("Decline", GiltFrameTheme.Button, bw, bh))
+                f.X += bw + gap;
+                if (f.Button(decline, GiltFrameTheme.Button, bw, bh, true, VosText.L("vos_quest_decline_tip")))
                 {
                     string quest = e.QuestId;
                     string line = e.Refuse;
@@ -1076,8 +1078,12 @@ namespace BarrkUI.Quests
             }
             else if (e.State == "report")
             {
+                string complete = VosText.L("vos_quest_complete");
+                float bw = Mathf.Min(Mathf.Max(GiltFrameTheme.S(150f), ButtonWidth(complete, GiltFrameTheme.Primary)), f.Width);
+
                 // The server checks the hand-in; this only waits until the window itself can see every objective done.
-                if (f.Button("Complete", GiltFrameTheme.Primary, bw, bh, e.AllObjectivesDone))
+                string tip = VosText.L(e.AllObjectivesDone ? "vos_quest_complete_tip" : "vos_quest_complete_wait_tip");
+                if (f.Button(complete, GiltFrameTheme.Primary, bw, bh, e.AllObjectivesDone, tip))
                 {
                     string quest = e.QuestId;
                     int choice = chooser != null ? picked : 0;
@@ -1094,6 +1100,11 @@ namespace BarrkUI.Quests
             }
         }
 
+        private static float ButtonWidth(string text, GUIStyle style)
+        {
+            return Mathf.Ceil(style.CalcSize(new GUIContent(text)).x) + 16f;
+        }
+
         // A radio row: a dot, and the words. The whole row is the button.
         private static bool DrawOption(Flow f, string text, bool selected)
         {
@@ -1105,7 +1116,7 @@ namespace BarrkUI.Quests
             if (f.Drawing)
             {
                 var row = new Rect(f.X, f.Y, f.Width, h);
-                clicked = GUI.Button(row, GUIContent.none, GiltFrameTheme.Row);
+                clicked = GUI.Button(row, new GUIContent(string.Empty, VosText.L("vos_quest_reward_pick_tip")), GiltFrameTheme.Row);
                 if (selected) GiltFrameTheme.DrawSelection(row);
 
                 var dotRect = new Rect(f.X + GiltFrameTheme.S(6f), f.Y + (h - dot) * 0.5f, dot, dot);
@@ -1125,62 +1136,96 @@ namespace BarrkUI.Quests
 
         // ---- the journal ---------------------------------------------------------------------------------------------------------------
 
-        private static void DrawJournal()
+        private static readonly Action JournalHeaderCallback = JournalHeader;
+        private static readonly Action JournalBodyCallback = JournalBody;
+        private static readonly Action JournalButtonsCallback = JournalButtons;
+
+        private static Vector2 JournalSize()
         {
-            Vector2 size = new Vector2(
+            return new Vector2(
                 Mathf.Min(GiltFrameTheme.S(780f), Screen.width * 0.95f),
                 Mathf.Min(GiltFrameTheme.S(560f), Screen.height * 0.9f));
-
-            JournalFrame.Layout(size, ConfigManager.questJournalX, ConfigManager.questJournalY);
-            JournalFrame.Rect = GUI.Window(JournalWindowId, JournalFrame.Rect, JournalWindow, GUIContent.none, GUIStyle.none);
         }
 
-        private static void JournalWindow(int id)
+        private static void DrawJournal()
+        {
+            string title = QuestText.Plain(VosText.L("vos_quest_title_journal")).ToUpperInvariant();
+
+            // Pin and Abandon sit in the button row, left of Close; the tabs are the header; the list and the quest in the body.
+            if (JournalWin.Draw(title, JournalHeaderCallback, JournalBodyCallback, null, JournalButtonsCallback, "vos_ui_close", JournalFooter())) CloseAll();
+        }
+
+        private static string PinHintText => VosText.L("vos_quest_pin_hint");
+
+        // The list takes a third of the width, and never less than 210.
+        private static float JournalListWidth(float contentW) => Mathf.Max(GiltFrameTheme.S(210f), contentW * 0.33f);
+
+        // The tabs stay where they are while the list and the quest scroll under them.
+        private static void JournalHeader()
         {
             QuestJournal j = _journal;
             if (j == null) return;
 
-            var win = new Rect(0f, 0f, JournalFrame.Rect.width, JournalFrame.Rect.height);
-            DrawChrome(win, "Journal");
-
-            Rect body = GiltFrameTheme.Body(win);
-            float gap = GiltFrameTheme.S(12f);
-            float listW = Mathf.Max(GiltFrameTheme.S(210f), body.width * 0.33f);
-
-            var left = new Rect(body.x, body.y, listW, body.height);
-            var right = new Rect(body.x + listW + gap, body.y, body.width - listW - gap, body.height);
-
-            GiltFrameTheme.DrawFill(new Rect(left.xMax + gap * 0.5f, body.y, 1f, body.height), GiltFrameTheme.Metal(0.30f));
-
-            DrawJournalList(j, left);
-            DrawJournalDetail(j, right);
-
-            GiltFrameTheme.DrawShadowed(GiltFrameTheme.FooterLine(win), JournalKeysText() + " closes.", GiltFrameTheme.Footer);
-
-            GUI.DragWindow(new Rect(0f, 0f, win.width, GiltFrameTheme.Band + GiltFrameTheme.TitleHeight));
-        }
-
-        private const string PinHint = "Tick a quest to pin it to your screen.";
-
-        private static void DrawJournalList(QuestJournal j, Rect area)
-        {
             float tabH = GiltFrameTheme.S(28f);
-            float half = (area.width - 4f) * 0.5f;
+            float listW = JournalListWidth(ContentWidth(JournalWin));
+            float half = Mathf.Floor((listW - 4f) * 0.5f);
 
-            string activeLabel = "Quests " + j.Active.Count + (j.MaxActive > 0 ? "/" + j.MaxActive : "");
-            if (GUI.Button(new Rect(area.x, area.y, half, tabH), activeLabel, _showFinished ? GiltFrameTheme.Button : GiltFrameTheme.Primary) && _showFinished)
+            string activeLabel = QuestText.Say("vos_quest_tab_active", j.Active.Count + (j.MaxActive > 0 ? "/" + j.MaxActive : ""));
+            string doneLabel = QuestText.Say("vos_quest_tab_finished", j.Done.Count);
+            var active = new GUIContent(activeLabel, VosText.L("vos_quest_tab_active_tip"));
+            var done = new GUIContent(doneLabel, VosText.L("vos_quest_tab_finished_tip"));
+
+            GUIStyle activeStyle = _showFinished ? GiltFrameTheme.Button : GiltFrameTheme.Primary;
+            GUIStyle doneStyle = _showFinished ? GiltFrameTheme.Primary : GiltFrameTheme.Button;
+
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button(active, activeStyle, GUILayout.Width(Mathf.Max(half, activeStyle.CalcSize(active).x + 16f)), GUILayout.Height(tabH)) && _showFinished)
             {
                 Pending.Enqueue(() => { _showFinished = false; _journalListScroll = Vector2.zero; });
             }
 
-            if (GUI.Button(new Rect(area.x + half + 4f, area.y, half, tabH), "Finished " + j.Done.Count, _showFinished ? GiltFrameTheme.Primary : GiltFrameTheme.Button) && !_showFinished)
+            GUILayout.Space(4f);
+
+            if (GUILayout.Button(done, doneStyle, GUILayout.Width(Mathf.Max(half, doneStyle.CalcSize(done).x + 16f)), GUILayout.Height(tabH)) && !_showFinished)
             {
                 Pending.Enqueue(() => { _showFinished = true; _journalListScroll = Vector2.zero; });
             }
+            GUILayout.EndHorizontal();
 
-            // What the ticks are for, said once under the list, where the eye goes after it has seen them.
-            float hintH = _showFinished ? 0f : Mathf.Ceil(_hint.CalcHeight(new GUIContent(PinHint), area.width)) + GiltFrameTheme.S(6f);
-            var viewport = new Rect(area.x, area.y + tabH + GiltFrameTheme.S(6f), area.width, area.height - tabH - GiltFrameTheme.S(6f) - hintH);
+            GUILayout.Space(GiltFrameTheme.S(6f));
+        }
+
+        // The list on the left (its own scroll: it is long by nature) and the chosen quest on the right (flowing, so the body scrolls).
+        private static void JournalBody()
+        {
+            QuestJournal j = _journal;
+            if (j == null) return;
+
+            float contentW = ContentWidth(JournalWin);
+            float gap = GiltFrameTheme.S(12f);
+            float listW = JournalListWidth(contentW);
+            float rightW = Mathf.Max(GiltFrameTheme.S(100f), contentW - listW - gap);
+
+            // What it takes to show the list under the tabs and above the button row at the window's design size, so the body does not
+            // scroll for the sake of a few pixels. A shorter window gets a shorter list.
+            float hintH = _showFinished ? 0f : Mathf.Ceil(_hint.CalcHeight(new GUIContent(PinHintText), listW)) + GiltFrameTheme.S(6f);
+            Rect bodyBox = GiltFrameTheme.Body(new Rect(0f, 0f, JournalWin.Rect.width, JournalWin.Rect.height));
+            float listH = Mathf.Max(GiltFrameTheme.S(160f), bodyBox.height - GiltFrameTheme.S(90f) - hintH);
+
+            JournalQuest q = j.Find(SelectedId(j));
+            float detailH = q == null ? GiltFrameTheme.S(70f) : LayJournalQuest(q, j, new Flow(rightW, false));
+
+            float total = Mathf.Max(listH + hintH, detailH);
+            Rect area = GUILayoutUtility.GetRect(contentW, Mathf.Max(1f, total));
+            if (Event.current.type == EventType.Layout) return;   // the space is reserved; nothing is drawn or clicked in a layout pass
+
+            DrawJournalList(j, new Rect(area.x, area.y, listW, listH), hintH);
+            GiltFrameTheme.DrawFill(new Rect(area.x + listW + gap * 0.5f, area.y, 1f, total), GiltFrameTheme.Metal(0.30f));
+            DrawJournalDetail(j, q, new Rect(area.x + listW + gap, area.y, rightW, total));
+        }
+
+        private static void DrawJournalList(QuestJournal j, Rect viewport, float hintH)
+        {
             GiltFrameTheme.DrawInset(viewport);
 
             float rowH = GiltFrameTheme.S(30f);
@@ -1188,14 +1233,14 @@ namespace BarrkUI.Quests
             float contentH = Mathf.Max(rows * rowH, viewport.height - 4f);
             var content = new Rect(0f, 0f, viewport.width - GiltFrameTheme.S(18f), contentH);
 
-            _journalListScroll.y += TakeWheel(viewport, JournalFrame.Rect);
+            _journalListScroll.y += TakeListWheel(viewport);
             _journalListScroll.y = Mathf.Clamp(_journalListScroll.y, 0f, Mathf.Max(0f, content.height - viewport.height));
 
             _journalListScroll = GUI.BeginScrollView(viewport, _journalListScroll, content);
 
             if (rows == 0)
             {
-                GUI.Label(new Rect(6f, 6f, content.width - 12f, GiltFrameTheme.S(60f)), _showFinished ? "Nothing finished yet." : "No quests in progress.", _bodyMuted);
+                GUI.Label(new Rect(6f, 6f, content.width - 12f, GiltFrameTheme.S(60f)), _showFinished ? VosText.L("vos_quest_none_finished") : VosText.L("vos_quest_none_active"), _bodyMuted);
             }
             else if (_showFinished)
             {
@@ -1203,7 +1248,7 @@ namespace BarrkUI.Quests
                 {
                     DoneQuest q = j.Done[i];
                     var row = new Rect(0f, i * rowH, content.width, rowH);
-                    GUI.Label(new Rect(row.x + 8f, row.y, row.width - 16f, row.height), q.Times > 1 ? q.Title + "  x" + q.Times : q.Title, _rowText);
+                    GUI.Label(new Rect(row.x + 8f, row.y, row.width - 16f, row.height), q.Times > 1 ? QuestText.Say("vos_quest_done_times", q.Title, q.Times) : q.Title, _rowText);
                 }
             }
             else
@@ -1220,8 +1265,10 @@ namespace BarrkUI.Quests
                     bool pinned = canPin && QuestPins.IsPinned(q.Id);
 
                     // The tick's own button comes FIRST. IMGUI hands a press to the first control under the pointer in code order, and the
-                    // row's button spans the tick, so drawn the other way round it would take every click that was meant for the box.
-                    if (canPin && GUI.Button(new Rect(row.x, row.y, GiltFrameTheme.S(32f), row.height), GUIContent.none, GUIStyle.none))
+                    // row's button spans the tick, so drawn the other way round it would take every click that was meant for the box. (The row
+                    // has no tooltip of its own, so the one the tick carries is the one that shows over it.)
+                    var tickTip = new GUIContent(string.Empty, VosText.L(pinned ? "vos_quest_tick_unpin_tip" : "vos_quest_tick_pin_tip"));
+                    if (canPin && GUI.Button(new Rect(row.x, row.y, GiltFrameTheme.S(32f), row.height), tickTip, GUIStyle.none))
                     {
                         string pin = q.Id;
                         Pending.Enqueue(() => TogglePin(pin));
@@ -1230,13 +1277,13 @@ namespace BarrkUI.Quests
                     if (GUI.Button(row, GUIContent.none, GiltFrameTheme.Row))
                     {
                         string id = q.Id;
-                        Pending.Enqueue(() => { _selected = id; _armedAbandon = null; _journalDetailScroll = Vector2.zero; });
+                        Pending.Enqueue(() => { _selected = id; _armedAbandon = null; });
                     }
                     if (isSelected) GiltFrameTheme.DrawSelection(row);
 
                     if (canPin) DrawCheckbox(new Rect(row.x + GiltFrameTheme.S(9f), row.y + (row.height - box) * 0.5f, box, box), pinned);
 
-                    string mark = q.IsReady ? "ready" : q.IsRetired ? "gone" : "";
+                    string mark = q.IsReady ? QuestText.Say("vos_quest_mark_ready") : q.IsRetired ? QuestText.Say("vos_quest_mark_gone") : "";
                     float markW = mark.Length > 0 ? Mathf.Ceil(_tag.CalcSize(new GUIContent(mark)).x) + 8f : 0f;
                     float textX = row.x + GiltFrameTheme.S(32f);
 
@@ -1247,7 +1294,8 @@ namespace BarrkUI.Quests
 
             GUI.EndScrollView();
 
-            if (!_showFinished) GUI.Label(new Rect(area.x, viewport.yMax + GiltFrameTheme.S(4f), area.width, hintH - GiltFrameTheme.S(4f)), PinHint, _hint);
+            // What the ticks are for, said once under the list, where the eye goes after it has seen them.
+            if (!_showFinished) GUI.Label(new Rect(viewport.x, viewport.yMax + GiltFrameTheme.S(4f), viewport.width, hintH - GiltFrameTheme.S(4f)), PinHintText, _hint);
         }
 
         // A box that is gold-filled when ticked. Drawn from the theme's own primitives, not a glyph: a font that lacks a tick mark would draw
@@ -1269,18 +1317,34 @@ namespace BarrkUI.Quests
             _blocksDirty = true;
         }
 
-        // "J, L or Esc" - the keys that shut the journal: VikingOS's own, VALtima's if it is a different one, and Esc.
-        private static string JournalKeysText()
+        // The footer: the keys that shut the journal - VikingOS's own, VALtima's if it is a different one, and Esc - then how to move it. The
+        // keys are the player's settings, so the line is composed here, in the player's language, and handed to the window as the text itself
+        // (VosText.L gives back a key it does not know as it is). Rebuilt only when the language or a key changes.
+        private static string _footerText, _footerFor;
+
+        private static string JournalFooter()
         {
             string ours = ConfigManager.questJournalKey != null ? ConfigManager.questJournalKey.Value.ToString() : null;
             string theirs = ValtimaQuestBridge.JournalKeyText();
+            string stamp = VosText.Language + "|" + ours + "|" + theirs;
 
+            if (_footerText == null || stamp != _footerFor)
+            {
+                _footerFor = stamp;
+                _footerText = VosText.L("vos_quest_journal_footer", JournalKeysText(ours, theirs));
+            }
+            return _footerText;
+        }
+
+        // "J, L or Esc" - the keys that shut the journal.
+        private static string JournalKeysText(string ours, string theirs)
+        {
             var keys = new List<string>(3);
             if (!string.IsNullOrEmpty(ours) && ours != "Not set") keys.Add(ours);
             if (!string.IsNullOrEmpty(theirs) && theirs != "Not set" && !keys.Contains(theirs)) keys.Add(theirs);
             keys.Add("Esc");
 
-            return keys.Count == 1 ? keys[0] : string.Join(", ", keys.GetRange(0, keys.Count - 1)) + " or " + keys[keys.Count - 1];
+            return keys.Count == 1 ? keys[0] : VosText.L("vos_quest_keys_or", string.Join(", ", keys.GetRange(0, keys.Count - 1)), keys[keys.Count - 1]);
         }
 
         // The quest the right-hand pane shows: the one chosen, else the first.
@@ -1290,46 +1354,49 @@ namespace BarrkUI.Quests
             return j.Active.Count > 0 ? j.Active[0].Id : null;
         }
 
-        private static void DrawJournalDetail(QuestJournal j, Rect area)
+        private static Vector2 _journalListScroll;
+
+        private static void DrawJournalDetail(QuestJournal j, JournalQuest q, Rect area)
         {
-            JournalQuest q = j.Find(SelectedId(j));
             if (q == null)
             {
                 GUI.Label(new Rect(area.x, area.y + GiltFrameTheme.S(8f), area.width, GiltFrameTheme.S(60f)),
-                    j.Active.Count == 0 ? "Speak with the people of the land to find work." : "Pick a quest to read it.", _bodyMuted);
+                    j.Active.Count == 0 ? VosText.L("vos_quest_find_work") : VosText.L("vos_quest_pick"), _bodyMuted);
                 return;
             }
 
-            float buttonH = GiltFrameTheme.S(32f);
-            float gap = GiltFrameTheme.S(8f);
-            var viewport = new Rect(area.x, area.y, area.width, area.height - buttonH - gap);
-            float contentW = viewport.width - GiltFrameTheme.S(18f);
+            LayJournalQuest(q, j, new Flow(area.width, true, area.x, area.y));
+        }
 
-            float height = LayJournalQuest(q, j, new Flow(contentW, false));
-            var content = new Rect(0f, 0f, contentW, Mathf.Max(height, viewport.height - 1f));
+        // Pin / Unpin and Abandon for the quest on the right: the journal's own buttons, left of Close.
+        private static void JournalButtons()
+        {
+            QuestJournal j = _journal;
+            if (j == null) return;
 
-            _journalDetailScroll.y += TakeWheel(viewport, JournalFrame.Rect);
-            _journalDetailScroll.y = Mathf.Clamp(_journalDetailScroll.y, 0f, Mathf.Max(0f, content.height - viewport.height));
+            JournalQuest q = j.Find(SelectedId(j));
+            if (q == null) return;
 
-            _journalDetailScroll = GUI.BeginScrollView(viewport, _journalDetailScroll, content);
-            LayJournalQuest(q, j, new Flow(contentW, true));
-            GUI.EndScrollView();
-
-            float bw = Mathf.Min(GiltFrameTheme.S(170f), (area.width - gap) * 0.5f);
-            float y = area.yMax - buttonH;
             string id = q.Id;
+            float least = GiltFrameTheme.S(130f);
 
             if (!q.IsRetired)
             {
                 bool pinned = QuestPins.IsPinned(id);
-                if (GUI.Button(new Rect(area.x, y, bw, buttonH), pinned ? "Unpin" : "Pin to screen", pinned ? GiltFrameTheme.Primary : GiltFrameTheme.Button))
+                if (SizedButton(pinned ? VosText.L("vos_quest_unpin") : VosText.L("vos_quest_pin"),
+                        pinned ? VosText.L("vos_quest_unpin_tip") : VosText.L("vos_quest_pin_tip"),
+                        pinned ? GiltFrameTheme.Primary : GiltFrameTheme.Button, least))
                 {
                     Pending.Enqueue(() => TogglePin(id));
                 }
+
+                GUILayout.Space(GiltFrameTheme.S(6f));
             }
 
             bool armed = _armedAbandon == id;
-            if (GUI.Button(new Rect(area.xMax - bw, y, bw, buttonH), armed ? "Click again to abandon" : "Abandon", armed ? GiltFrameTheme.Primary : GiltFrameTheme.Button))
+            if (SizedButton(armed ? VosText.L("vos_quest_abandon_again") : VosText.L("vos_quest_abandon"),
+                    armed ? VosText.L("vos_quest_abandon_again_tip") : VosText.L("vos_quest_abandon_tip"),
+                    armed ? GiltFrameTheme.Primary : GiltFrameTheme.Button, least))
             {
                 Pending.Enqueue(() =>
                 {
@@ -1348,19 +1415,23 @@ namespace BarrkUI.Quests
 
         private static float LayJournalQuest(JournalQuest q, QuestJournal j, Flow f)
         {
+            float top = f.Y;
+
             f.Gap(GiltFrameTheme.S(2f));
-            string tag = q.IsReady ? "Ready to hand in" : q.IsRetired ? "No longer available" : QuestPins.IsPinned(q.Id) ? "Pinned" : "";
+            string tag = q.IsReady ? QuestText.Say("vos_quest_ready_to_hand_in")
+                : q.IsRetired ? QuestText.Say("vos_quest_tag_gone")
+                : QuestPins.IsPinned(q.Id) ? QuestText.Say("vos_quest_tag_pinned") : "";
             f.Pair(q.Title, _entryTitle, tag, TagStyle(q.State == "active" ? "" : q.State));
 
             if (q.GiverName.Length > 0)
             {
                 f.Gap(GiltFrameTheme.S(2f));
-                f.Text("Given by " + q.GiverName + (q.GiverTown.Length > 0 ? " (" + q.GiverTown + ")" : ""), _bodyMuted);
+                f.Text(q.GiverTown.Length > 0 ? QuestText.Say("vos_quest_given_by_town", q.GiverName, q.GiverTown) : QuestText.Say("vos_quest_given_by", q.GiverName), _bodyMuted);
             }
 
             if (q.TurnInName.Length > 0)
             {
-                f.Text("Hand in to " + q.TurnInName + (q.TurnInHint.Length > 0 ? " (" + q.TurnInHint + ")" : ""), _bodyMuted);
+                f.Text(q.TurnInHint.Length > 0 ? QuestText.Say("vos_quest_hand_in_to_hint", q.TurnInName, q.TurnInHint) : QuestText.Say("vos_quest_hand_in_to", q.TurnInName), _bodyMuted);
             }
 
             if (q.Text.Length > 0)
@@ -1380,7 +1451,7 @@ namespace BarrkUI.Quests
             if (q.TimeLeftS >= 0)
             {
                 f.Gap(GiltFrameTheme.S(4f));
-                f.Text("Time left: " + QuestText.Duration(q.TimeLeftS), _bodyMuted);
+                f.Text(QuestText.Say("vos_quest_time_left", QuestText.Duration(q.TimeLeftS)), _bodyMuted);
             }
 
             if (q.Credit.Length > 0)
@@ -1389,30 +1460,7 @@ namespace BarrkUI.Quests
                 f.Text(QuestText.Credit(q.Credit), _quote);
             }
 
-            return f.Y + GiltFrameTheme.S(6f);
-        }
-
-        // ---- chrome ---------------------------------------------------------------------------------------------------------------------
-
-        // Panel, frame and title, the way the trade window draws them, so every VikingOS window reads as one family. The title is somebody
-        // else's text drawn through a rich-text style, hence Plain.
-        private static void DrawChrome(Rect win, string title)
-        {
-            GiltFrameTheme.DrawPanelFill(win);
-            Skin.ValtimaTrim.DrawFrame(win);
-
-            GiltFrameTheme.DrawShadowed(
-                new Rect(GiltFrameTheme.Band + 14f, GiltFrameTheme.Band + 8f, win.width - GiltFrameTheme.Band * 2f - 28f, GiltFrameTheme.TitleHeight - 20f),
-                QuestText.Plain(title).ToUpperInvariant(), GiltFrameTheme.Title);
-
-            GiltFrameTheme.DrawRule(new Rect(GiltFrameTheme.Band + GiltFrameTheme.Pad, GiltFrameTheme.Band + GiltFrameTheme.TitleHeight - 12f,
-                win.width - 2f * (GiltFrameTheme.Band + GiltFrameTheme.Pad), 1f));
-        }
-
-        // A rect inside a GUI.Window callback is in the window's own space; the mouse (Input.mousePosition) is in the screen's.
-        private static Rect WindowToScreen(Rect windowRect, Rect inside)
-        {
-            return new Rect(windowRect.x + inside.x, windowRect.y + inside.y, inside.width, inside.height);
+            return f.Y + GiltFrameTheme.S(6f) - top;
         }
     }
 }

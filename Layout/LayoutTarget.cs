@@ -202,14 +202,14 @@ namespace BarrkUI.Layout
 
                 if (root == null) continue;
 
-                Walk(root, category, root.name, 0);
+                Walk(root, category, root.name, 0, resolveRoot);
             }
 
             _discovered = true;
             Diagnostics.Trace(() => $"layout: discovered {_found.Count} adjustable elements");
         }
 
-        private static void Walk(Transform parent, string category, string pathSoFar, int depth)
+        private static void Walk(Transform parent, string category, string pathSoFar, int depth, Func<Transform> rootResolver)
         {
             if (depth > MaxDepth) return;
 
@@ -227,7 +227,9 @@ namespace BarrkUI.Layout
                 // reloads, so the resolver re-walks from the live root by path instead. Cheap: it runs once
                 // per element and is then cached by LayoutEngine until Unity reports it destroyed.
                 string localPath = path.Substring(path.IndexOf('/') + 1);
-                Func<Transform> rootResolver = RootResolverFor(category);
+                // rootResolver is the resolver of the root this walk started from. It used to be looked up by
+                // category and returned the FIRST root of that category, so anything under the second or later
+                // root of a shared category ("Messages", "Menus") was searched for under the wrong root.
 
                 _found.Add(new LayoutTarget
                 {
@@ -244,7 +246,7 @@ namespace BarrkUI.Layout
                     }
                 });
 
-                Walk(child, category, path, depth + 1);
+                Walk(child, category, path, depth + 1, rootResolver);
             }
         }
 
@@ -268,15 +270,6 @@ namespace BarrkUI.Layout
             }
 
             return false;
-        }
-
-        private static Func<Transform> RootResolverFor(string category)
-        {
-            foreach ((string cat, Func<Transform> resolver) in Roots)
-            {
-                if (cat == category) return resolver;
-            }
-            return () => null;
         }
     }
 }

@@ -6,24 +6,30 @@ using UnityEngine.UI;
 namespace BarrkUI.HallOfArms
 {
     // One page at a time over the figure in the doorway: Stats, Wardrobe, Loadouts. Its rune stone opens it, the same stone (or the
-    // close mark) shuts it. A page is built when it opens and refreshed every frame the panel is drawn.
+    // close mark) shuts it. A page is built when it opens and refreshed every frame the panel is drawn. The Compact arrangement has
+    // no figure: there the page opens in a box of the same size hanging off the panel (HallOfArmsPanel.OpenPageHost).
     internal static class HallPage
     {
         private static string _id;
         private static RectTransform _root;
         private static Action _refresh;
 
+        // The language the open page's words were built in (9L). A page is built when it opens, and its rows and buttons are text built
+        // once, so a language change closes it (Refresh): the player opens it again and it is built in the new language.
+        private static string _language;
+
         public static bool IsOpen(string id) => _id == id && _root != null;
 
-        // The page's body to fill, or null when this call closed it (it was open) or there is nowhere to open it.
+        // The page's body to fill, or null when this call closed it (it was open) or there is nowhere to open it. The title comes in
+        // already in the player's language.
         public static RectTransform Open(string id, string title, Action refresh)
         {
             if (IsOpen(id)) { Close(); return null; }
             Close();
-            RectTransform host = HallOfArmsPanel.PageHost;
+            RectTransform host = HallOfArmsPanel.OpenPageHost();
             if (host == null)
             {
-                Player.m_localPlayer?.Message(MessageHud.MessageType.Center, "Open your inventory or the Hall of Arms (P) first");
+                Player.m_localPlayer?.Message(MessageHud.MessageType.Center, VosText.L("vos_hall_msg_open_first", HallOfArmsWindow.KeyName()));
                 return null;
             }
 
@@ -37,7 +43,9 @@ namespace BarrkUI.HallOfArms
 
             TextMeshProUGUI t = Text(_root, 16f, 12f, -64f, 26f, 19f, TextAlignmentOptions.Left, Ink(true), title.ToUpperInvariant());
             t.characterSpacing = 6f;
-            Button(_root, -46f, 10f, 30f, 26f, "x", Close);
+            // The close mark is a glyph, not a word: "x" in every language. It gets the game's own tooltip, as the panel's other controls do.
+            Button x = Button(_root, -46f, 10f, 30f, 26f, "x", Close);
+            HallOfArmsPanel.Tooltip(x.gameObject, VosText.L("vos_hall_page_close"), VosText.L("vos_hall_page_close_tip"));
 
             RectTransform body = Rect("VikingOS page body", _root);
             Stretch(body, 0f);
@@ -46,6 +54,7 @@ namespace BarrkUI.HallOfArms
 
             _id = id;
             _refresh = refresh;
+            _language = VosText.Language;
             Refresh();
             return body;
         }
@@ -61,6 +70,7 @@ namespace BarrkUI.HallOfArms
         public static void Refresh()
         {
             if (_root == null) { _id = null; return; }
+            if (_language != VosText.Language) { Close(); return; }   // built in another language: closed, to be opened again in this one
             try { _refresh?.Invoke(); }
             catch (Exception ex) { Plugin.Log.LogError($"Hall of Arms: the {_id} page failed (closed). " + ex); Close(); }
         }
@@ -140,9 +150,22 @@ namespace BarrkUI.HallOfArms
             return icon;
         }
 
-        public static Button Button(Transform parent, float x, float y, float w, float h, string label, Action onClick)
+        // A text that must stay inside the box it was given (9L: German and Russian run about 30% longer than English). It is the
+        // size it was made at while it fits, and shrinks to min only when it does not; wrap says whether a long line may break (a
+        // paragraph) or must shrink to stay on one line (a label, a button).
+        public static void Fit(TextMeshProUGUI t, bool wrap, float min = 9f)
         {
-            RectTransform rt = Rect("VikingOS button " + label, parent);
+            t.enableAutoSizing = true;
+            t.fontSizeMax = t.fontSize;
+            t.fontSizeMin = Mathf.Min(min, t.fontSize);
+            t.textWrappingMode = wrap ? TextWrappingModes.Normal : TextWrappingModes.NoWrap;
+        }
+
+        // name is the English word the object is called by (the layout engine and the test driver find it by that); label is what
+        // the player reads and is in their language. With no name, the object is named after its label.
+        public static Button Button(Transform parent, float x, float y, float w, float h, string label, Action onClick, string name = null)
+        {
+            RectTransform rt = Rect("VikingOS button " + (name ?? label), parent);
             Place(rt, x, y, w, h);
             Image bg = rt.gameObject.AddComponent<Image>();
             bg.sprite = HallOfArmsPanel.Leather ? null : NorseArt.Socket();
@@ -152,7 +175,7 @@ namespace BarrkUI.HallOfArms
             b.targetGraphic = bg;
             b.onClick.AddListener(() => onClick());
             TextMeshProUGUI t = Text(rt, 0f, 0f, w, h, Mathf.Min(14f, h * 0.55f), TextAlignmentOptions.Center, HallOfArmsPanel.Leather ? new Color(0.95f, 0.9f, 0.78f) : NorseArt.Bone, label);
-            t.textWrappingMode = TextWrappingModes.NoWrap;
+            Fit(t, wrap: false, min: 8f);   // the word shrinks to its button in a longer language
             return b;
         }
     }

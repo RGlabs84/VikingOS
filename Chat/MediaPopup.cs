@@ -59,8 +59,10 @@ namespace BarrkUI.ChatOverhaul
             }
             else
             {
-                message = asset.State == GifAssetState.Failed ? "GIF unavailable" : "loading...";
-                w = GiltFrameTheme.S(150f);
+                message = VosText.L(asset.State == GifAssetState.Failed ? "vos_chat_media_unavailable" : "vos_chat_media_loading");
+
+                // 9L: the box is as wide as its words need (a longer language), never narrower than it was.
+                w = Mathf.Max(GiltFrameTheme.S(150f), GiltFrameTheme.Note.CalcSize(new GUIContent(message)).x + 12f);
                 h = GiltFrameTheme.S(34f);
             }
 
@@ -97,10 +99,121 @@ namespace BarrkUI.ChatOverhaul
 
             if (creditH > 0f)
             {
-                GiltFrameTheme.DrawShadowed(new Rect(outer.x + Pad, outer.yMax - creditH - 2f, w, creditH), "via " + asset.Credit, GiltFrameTheme.Note);
+                ChatUi.FitShadowed(new Rect(outer.x + Pad, outer.yMax - creditH - 2f, w, creditH), VosText.L("vos_chat_media_via", asset.Credit), GiltFrameTheme.Note);
             }
 
             return outer;
         }
+    }
+
+    // The small things the chat's hand-drawn panels (the pickers, the button strip, the hover cards) all need, kept in one
+    // place so each does it the same way: a tooltip at the cursor, a close button, an Esc hint, and text that shrinks to fit
+    // its box. They are here, with the other hover-card drawing, rather than copied into every picker: menus schema v2 (rule 7,
+    // tooltips) and 9L (rule 8, room for longer languages) asked the same of all of them.
+    internal static class ChatUi
+    {
+        private static GUIStyle _tip;
+        private static GUIStyle _tipSource;
+        private static Texture2D _tipBackground;
+
+        /// <summary>Rule 7 for a panel that is not a GUI.Window (a picker, the button strip): the tooltip of the control under the
+        /// pointer, drawn at the cursor, wrapped, kept inside <paramref name="clampTo"/> and flipped above the cursor when there is no
+        /// room below. Call it LAST in the panel's draw: GUI.tooltip is only filled in once the hovered control has drawn. Nothing is
+        /// drawn unless the pointer is inside <paramref name="hoverRegion"/>, so a tip left over from another panel can never show
+        /// here. (The same dozen lines as VosWindow.DrawFloatingTooltip, which belongs to a window and cannot be shared.)</summary>
+        public static void DrawTip(Rect hoverRegion, Rect clampTo)
+        {
+            Event e = Event.current;
+            if (e == null || e.type != EventType.Repaint) return;
+
+            string tip = GUI.tooltip;
+            if (string.IsNullOrEmpty(tip)) return;
+
+            Vector2 mouse = e.mousePosition;
+            if (!hoverRegion.Contains(mouse)) return;
+
+            GUIStyle style = TipStyle();
+            var content = new GUIContent(tip);
+            float width = Mathf.Min(GiltFrameTheme.S(300f), Mathf.Max(80f, clampTo.width - 24f));
+            float height = style.CalcHeight(content, width);
+
+            var box = new Rect(mouse.x + 16f, mouse.y + 24f, width, height);
+            if (box.xMax > clampTo.xMax - 8f) box.x = Mathf.Max(clampTo.x + 8f, clampTo.xMax - 8f - width);
+            if (box.yMax > clampTo.yMax - 8f) box.y = mouse.y - height - 10f;
+            box.y = Mathf.Max(clampTo.y + 4f, box.y);
+
+            GUI.Label(box, content, style);
+        }
+
+        public static void DrawTip(Rect panel) => DrawTip(panel, panel);
+
+        private static GUIStyle TipStyle()
+        {
+            if (_tip != null && ReferenceEquals(_tipSource, GiltFrameTheme.Note)) return _tip;
+
+            if (_tipBackground == null)
+            {
+                _tipBackground = new Texture2D(1, 1) { hideFlags = HideFlags.HideAndDontSave };
+                _tipBackground.SetPixel(0, 0, new Color(0.10f, 0.08f, 0.05f, 0.97f));
+                _tipBackground.Apply();
+            }
+
+            _tipSource = GiltFrameTheme.Note;
+            _tip = new GUIStyle(GiltFrameTheme.Note) { wordWrap = true, padding = new RectOffset(9, 9, 7, 7) };
+            _tip.normal.background = _tipBackground;
+            _tip.normal.textColor = new Color(0.92f, 0.87f, 0.74f, 1f);
+            return _tip;
+        }
+
+        /// <summary>A button whose words always fit it: when the label is wider than the button (a longer language, a narrow screen)
+        /// the text is drawn a little smaller instead of being cut off. The shared style is put back before this returns.</summary>
+        public static bool FitButton(Rect r, string text, string tip, GUIStyle style)
+        {
+            var content = new GUIContent(text, tip);
+            int size = style.fontSize;
+            float need = style.CalcSize(content).x;
+            if (need > r.width && r.width > 0f && size > 8) style.fontSize = Mathf.Max(8, Mathf.FloorToInt(size * r.width / need));
+
+            try { return GUI.Button(r, content, style); }
+            finally { style.fontSize = size; }
+        }
+
+        /// <summary>GiltFrameTheme.DrawShadowed on ONE line that fits <paramref name="r"/>: a label in a fixed box that is too wide
+        /// for it is drawn smaller (never below 8 pt) instead of being clipped. The shared style is put back afterwards.</summary>
+        public static void FitShadowed(Rect r, string text, GUIStyle style)
+        {
+            if (style == null || string.IsNullOrEmpty(text)) return;
+
+            int size = style.fontSize;
+            bool wrap = style.wordWrap;
+            float need = style.CalcSize(new GUIContent(text)).x;
+            if (need > r.width && r.width > 0f && size > 8) style.fontSize = Mathf.Max(8, Mathf.FloorToInt(size * r.width / need));
+            style.wordWrap = false;
+
+            try { GiltFrameTheme.DrawShadowed(r, text, style); }
+            finally { style.fontSize = size; style.wordWrap = wrap; }
+        }
+
+        /// <summary>A word-wrapped paragraph in a fixed box: shrunk (never below 9 pt) until it fits the box's height.</summary>
+        public static void FitBlock(Rect r, string text, GUIStyle wrapped)
+        {
+            var content = new GUIContent(text);
+            int size = wrapped.fontSize;
+
+            try
+            {
+                for (int s = size; s > 9 && wrapped.CalcHeight(content, r.width) > r.height; s--) wrapped.fontSize = s - 1;
+                GUI.Label(r, content, wrapped);
+            }
+            finally { wrapped.fontSize = size; }
+        }
+
+        /// <summary>The picker's close button: the same small × in all three, with its tooltip.</summary>
+        public static bool CloseButton(Rect r) =>
+            GUI.Button(r, new GUIContent("×", VosText.L("vos_chat_picker_close_tip")), GiltFrameTheme.Button);
+
+        /// <summary>The one-line hint under a picker (menus schema v2 rule 6; Esc itself is the registry's).</summary>
+        public static void PickerFooter(Rect footerLine) =>
+            GUI.Label(footerLine, VosText.L("vos_chat_picker_footer"), GiltFrameTheme.Footer);
     }
 }

@@ -20,7 +20,7 @@ namespace BarrkUI
         // server on either side of that change do not recognise each other at all.
         public const string PluginGUID = "wubarrk.VikingOS";
         public const string PluginName = "VikingOS";
-        public const string PluginVersion = "0.11.0";
+        public const string PluginVersion = "0.11.4";
 
         private readonly Harmony _harmony = new Harmony(PluginGUID);
 
@@ -32,6 +32,10 @@ namespace BarrkUI
         {
             typeof(SessionState.LifecyclePatch),
             typeof(SharedUI.UIFocus.UIFocusPatch),
+
+            // 9L: VikingOS's words go into Valheim's dictionary after every Localization.SetupLanguage (Localization/VosLocalization.cs).
+            // On both halves: a headless server builds no Localization, so the patch simply never runs there.
+            typeof(VosLocalizationPatch),
             typeof(ChatOverhaul.ChatMessagePatch),
             typeof(ChatOverhaul.AlwaysShoutPatch),
             typeof(ChatOverhaul.ItemShareRpc.RegisterPatch),
@@ -84,7 +88,12 @@ namespace BarrkUI
             typeof(HallOfArms.ExtraUtility),
             typeof(HallOfArms.HallOfArmsPanel),
             typeof(HallOfArms.Wardrobe),
-            typeof(HallOfArms.QuickBar)
+            typeof(HallOfArms.QuickBar),
+
+            // Menus schema v2, the rules every VikingOS window shares (UI/VosWindows.cs): one Esc closes one window and not
+            // the pause menu as well (8b), and the mouse wheel does not zoom the camera while a window is open (8).
+            typeof(UI.VosWindows.MenuShowPatch),
+            typeof(UI.VosWindows.WheelPatch)
         };
 
         public static Plugin Instance;
@@ -106,6 +115,18 @@ namespace BarrkUI
             }
 
             Configuration.ConfigManager.Init(Config);
+
+            // 9L: reads the built-in languages and the player's override files once (harmless on a headless server). The game's
+            // Localization may already be built by now, before the SetupLanguage patch exists, so the words are put in here too.
+            VosLocalization.Setup();
+            try
+            {
+                if (RunMode.HasUI && Localization.instance != null) VosLocalization.Apply(Localization.instance, Localization.instance.GetSelectedLanguage());
+            }
+            catch (Exception ex)
+            {
+                Log.LogWarning("Localization: VikingOS's words were not added at start (they are added when the game sets its language). " + ex.Message);
+            }
 
             // A dedicated server runs the half of this mod that has nothing to do with drawing: it owns the
             // chat rules (which is why those settings are the synced ones) and it routes the item-link RPC.
@@ -167,6 +188,9 @@ namespace BarrkUI
 
             if (!RunMode.HasUI) return;
 
+            // Menus schema v2 rules 8, 8b, 9 and 10 for every VikingOS window, before any of them reads this frame's input.
+            UI.VosWindows.Tick();
+
             // OUTSIDE the chat gate, deliberately, and it is the only picker call that is. It exists to
             // notice that the emoji grid is holding the keyboard while drawing nothing, and every reason
             // that can happen is a reason its own drawing path stopped being reached - so policing it from
@@ -188,7 +212,6 @@ namespace BarrkUI
             // facade says and handles the journal key; the input claim is derived from what it left open, and raised here for the reason the
             // two above are.
             Quests.QuestWindows.Tick();
-            Quests.QuestWindows.PumpInputClaim();
 
             // Moongate pins discovery and registration for both map and minimap
             Skin.MoongatePins.Tick();
@@ -247,6 +270,10 @@ namespace BarrkUI
 
             UI.HudWidgets.Draw();
 
+            // The Hall of Arms pouch and quiver bars, dragged directly like the widgets above (through the layout engine's offset).
+            // After the widgets, so one lying over a bar takes the press; before the minimap, which the bars are drawn above.
+            HallOfArms.QuickBar.OnGUI();
+
             // The small minimap interactive layer: zoom buttons and direct dragging without F10
             Skin.MinimapSkin.OnGUI();
 
@@ -266,9 +293,9 @@ namespace BarrkUI
             Layout.LayoutEditor.Draw();
 
             // The one VikingOS window that lives at the MAIN MENU rather than in a world. It gates itself
-            // on FejdStartup, claims nothing from UIFocus (the menu's cursor is already free and there is
-            // no Player to guard), and stands down entirely unless a shipped layout (Wonderland, or VALtima
-            // Online for a profile with that mod) is pending.
+            // on FejdStartup and stands down entirely unless a shipped layout (Wonderland, or VALtima Online
+            // for a profile with that mod) is pending. Since 0.11.4 it is a modal VosWindow like the rest
+            // (UI/VosWindows.cs): the registry's rules find nothing to close it for at the main menu.
             UI.ShippedLayoutPrompt.Draw();
         }
 

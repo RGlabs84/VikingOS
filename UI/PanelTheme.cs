@@ -460,6 +460,11 @@ namespace BarrkUI.UI
             yield return AsRect(gui.m_skillsDialog);
             yield return AsRect(gui.m_variantDialog);
             yield return gui.m_trophiesPanel != null ? gui.m_trophiesPanel.transform as RectTransform : null;
+
+            // Achievements came with Valheim 1.0 and was never added here, so with it open ActiveOverlay answered "none" and the
+            // inventory's frames stayed drawn over it (IMGUI draws above every canvas): the 0.11.3 "inventory stays stuck open
+            // when opening achievements" report. The fifth dialog, treated like the other four.
+            yield return AsRect(gui.m_achievementsPanel);
         }
 
         private static RectTransform AsRect(Component component)

@@ -31,8 +31,8 @@ namespace BarrkUI.Layout
             resourceName: "BarrkUI.Presets.Wonderland.json",
             revision: 1,
             savedAs: "Previous",
-            question: "Keep your current layout, or try Wubarrk's Wonderland default layout?",
-            tryLabel: "Try Wonderland",
+            questionKey: "vos_layout_ask_wonderland",
+            tryKey: "vos_layout_try_wonderland",
             applicable: () => true,
             offered: () => ConfigManager.wonderlandOffered,
             extracted: () => ConfigManager.wonderlandExtracted);
@@ -46,8 +46,8 @@ namespace BarrkUI.Layout
             resourceName: "BarrkUI.Presets.VALtima Online.json",
             revision: 1,
             savedAs: "Before VALtima Online",
-            question: "Keep your current layout, or try the VALtima Online layout?",
-            tryLabel: "Try VALtima Online",
+            questionKey: "vos_layout_ask_valtima",
+            tryKey: "vos_layout_try_valtima",
             applicable: () => Chainloader.PluginInfos.ContainsKey(ValtimaGuid),
             offered: () => ConfigManager.valtimaOnlineOffered,
             extracted: () => ConfigManager.valtimaOnlineExtracted);
@@ -59,30 +59,33 @@ namespace BarrkUI.Layout
         private static readonly List<ShippedLayout> Deferred = new List<ShippedLayout>();
 
         private readonly string _resourceName;
+        private readonly string _questionKey, _tryKey;
         private readonly Func<bool> _applicable;
         private readonly Func<ConfigEntry<int>> _offered;
         private readonly Func<ConfigEntry<int>> _extracted;
         private bool? _available;
         private bool _extractGaveUp;
 
-        private ShippedLayout(string presetName, string resourceName, int revision, string savedAs, string question,
-            string tryLabel, Func<bool> applicable, Func<ConfigEntry<int>> offered, Func<ConfigEntry<int>> extracted)
+        private ShippedLayout(string presetName, string resourceName, int revision, string savedAs, string questionKey,
+            string tryKey, Func<bool> applicable, Func<ConfigEntry<int>> offered, Func<ConfigEntry<int>> extracted)
         {
             PresetName = presetName;
             _resourceName = resourceName;
             Revision = revision;
             SavedAs = savedAs;
-            Question = question;
-            TryLabel = tryLabel;
+            _questionKey = questionKey;
+            _tryKey = tryKey;
             _applicable = applicable;
             _offered = offered;
             _extracted = extracted;
         }
 
         public string PresetName { get; }
-        public string SavedAs { get; }      // the preset the screen is saved under before a Try
-        public string Question { get; }     // the prompt's first line, asked once per revision
-        public string TryLabel { get; }     // the button that applies this layout
+        public string SavedAs { get; }      // the preset the screen is saved under before a Try (a file name: data, never translated)
+
+        // Words, so they are asked for in the player's language each time rather than built once.
+        public string Question => VosText.L(_questionKey);     // the prompt's first line, asked once per revision
+        public string TryLabel => VosText.L(_tryKey);          // the button that applies this layout
 
         // Bumped when a NEW arrangement ships, so the refreshed file reaches players who took the old one - and so a player who
         // deliberately overwrote their copy keeps theirs until a new one genuinely ships.
@@ -180,11 +183,10 @@ namespace BarrkUI.Layout
             if (!LayoutDefaults.Settled && !LayoutDefaults.GaveUpThisSession)
             {
                 if (!Deferred.Contains(this)) Deferred.Add(this);
-                return $"The {PresetName} layout will be put in place when you enter your next world, once VikingOS has measured your screen. "
-                       + $"Your screen is saved as the \"{SavedAs}\" preset at that point.";
+                return VosText.L("vos_layout_try_deferred", PresetName, SavedAs);
             }
 
-            return ApplyNow();
+            return ApplyNow(false);
         }
 
         // Runs every frame once a world is running (LayoutEngine calls it). Applies whatever was tried before the first world.
@@ -200,7 +202,7 @@ namespace BarrkUI.Layout
             {
                 try
                 {
-                    Plugin.Log.LogInfo($"{layout.PresetName}: {layout.ApplyNow()}");
+                    Plugin.Log.LogInfo($"{layout.PresetName}: {layout.ApplyNow(true)}");
                 }
                 catch (Exception ex)
                 {
@@ -212,41 +214,48 @@ namespace BarrkUI.Layout
         // Saves the screen as it is, then loads this layout. The layout must be there to load before anything is saved, so a
         // missing file cannot replace the "before" preset, and a preset already holding the save's name is kept as a copy first.
         // The question counts as answered only once the layout is in place.
-        private string ApplyNow()
+        //
+        // The answer is read by the player (the prompt shows it) and, for a layout that waited for the first world, by the log:
+        // forLog asks for the English sentences, so the log stays English whatever language the player plays in.
+        private string ApplyNow(bool forLog)
         {
             try
             {
                 if (!LayoutPresets.Exists(PresetName))
                 {
-                    return $"The {PresetName} layout is not in your presets folder, so nothing was changed.";
+                    return Say(forLog, "vos_layout_try_missing", PresetName);
                 }
 
                 string kept = KeepExisting(SavedAs);
 
-                bool saved = LayoutPresets.Save(SavedAs, out string savedMessage);
+                bool saved = LayoutPresets.Save(SavedAs, out string savedMessage, english: true);   // only ever logged
                 if (!saved) Plugin.Log.LogWarning($"{PresetName}: could not save the \"{SavedAs}\" preset first. Reason: {savedMessage}");
 
-                if (!LayoutPresets.Load(PresetName, out string loadedMessage))
+                if (!LayoutPresets.Load(PresetName, out string loadedMessage, english: forLog))
                 {
-                    return $"That did not work, and nothing was changed: {loadedMessage}";
+                    return Say(forLog, "vos_layout_try_failed", loadedMessage);
                 }
 
                 // The layout's positions are already in the form this build writes, so the next pass must not convert them again.
                 LayoutDefaults.SettleForLayout();
                 MarkAnswered();
 
-                string message = $"The {PresetName} layout is in place - it will greet you in the next world you enter."
+                // Whole sentences, one after the other: each says one thing, and none is built from a half sentence.
+                string message = Say(forLog, "vos_layout_try_inplace", PresetName) + " "
                                  + (saved
-                                     ? $" The screen you had before is saved as the \"{SavedAs}\" preset."
-                                     : " (The screen you had before could not be saved as a preset, but layout.backup.json was written.)");
-                if (kept != null) message += $" An earlier preset called \"{SavedAs}\" is kept as \"{kept}\".";
+                                     ? Say(forLog, "vos_layout_try_saved", SavedAs)
+                                     : Say(forLog, "vos_layout_try_notsaved"));
+                if (kept != null) message += " " + Say(forLog, "vos_layout_try_kept", SavedAs, kept);
                 return message;
             }
             catch (Exception ex)
             {
-                return $"That did not work, and nothing was changed: {ex.Message}";
+                return Say(forLog, "vos_layout_try_failed", ex.Message);
             }
         }
+
+        private static string Say(bool english, string key, params object[] words) =>
+            english ? VosText.En(key, words) : VosText.L(key, words);
 
         // Moves a preset that already has this name to a timestamped copy, so a save cannot destroy it. Returns the copy's name,
         // or null when there was nothing to keep.

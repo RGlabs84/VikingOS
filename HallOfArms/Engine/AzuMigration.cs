@@ -71,8 +71,8 @@ namespace BarrkUI.HallOfArms
                 return true;
             }
 
-            // Gear to its home slot; a holder item (a spellbook) to its holder.
-            SlotDef home = SlotRegistry.HomeOf(item) ?? SlotRegistry.All.FirstOrDefault(d => d.Kind == SlotKind.Holder && SlotRegistry.CanHold(d, item));
+            // Gear to its home slot; a holder item (a spellbook, arrows) to a holder of its kind that is still empty.
+            SlotDef home = SlotRegistry.HomeOf(item) ?? ArmsEngine.HolderFor(inv, box, item, emptyOnly: true);
             if (home != null && FreeSlotCell(inv, box, home.Key, out target))
             {
                 where = home.Label;

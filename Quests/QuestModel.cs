@@ -7,8 +7,10 @@ using Newtonsoft.Json.Linq;
 namespace BarrkUI.Quests
 {
     // THE QUEST VIEW MODEL: what VALtimaOnline's facade (VALtimaOnline.ValtimaQuests, API version 1) says about the player's quests, as plain
-    // objects, and the text the windows print from them. No Unity and no BepInEx in this file, on purpose: it compiles on its own, so the
-    // parser is tested against the facade's pinned JSON outside the game (and again from the game, by vikingos_questcheck).
+    // objects, and the text the windows print from them. No Unity and no BepInEx in this file, on purpose: the parser is tested against the
+    // facade's pinned JSON outside the game (and again from the game, by vikingos_questcheck). Since 9L (0.11.4) QuestText's words go through
+    // VosText (Localization/VosLocalization.cs), so a standalone compile of this file needs VosText and its dictionaries beside it; the
+    // parser (QuestJson) still needs nothing.
     //
     // WHAT THE JSON IS. The facade hands VikingOS two strings, GetJournalJson() and GetDialogJson(). Their shapes are the peer's
     // (Quests/Core/Api/{JournalJson,DialogJson,ApiJson}.cs in the VALtimaOnline repo, design section 11.3); VikingOS reads them and never
@@ -501,28 +503,36 @@ namespace BarrkUI.Quests
         }
     }
 
-    // The words the windows print. Pure, so the same lines can be checked outside the game.
+    // The words the windows print. Pure apart from VosText, so the same lines can be checked outside the game: a quest's own text (titles,
+    // labels, item and skill names, a giver's lines) is the other mod's or an admin's and is shown as sent; only VikingOS's words around it
+    // are in the player's language (9L), and those are the keys below.
     internal static class QuestText
     {
+        // The offline self-test (QuestSelfTest) compares these lines with their English text whatever the game's language is: it sets this
+        // for the length of its run, on the one thread the game runs everything on.
+        internal static bool EnglishOnly;
+
+        // The key's words in the player's language (or in English, for the self-test). QuestTracker and QuestWindows use it too, so one switch covers all.
+        internal static string Say(string key, params object[] words) => EnglishOnly ? VosText.En(key, words) : VosText.L(key, words);
+
         // "1 h 5 min", "9 min 41 s", "30 s". Seconds only matter while a limit is short.
         public static string Duration(int seconds)
         {
             if (seconds < 0) seconds = 0;
-            CultureInfo ci = CultureInfo.InvariantCulture;
 
             if (seconds >= 3600)
             {
                 int h = seconds / 3600, m = seconds % 3600 / 60;
-                return m == 0 ? h.ToString(ci) + " h" : h.ToString(ci) + " h " + m.ToString(ci) + " min";
+                return m == 0 ? Say("vos_quest_dur_h", h) : Say("vos_quest_dur_h_min", h, m);
             }
 
-            if (seconds >= 600) return (seconds / 60).ToString(ci) + " min";
+            if (seconds >= 600) return Say("vos_quest_dur_min", seconds / 60);
             if (seconds >= 60)
             {
                 int s = seconds % 60;
-                return s == 0 ? (seconds / 60).ToString(ci) + " min" : (seconds / 60).ToString(ci) + " min " + s.ToString(ci) + " s";
+                return s == 0 ? Say("vos_quest_dur_min", seconds / 60) : Say("vos_quest_dur_min_s", seconds / 60, s);
             }
-            return seconds.ToString(ci) + " s";
+            return Say("vos_quest_dur_s", seconds);
         }
 
         // One reward as a phrase. A kind this build has never heard of reads as "something": the facade promises it arrives with nothing but
@@ -536,11 +546,11 @@ namespace BarrkUI.Quests
             {
                 case "item":
                     string name = r.Label.Length > 0 ? r.Label : r.Prefab;
-                    text = name.Length == 0 ? "an item" : r.Count.ToString(CultureInfo.InvariantCulture) + " " + name;
+                    text = name.Length == 0 ? Say("vos_quest_reward_an_item") : Say("vos_quest_reward_item", r.Count, name);
                     break;
                 case "skill_xp":
                     string skill = r.Label.Length > 0 ? r.Label : r.Skill;
-                    text = skill.Length == 0 ? "experience" : skill + " experience";
+                    text = skill.Length == 0 ? Say("vos_quest_reward_xp") : Say("vos_quest_reward_skill_xp", skill);
                     break;
                 case "flag":
                 case "key":
@@ -549,17 +559,17 @@ namespace BarrkUI.Quests
                     text = r.Label.Length > 0 ? r.Label : r.Kind;
                     break;
                 case "random":
-                    text = r.Options.Count == 0 ? "a surprise" : "one of " + Join(r.Options, " / ");
+                    text = r.Options.Count == 0 ? Say("vos_quest_reward_surprise") : Say("vos_quest_reward_random", Join(r.Options, " / "));
                     break;
                 case "choose":
-                    text = r.Options.Count == 0 ? "a choice" : "your choice of " + Join(r.Options, " / ");
+                    text = r.Options.Count == 0 ? Say("vos_quest_reward_choice") : Say("vos_quest_reward_choose", Join(r.Options, " / "));
                     break;
                 default:
-                    text = "something";
+                    text = Say("vos_quest_reward_something");
                     break;
             }
 
-            return r.Chance < 100 ? text + " (" + r.Chance.ToString(CultureInfo.InvariantCulture) + "%)" : text;
+            return r.Chance < 100 ? Say("vos_quest_reward_chance", text, r.Chance) : text;
         }
 
         private static string Join(List<QuestReward> list, string separator)
@@ -605,7 +615,7 @@ namespace BarrkUI.Quests
         // "Quest by Nomadicwar"
         public static string Credit(string credit)
         {
-            return string.IsNullOrEmpty(credit) ? "" : "Quest by " + credit;
+            return string.IsNullOrEmpty(credit) ? "" : Say("vos_quest_credit", credit);
         }
     }
 }

@@ -18,6 +18,11 @@ namespace BarrkUI.Skin
         private const string SitesFileName = "sites.json";
         private const string MoongateLocationName = "VALtima_Moongate";
 
+        // The name of a pin that has no name of its own, as a TOKEN: the map writes a pin's name through Localization.Localize when it
+        // draws it (Minimap.PinNameData), so the word follows the player's language, including a change made while the map is up.
+        // The token is also the pin's identity here (the duplicate check below), so it never depends on the language.
+        private const string DefaultPinName = "$vos_hud_pin_moongate";
+
         private static readonly List<Minimap.PinData> _registeredPins = new List<Minimap.PinData>();
         private static readonly HashSet<string> _pinnedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private static float _nextCheck;
@@ -93,7 +98,7 @@ namespace BarrkUI.Skin
                             if (!string.Equals(kind, "Moongate", StringComparison.OrdinalIgnoreCase)) continue;
 
                             string name = (string)o["Name"] ?? "";
-                            if (string.IsNullOrEmpty(name)) name = "Moongate";
+                            if (string.IsNullOrEmpty(name)) name = DefaultPinName;   // a name from sites.json is data and is shown as written
 
                             if (!float.TryParse((string)o["worldX"], NumberStyles.Float, CultureInfo.InvariantCulture, out float x)
                                 || !float.TryParse((string)o["worldZ"], NumberStyles.Float, CultureInfo.InvariantCulture, out float z))
@@ -133,8 +138,7 @@ namespace BarrkUI.Skin
                 if (string.Equals(locName, MoongateLocationName, StringComparison.OrdinalIgnoreCase)
                     || locName.IndexOf("moongate", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
-                    string pinName = "Moongate";
-                    AddMoongatePin(map, pinName, inst.m_position);
+                    AddMoongatePin(map, DefaultPinName, inst.m_position);
                 }
             }
         }

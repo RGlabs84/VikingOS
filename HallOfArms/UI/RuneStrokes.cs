@@ -6,7 +6,8 @@ namespace BarrkUI.HallOfArms
     // into wood and stone with straight strokes, which is why they need no font: NorseArt rasterises these. Pure data.
     //
     // Elder Futhark for the sockets (the rune chosen for each slot's meaning: ᛒ for the mail shirt, ᛏ Tyr on the sword hand, ᚠ wealth
-    // for the treasure-finding Wishbone, ᛋ the sun through the mist, ᚨ Odin for a spellbook) and Younger Futhark for the title,
+    // for the treasure-finding Wishbone, ᛋ the sun through the mist, ᚦ the thorn for the arrows, ᚨ Odin for a spellbook) and Younger
+    // Futhark for the title,
     // "ᚼᛅᛚᛚ ᚢᚠ ᛅᚱᛘᛋ" (Hall of Arms).
     internal static class RuneStrokes
     {
@@ -30,6 +31,7 @@ namespace BarrkUI.HallOfArms
             ['ᛊ'] = new[] { new[] { .66f, 0f, .3f, .42f, .7f, .58f, .34f, 1f } },
             ['ᚨ'] = new[] { new[] { .3f, 0f, .3f, 1f }, new[] { .3f, .04f, .74f, .34f }, new[] { .3f, .3f, .74f, .6f } },
             ['ᚹ'] = new[] { new[] { .3f, 0f, .3f, 1f }, new[] { .3f, 0f, .72f, .26f, .3f, .52f } },
+            ['ᚦ'] = new[] { new[] { .32f, 0f, .32f, 1f }, new[] { .32f, .26f, .72f, .5f, .32f, .74f } },
             // Younger Futhark, for the title
             ['ᚼ'] = new[] { new[] { .5f, 0f, .5f, 1f }, new[] { .2f, .25f, .8f, .75f }, new[] { .8f, .25f, .2f, .75f } },
             ['ᛅ'] = new[] { new[] { .5f, 0f, .5f, 1f }, new[] { .22f, .62f, .78f, .34f } },

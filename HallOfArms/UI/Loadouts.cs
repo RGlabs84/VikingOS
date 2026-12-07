@@ -15,6 +15,15 @@ namespace BarrkUI.HallOfArms
         private const string Key = "VikingOS.Loadouts";
         private static readonly string[] Names = { "Raid", "Hunt", "Forge", "Voyage", "Feast" };
 
+        // The same five sets' names as a player reads them (9L), one key each, in the order of Names. Names itself stays as it is:
+        // it is the English id (and readme_gen.py counts the sets from it).
+        private static readonly string[] NameKeys =
+        {
+            "vos_hall_loadout_raid", "vos_hall_loadout_hunt", "vos_hall_loadout_forge", "vos_hall_loadout_voyage", "vos_hall_loadout_feast"
+        };
+
+        private static string SetName(int index) => VosText.L(NameKeys[index]);
+
         // One remembered item: enough to find the same one again (prefab, quality, variant, who made it).
         private struct Remembered
         {
@@ -53,19 +62,21 @@ namespace BarrkUI.HallOfArms
 
         public static void Toggle()
         {
-            RectTransform body = HallPage.Open("loadouts", "Loadouts", Refresh);
+            RectTransform body = HallPage.Open("loadouts", VosText.L("vos_hall_page_loadouts"), Refresh);
             if (body == null) return;
-            HallPage.Text(body, 0f, 0f, -0f, 36f, 13f, TextAlignmentOptions.TopLeft, HallPage.Ink(false),
-                "Keep what you wear as a set. Wear puts it back on from your inventory.");
+            HallPage.Fit(HallPage.Text(body, 0f, 0f, -0f, 36f, 13f, TextAlignmentOptions.TopLeft, HallPage.Ink(false),
+                VosText.L("vos_hall_loadouts_intro")), wrap: true);
             for (int i = 0; i < Names.Length; i++)
             {
                 int index = i;
                 float y = 40f + i * 60f;
-                HallPage.Text(body, 0f, y, 120f, 22f, 17f, TextAlignmentOptions.Left, HallPage.Ink(true), Names[i]);
+                HallPage.Fit(HallPage.Text(body, 0f, y, 120f, 22f, 17f, TextAlignmentOptions.Left, HallPage.Ink(true), SetName(i)), wrap: false);
                 _summaries[i] = HallPage.Text(body, 0f, y + 22f, -0f, 16f, 12f, TextAlignmentOptions.Left, HallPage.Ink(false), "");
-                HallPage.Button(body, -168f, y + 2f, 50f, 24f, "Keep", () => Keep(index));
-                HallPage.Button(body, -114f, y + 2f, 50f, 24f, "Wear", () => Wear(index));
-                HallPage.Button(body, -60f, y + 2f, 44f, 24f, "Clear", () => Save(index, null));
+                HallPage.Fit(_summaries[i], wrap: false);
+                // The object names stay the English words (the last argument); the buttons read in the player's language.
+                HallPage.Button(body, -168f, y + 2f, 50f, 24f, VosText.L("vos_hall_loadouts_keep"), () => Keep(index), "Keep");
+                HallPage.Button(body, -114f, y + 2f, 50f, 24f, VosText.L("vos_hall_loadouts_wear"), () => Wear(index), "Wear");
+                HallPage.Button(body, -60f, y + 2f, 44f, 24f, VosText.L("vos_hall_clear"), () => Save(index, null), "Clear");
             }
             Refresh();
         }
@@ -77,7 +88,8 @@ namespace BarrkUI.HallOfArms
             {
                 if (_summaries[i] == null) continue;
                 Dictionary<string, Remembered> set = sets[i];
-                _summaries[i].text = set == null || set.Count == 0 ? "empty" : $"{set.Count} item(s)";
+                string summary = set == null || set.Count == 0 ? VosText.L("vos_hall_loadouts_empty") : VosText.Count("vos_hall_loadouts_items", set.Count);
+                if (_summaries[i].text != summary) _summaries[i].text = summary;   // auto-sized to its line: only touched when the words change
             }
         }
 
@@ -98,7 +110,7 @@ namespace BarrkUI.HallOfArms
                 set[def.Key] = new Remembered { Prefab = item.m_dropPrefab.name, Quality = item.m_quality, Variant = item.m_variant, Crafter = item.m_crafterID };
             }
             Save(index, set);
-            p.Message(MessageHud.MessageType.TopLeft, $"{Names[index]}: kept {set.Count} item(s)");
+            p.Message(MessageHud.MessageType.TopLeft, VosText.Count("vos_hall_loadouts_kept", set.Count, SetName(index)));
         }
 
         private static void Wear(int index)
@@ -106,7 +118,7 @@ namespace BarrkUI.HallOfArms
             Player p = Player.m_localPlayer;
             if (p == null || ArmsEngine.PlayerBox == null) return;
             Dictionary<string, Remembered> set = Load(p)[index];
-            if (set == null || set.Count == 0) { p.Message(MessageHud.MessageType.Center, $"{Names[index]} is empty"); return; }
+            if (set == null || set.Count == 0) { p.Message(MessageHud.MessageType.Center, VosText.L("vos_hall_loadouts_isempty", SetName(index))); return; }
 
             Inventory inv = p.GetInventory();
             var used = new HashSet<ItemDrop.ItemData>();
@@ -133,8 +145,11 @@ namespace BarrkUI.HallOfArms
                 else if (ArmsEngine.PlaceInSlot(inv, best, def.Key)) moved++;
             }
             ArmsEngine.MarkDirty();
-            string text = $"{Names[index]}: {moved} item(s) put on";
-            if (missing.Count > 0) text += $", {missing.Count} not found ({string.Join(", ", missing.Take(4).Select(Pretty))}{(missing.Count > 4 ? "..." : "")})";
+            // One whole sentence either way (a language orders the words itself): the item names are localized and put in as a list word.
+            string text = missing.Count > 0
+                ? VosText.L("vos_hall_loadouts_worn_missing", moved, missing.Count, SetName(index),
+                    string.Join(", ", missing.Take(4).Select(Pretty)) + (missing.Count > 4 ? "..." : ""))
+                : VosText.Count("vos_hall_loadouts_worn", moved, SetName(index));
             p.Message(MessageHud.MessageType.TopLeft, text);
         }
 

@@ -36,3 +36,6 @@ HELPER/
 
 # Unpacked release packages (each holds a built DLL); the zips beside them are already ignored.
 HexiumDist/*-hexium/
+
+# Python bytecode from the README generator.
+__pycache__/

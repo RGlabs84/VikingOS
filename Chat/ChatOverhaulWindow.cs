@@ -134,7 +134,8 @@ namespace BarrkUI.ChatOverhaul
         private static bool _movingChat;
         private static Vector2 _moveLastMouse;
 
-        private const string MoveHint = "Drag the gold frame to move\nMouse wheel here to scale";
+        // 9L: looked up each draw, so it follows a change of language.
+        private static string MoveHint => VosText.L("vos_chat_move_hint");
 
         private static float _hintHeight;
 
@@ -503,6 +504,10 @@ namespace BarrkUI.ChatOverhaul
         {
             try
             {
+                // The player list's watchdog rides here, outside the chat gate: it is the one picker Plugin.Update does not
+                // police itself, and the registry holds the cursor for it while it is open (see PlayerPicker.Watchdog).
+                PlayerPicker.Watchdog();
+
                 if (!SessionState.IsLive || !ChatFeatures.Enabled)
                 {
                     UIFocus.SetBlocksGameInput(WindowId, false);
@@ -644,23 +649,65 @@ namespace BarrkUI.ChatOverhaul
         // taken, because a bar that resized when a toggle went on would move the buttons under the cursor.
         // The name-carrying labels (reply target, trade partner) are deliberately absent: they are
         // unbounded, so they are ellipsised to fit their button at draw time instead of driving the width.
-        private static float MinHorizontalStripWidth
-        {
-            get
-            {
-                float unit = Mathf.Max(
-                    Mathf.Max(LabelW(GiltFrameTheme.Primary, "Shout: ON"), LabelW(GiltFrameTheme.Button, "Shout: OFF")),
-                    Mathf.Max(
-                        Mathf.Max(LabelW(GiltFrameTheme.Primary, "☺ Emoji: shown"), LabelW(GiltFrameTheme.Button, "☺ Emoji")),
-                        Mathf.Max(
-                            Mathf.Max(LabelW(GiltFrameTheme.Primary, "GIF: shown"), LabelW(GiltFrameTheme.Button, "GIF")),
-                            Mathf.Max(LabelW(GiltFrameTheme.Button, "Whisper"),
-                                Mathf.Max(LabelW(GiltFrameTheme.Button, "↩ Reply") / ReplyShare,
-                                    LabelW(GiltFrameTheme.Button, "⇄ Trade"))))));
+        //
+        // 9L (0.11.4): the labels are the PLAYER'S-LANGUAGE words (German and Russian run about 30% longer), so the bar is
+        // as wide as the longest of them needs, and measured again whenever the language or a style changes (StripUnit).
+        // A bar that would be wider than the screen - a long language on a small window - wraps to TWO ROWS instead
+        // (see _stripTwoRows below), and a button whose words still do not fit its share draws them smaller (ChatUi.FitButton)
+        // rather than cut off. So the bar can never be wider than the screen.
+        private static float MinHorizontalStripWidth =>
+            GiltFrameTheme.S(HStripPad) * 2f + GiltFrameTheme.S(HStripGrip)
+            + GiltFrameTheme.S(HStripGap) * 6f + StripUnit() * HStripShares;
 
-                return GiltFrameTheme.S(HStripPad) * 2f + GiltFrameTheme.S(HStripGrip)
-                       + GiltFrameTheme.S(HStripGap) * 6f + unit * HStripShares;
+        // The wrapped form: Shout, Emoji and GIF on the first row beside the grip, Whisper, Reply and Trade on the second,
+        // so the widest row holds three shares instead of five and three quarters.
+        private static float MinTwoRowStripWidth =>
+            GiltFrameTheme.S(HStripPad) * 2f + GiltFrameTheme.S(HStripGrip)
+            + GiltFrameTheme.S(HStripGap) * 3f + StripUnit() * 3f;
+
+        private static float TwoRowStripHeight =>
+            GiltFrameTheme.S(28f) * 2f + GiltFrameTheme.S(HStripGap) + GiltFrameTheme.S(14f);
+
+        // Set by DrawDocked each pass, read by DrawHorizontalStrip: this pass the bar is drawn in two rows.
+        private static bool _stripTwoRows;
+
+        // The width of the widest label one button can wear, in the player's language - cached, because the answer only
+        // changes with the language or with the theme's styles (a text-size change rebuilds them as new objects, and a font
+        // size change shows in fontSize), and measuring fourteen strings every pass is waste.
+        private static float _unitWidth = -1f;
+        private static string _unitLanguage;
+        private static GUIStyle _unitButton, _unitPrimary;
+        private static int _unitButtonSize, _unitPrimarySize;
+
+        private static float StripUnit()
+        {
+            GUIStyle button = GiltFrameTheme.Button;
+            GUIStyle primary = GiltFrameTheme.Primary;
+
+            if (_unitWidth >= 0f && _unitLanguage == VosText.Language
+                && ReferenceEquals(_unitButton, button) && ReferenceEquals(_unitPrimary, primary)
+                && _unitButtonSize == button.fontSize && _unitPrimarySize == primary.fontSize)
+            {
+                return _unitWidth;
             }
+
+            _unitLanguage = VosText.Language;
+            _unitButton = button;
+            _unitPrimary = primary;
+            _unitButtonSize = button.fontSize;
+            _unitPrimarySize = primary.fontSize;
+
+            _unitWidth = Mathf.Max(
+                Mathf.Max(LabelW(primary, VosText.L("vos_chat_shout_on")), LabelW(button, VosText.L("vos_chat_shout_off"))),
+                Mathf.Max(
+                    Mathf.Max(LabelW(primary, VosText.L("vos_chat_emoji_shown")), LabelW(button, VosText.L("vos_chat_emoji"))),
+                    Mathf.Max(
+                        Mathf.Max(LabelW(primary, VosText.L("vos_chat_gif_shown")), LabelW(button, VosText.L("vos_chat_gif"))),
+                        Mathf.Max(LabelW(button, VosText.L("vos_chat_whisper")),
+                            Mathf.Max(LabelW(button, VosText.L("vos_chat_reply")) / ReplyShare,
+                                LabelW(button, VosText.L("vos_chat_trade")))))));
+
+            return _unitWidth;
         }
 
         // CalcSize includes the style's own padding, so this is the whole truth about one label.
@@ -700,14 +747,22 @@ namespace BarrkUI.ChatOverhaul
 
                 if (Horizontal)
                 {
-                    float barH = HorizontalStripHeight;
+                    // 9L: a bar that needs more than the screen has (a long language, a small window) is drawn in two
+                    // rows - narrower and taller - instead of being squeezed or cut off. Decided from the measured
+                    // labels every pass, so it follows a change of language or of text size at once.
+                    float maxBarW = Screen.width - GiltFrameTheme.Band * 2f - 8f;
+                    _stripTwoRows = MinHorizontalStripWidth > maxBarW;
+
+                    float barH = _stripTwoRows ? TwoRowStripHeight : HorizontalStripHeight;
+                    float minBarW = _stripTwoRows ? MinTwoRowStripWidth : MinHorizontalStripWidth;
 
                     // THE BAR IS ALLOWED TO BE WIDER THAN THE CHAT BOX. It used to take the chat box's width
                     // and divide it, which means a narrow chat box does not produce narrow buttons, it
                     // produces buttons drawn past the edge - *"buttons are cut off"*. The bar now claims the
                     // width its own contents need and the shared frame wraps whichever is wider, so the
                     // buttons are always whole and the chat box keeps whatever width the player gave it.
-                    float barW = Mathf.Min(Mathf.Max(chat.width, MinHorizontalStripWidth), Screen.width - GiltFrameTheme.Band * 2f - 8f);
+                    // Never wider than the screen (maxBarW), whatever the language.
+                    float barW = Mathf.Min(Mathf.Max(chat.width, minBarW), maxBarW);
 
                     // ...whichever is wider, but not INDEFINITELY wider: a chat box narrower than its own
                     // button bar leaves a band of dead framed space beside the log - *"chat needs to widen
@@ -776,6 +831,7 @@ namespace BarrkUI.ChatOverhaul
             {
                 DrawHorizontalStrip();
                 PlayerPicker.Draw(_addonRect);
+                DrawStripTip();
                 return;
             }
 
@@ -783,18 +839,14 @@ namespace BarrkUI.ChatOverhaul
             float w = _addonRect.width - GiltFrameTheme.S(16f);
             float y = _addonRect.y + GiltFrameTheme.S(8f);
 
-            GiltFrameTheme.DrawShadowed(new Rect(x, y, w, GiltFrameTheme.S(22f)), "BARRKCHAT", GiltFrameTheme.Header);
+            ChatUi.FitShadowed(new Rect(x, y, w, GiltFrameTheme.S(22f)), VosText.L("vos_chat_strip_title"), GiltFrameTheme.Header);
             y += GiltFrameTheme.S(26f);
 
             float toggleH = GiltFrameTheme.S(28f);
             DrawShoutToggle(new Rect(x, y, w, toggleH));
             y += toggleH + GiltFrameTheme.S(6f);
 
-            bool open = EmojiPicker.BrowseOpen;
-            if (GUI.Button(new Rect(x, y, w, toggleH), open ? "☺ Emoji: shown" : "☺ Emoji", open ? GiltFrameTheme.Primary : GiltFrameTheme.Button))
-            {
-                EmojiPicker.ToggleBrowse();
-            }
+            DrawEmojiButton(new Rect(x, y, w, toggleH));
             y += toggleH + GiltFrameTheme.S(6f);
 
             DrawGifButton(new Rect(x, y, w, toggleH));
@@ -812,15 +864,25 @@ namespace BarrkUI.ChatOverhaul
             y = DrawWhisperButtons(x, y, w, toggleH);
             y = DrawTradeButton(x, y, w, toggleH);
 
-            _hintHeight = GiltFrameTheme.Note.CalcHeight(new GUIContent(MoveHint), w);
+            string hint = MoveHint;
+            _hintHeight = GiltFrameTheme.Note.CalcHeight(new GUIContent(hint), w);
 
             // Pinned to the BOTTOM of the strip rather than following the buttons. It is a legend, not a
             // control, and a legend that drifts up and down as buttons appear reads as another button.
             float hintY = Mathf.Max(y, _addonRect.yMax - GiltFrameTheme.S(8f) - _hintHeight);
-            GUI.Label(new Rect(x, hintY, w, _hintHeight), MoveHint, GiltFrameTheme.Note);
+            GUI.Label(new Rect(x, hintY, w, _hintHeight), hint, GiltFrameTheme.Note);
 
             // Drawn after the strip so it sits over it, and anchored to the strip's own rect.
             PlayerPicker.Draw(_addonRect);
+            DrawStripTip();
+        }
+
+        // The strip's tooltips (menus schema v2 rule 7, for a panel with no GUI.Window to draw them in): the tip of the
+        // button under the pointer, drawn at the cursor and clamped to the screen by the helper the pickers use. Only while
+        // the pointer is on the strip itself - a picker draws its own, and a tip can never show over the chat log.
+        private static void DrawStripTip()
+        {
+            ChatUi.DrawTip(_addonRect, new Rect(0f, 0f, Screen.width, Screen.height));
         }
 
         // ---- the horizontal bar -------------------------------------------------------------------------
@@ -845,7 +907,33 @@ namespace BarrkUI.ChatOverhaul
             float x = _addonRect.x + pad;
 
             DrawStripGrip(new Rect(x, y, gripW, h));
+            float left = x;
             x += gripW + gap;
+
+            // 9L: when the labels of the player's language need more than the screen has, the bar is two rows (see
+            // _stripTwoRows). Row one is the grip, Shout, Emoji and GIF; row two is Whisper, Reply and Trade, across the
+            // bar's full width (under the grip too). Same shares-not-measured-widths rule as below: the buttons stay put.
+            if (_stripTwoRows)
+            {
+                float unit1 = Mathf.Max(1f, (_addonRect.xMax - pad - x - gap * 2f) / 3f);
+
+                DrawShoutToggle(new Rect(x, y, unit1, h));
+                x += unit1 + gap;
+                DrawEmojiButton(new Rect(x, y, unit1, h));
+                x += unit1 + gap;
+                DrawGifButton(new Rect(x, y, unit1, h));
+
+                y += h + gap;
+                x = left;
+                float unit2 = Mathf.Max(1f, (_addonRect.xMax - pad - left - gap * 2f) / (2f + ReplyShare));
+
+                DrawWhisperBarButton(new Rect(x, y, unit2, h));
+                x += unit2 + gap;
+                DrawReplyBarButton(new Rect(x, y, unit2 * ReplyShare, h));
+                x += unit2 * ReplyShare + gap;
+                DrawTradeBarButton(new Rect(x, y, unit2, h));
+                return;
+            }
 
             // Reply rides at three quarters of a share: it is the narrowest label of the five and sits
             // beside the Whisper button that fills it.
@@ -864,46 +952,71 @@ namespace BarrkUI.ChatOverhaul
             DrawShoutToggle(new Rect(x, y, unit, h));
             x += unit + gap;
 
-            bool open = EmojiPicker.BrowseOpen;
-            if (GUI.Button(new Rect(x, y, unit, h), open ? "☺ Emoji: shown" : "☺ Emoji",
-                open ? GiltFrameTheme.Primary : GiltFrameTheme.Button))
-            {
-                EmojiPicker.ToggleBrowse();
-            }
+            DrawEmojiButton(new Rect(x, y, unit, h));
             x += unit + gap;
 
             DrawGifButton(new Rect(x, y, unit, h));
             x += unit + gap;
 
-            if (GUI.Button(new Rect(x, y, unit, h), "Whisper", GiltFrameTheme.Button))
-            {
-                PlayerPicker.Toggle("WHISPER TO", (name, uid) => PrefillInput($"/w {name} "));
-            }
+            DrawWhisperBarButton(new Rect(x, y, unit, h));
             x += unit + gap;
 
-            // Named target and the disabled state, both exactly as the column draws them - "Reply" alone
-            // asks the player to remember who last whispered them, which is the thing the button is for.
-            // The name is fitted to the BUTTON rather than to a character count: nine characters of "W"
-            // and nine of "i" are different widths, and only the style knows which this name is.
+            float replyW = unit * ReplyShare;
+            DrawReplyBarButton(new Rect(x, y, replyW, h));
+            x += replyW + gap;
+
+            DrawTradeBarButton(new Rect(x, y, unit, h));
+        }
+
+        // The bar's buttons, one method each so the one-row and two-row layouts draw exactly the same thing. Every label is
+        // the player's-language word; every button carries a tooltip (drawn by DrawStripTip); a label wider than its button is
+        // drawn smaller by ChatUi.FitButton rather than cut off.
+
+        private static void DrawEmojiButton(Rect r)
+        {
+            bool open = EmojiPicker.BrowseOpen;
+            if (ChatUi.FitButton(r, VosText.L(open ? "vos_chat_emoji_shown" : "vos_chat_emoji"), VosText.L("vos_chat_emoji_tip"),
+                open ? GiltFrameTheme.Primary : GiltFrameTheme.Button))
+            {
+                EmojiPicker.ToggleBrowse();
+            }
+        }
+
+        private static void DrawWhisperBarButton(Rect r)
+        {
+            if (ChatUi.FitButton(r, VosText.L("vos_chat_whisper"), VosText.L("vos_chat_whisper_tip"), GiltFrameTheme.Button))
+            {
+                PlayerPicker.Toggle("vos_chat_picker_whisper", (name, uid) => PrefillInput($"/w {name} "));
+            }
+        }
+
+        // Named target and the disabled state, both exactly as the column draws them - "Reply" alone
+        // asks the player to remember who last whispered them, which is the thing the button is for.
+        // The name is fitted to the BUTTON rather than to a character count: nine characters of "W"
+        // and nine of "i" are different widths, and only the style knows which this name is.
+        private static void DrawReplyBarButton(Rect r)
+        {
             bool canReply = WhisperRpc.CanReply;
             GUI.enabled = canReply;
-            float replyW = unit * ReplyShare;
-            if (GUI.Button(new Rect(x, y, replyW, h),
-                canReply ? FitLabel(GiltFrameTheme.Button, "↩ ", WhisperRpc.LastFromName, replyW) : "↩ Reply",
-                GiltFrameTheme.Button))
+            if (ChatUi.FitButton(r,
+                canReply ? FitLabel(GiltFrameTheme.Button, "↩ ", WhisperRpc.LastFromName, r.width) : VosText.L("vos_chat_reply"),
+                VosText.L("vos_chat_reply_tip"), GiltFrameTheme.Button))
             {
                 PrefillInput("/r ");
             }
             GUI.enabled = true;
-            x += replyW + gap;
+        }
 
+        private static void DrawTradeBarButton(Rect r)
+        {
             bool trading = Trading.TradeRpc.Busy;
             GUIStyle tradeStyle = trading ? GiltFrameTheme.Primary : GiltFrameTheme.Button;
-            if (GUI.Button(new Rect(x, y, unit, h),
-                trading ? FitLabel(tradeStyle, "⇄ ", Trading.TradeRpc.PartnerName, unit) : "⇄ Trade", tradeStyle))
+            if (ChatUi.FitButton(r,
+                trading ? FitLabel(tradeStyle, "⇄ ", Trading.TradeRpc.PartnerName, r.width) : VosText.L("vos_chat_trade"),
+                VosText.L(trading ? "vos_chat_trading_tip" : "vos_chat_trade_tip"), tradeStyle))
             {
                 if (trading) Trading.TradeWindow.BringToFront();
-                else PlayerPicker.Toggle("TRADE WITH", (name, uid) => Trading.TradeRpc.Invite(name, uid));
+                else PlayerPicker.Toggle("vos_chat_picker_trade", (name, uid) => Trading.TradeRpc.Invite(name, uid));
             }
         }
 
@@ -915,7 +1028,9 @@ namespace BarrkUI.ChatOverhaul
             bool open = GifPicker.IsOpen;
 
             GUI.enabled = allowed;
-            if (GUI.Button(r, open ? "GIF: shown" : "GIF", open ? GiltFrameTheme.Primary : GiltFrameTheme.Button))
+            if (ChatUi.FitButton(r, VosText.L(open ? "vos_chat_gif_shown" : "vos_chat_gif"),
+                VosText.L(allowed ? "vos_chat_gif_tip" : "vos_chat_gif_server_off"),
+                open ? GiltFrameTheme.Primary : GiltFrameTheme.Button))
             {
                 GifPicker.Toggle();
             }
@@ -940,6 +1055,9 @@ namespace BarrkUI.ChatOverhaul
             {
                 GiltFrameTheme.DrawFill(new Rect(cx, cy + i * d * 2f, d, d), c);
             }
+
+            // Says what the dots are for: an empty label over the grip carries the tip (the bar has no title row or legend).
+            GUI.Label(r, new GUIContent(string.Empty, VosText.L("vos_chat_grip_tip")), GiltFrameTheme.Key);
         }
 
         // ---- keeping the chat box the right width -------------------------------------------------------
@@ -969,6 +1087,10 @@ namespace BarrkUI.ChatOverhaul
             }
 
             if (!ChatWindowFix.TryGetChatHandles(out LayoutTarget target, out Vector2 unitsPerPixel)) return;
+
+            // The same wait as ReconcileChatWidth, for the same reason: an unmeasured box refuses the
+            // resize, and the transition must not be recorded as applied when it was not.
+            if (!LayoutEngine.IsMeasured(target)) return;
 
             _widthSyncedFor = horizontal;
 
@@ -1039,12 +1161,21 @@ namespace BarrkUI.ChatOverhaul
             if (Event.current == null || Event.current.type != EventType.Repaint) return;
             if (_movingChat || ChatWindowFix.Resizing) return;
 
-            _fitAfterFrame = -1;
-            if (ChatWindowFix.TryGetChatHandles(out LayoutTarget fitTarget, out _))
+            if (!ChatWindowFix.TryGetChatHandles(out LayoutTarget fitTarget, out _))
             {
-                LayoutEngine.FitOnScreen(fitTarget, GiltFrameTheme.Band + 4f);
-                LayoutEngine.Commit();
+                _fitAfterFrame = -1;   // the box is not on screen: nothing to fit, as before
+                return;
             }
+
+            // 0.11.3: postponed, not spent, while the engine has not measured the box. FitOnScreen stands
+            // down without a baseline just as Resize does (see ReconcileChatWidth), so the first-sight
+            // rescue of a box that had only just appeared was thrown away and the box hung off the screen
+            // edge until the next focus gain stamped another one.
+            if (!LayoutEngine.IsMeasured(fitTarget)) return;
+
+            _fitAfterFrame = -1;
+            LayoutEngine.FitOnScreen(fitTarget, GiltFrameTheme.Band + 4f);
+            LayoutEngine.Commit();
         }
 
         // Grow the chat box to its button bar's width, and pull the ensemble fully back on screen.
@@ -1060,12 +1191,36 @@ namespace BarrkUI.ChatOverhaul
         // only ever grows - a box already wider than the bar means the bar took the box's width instead.
         private static void ReconcileChatWidth(Rect chat, float barW)
         {
-            if (!float.IsNaN(_barWidthSynced) && Mathf.Abs(barW - _barWidthSynced) < 0.5f) return;
+            bool barUnchanged = !float.IsNaN(_barWidthSynced) && Mathf.Abs(barW - _barWidthSynced) < 0.5f;
+
+            // Cheap early out: same bar, and the box is as wide as it (the usual state, every frame).
+            if (barUnchanged && barW - chat.width < 2f) return;
 
             // Never mid-gesture: a drag or grip-resize in flight owns the box until it is released.
             if (_movingChat || ChatWindowFix.Resizing) return;
 
             if (!ChatWindowFix.TryGetChatHandles(out LayoutTarget target, out Vector2 unitsPerPixel)) return;
+
+            // 0.11.3: the latch above is keyed on the bar width alone, so a RESET undid the grow for good
+            // (F10 right-click reset, Reset All, a preset with no size for the chat): the box went back to
+            // its vanilla width under an unchanged bar and stayed narrower until the game restarted. Same
+            // bar but a box 2px+ narrower than it is therefore work to redo - but ONLY when the engine's
+            // size adjustment is exactly zero, which is what a reset leaves. A non-zero adjustment is the
+            // player's own grip or F10 handle narrowing the box (Resize accepts any size down to MinSize),
+            // and that stays theirs. After the grow the adjustment is non-zero and the box as wide as the
+            // bar, so this cannot repeat.
+            if (barUnchanged && Mathf.Abs(LayoutEngine.GetSize(target).x) > 0.01f) return;
+
+            // ⚠️ 0.11.3: NOT BEFORE THE ENGINE HAS MEASURED THE BOX. Resize does nothing at all without a
+            // baseline, and a baseline takes three engine passes from the first frame the box is ACTIVE.
+            // Vanilla's "I have arrived!" shout used to hide that: it put the box up at login, long before
+            // anybody typed. With the shout switched off (AzuMiscPatches does it by default) the first
+            // frame the box exists is the first Enter, which is this very pass - so the resize was refused,
+            // the bar width below was recorded as dealt with anyway, and the box stayed its vanilla width
+            // under a wider bar and frame for the rest of the run, every run: *"the chat and chat box dont
+            // line up"* (2026-12-06; layout.json had the fit's x offset and w = 0). Nothing is recorded
+            // until the resize can land - this comes back next pass.
+            if (!LayoutEngine.IsMeasured(target)) return;
 
             _barWidthSynced = barW;
 
@@ -1093,18 +1248,15 @@ namespace BarrkUI.ChatOverhaul
             float gap = GiltFrameTheme.S(4f);
             float whisperW = (w - gap) * 0.55f;
 
-            if (GUI.Button(new Rect(x, y, whisperW, h), "Whisper", GiltFrameTheme.Button))
-            {
-                PlayerPicker.Toggle("WHISPER TO", (name, uid) => PrefillInput($"/w {name} "));
-            }
+            DrawWhisperBarButton(new Rect(x, y, whisperW, h));
 
             // The reply target is named on the button. "Reply" alone asks the player to remember who last
             // whispered them, which is exactly the thing the button exists to save them doing.
             bool canReply = WhisperRpc.CanReply;
-            string label = canReply ? "↩ " + Shorten(WhisperRpc.LastFromName, 9) : "↩ Reply";
+            string label = canReply ? "↩ " + Shorten(WhisperRpc.LastFromName, 9) : VosText.L("vos_chat_reply");
 
             GUI.enabled = canReply;
-            if (GUI.Button(new Rect(x + whisperW + gap, y, w - whisperW - gap, h), label, GiltFrameTheme.Button))
+            if (ChatUi.FitButton(new Rect(x + whisperW + gap, y, w - whisperW - gap, h), label, VosText.L("vos_chat_reply_tip"), GiltFrameTheme.Button))
             {
                 PrefillInput("/r ");
             }
@@ -1120,9 +1272,10 @@ namespace BarrkUI.ChatOverhaul
             // While a trade is live the button stops being "start one" and becomes the way back to a window
             // that may be buried under the inventory - which is where it will be, since trading means
             // dragging items out of it.
-            string label = trading ? "⇄ Trading: " + Shorten(Trading.TradeRpc.PartnerName, 10) : "⇄ Trade";
+            string label = trading ? VosText.L("vos_chat_trading", Shorten(Trading.TradeRpc.PartnerName, 10)) : VosText.L("vos_chat_trade");
 
-            if (GUI.Button(new Rect(x, y, w, h), label, trading ? GiltFrameTheme.Primary : GiltFrameTheme.Button))
+            if (ChatUi.FitButton(new Rect(x, y, w, h), label, VosText.L(trading ? "vos_chat_trading_tip" : "vos_chat_trade_tip"),
+                trading ? GiltFrameTheme.Primary : GiltFrameTheme.Button))
             {
                 if (trading)
                 {
@@ -1132,7 +1285,7 @@ namespace BarrkUI.ChatOverhaul
                 }
                 else
                 {
-                    PlayerPicker.Toggle("TRADE WITH", (name, uid) => Trading.TradeRpc.Invite(name, uid));
+                    PlayerPicker.Toggle("vos_chat_picker_trade", (name, uid) => Trading.TradeRpc.Invite(name, uid));
                 }
             }
 
@@ -1253,7 +1406,7 @@ namespace BarrkUI.ChatOverhaul
         {
             bool active = Configuration.ConfigManager.alwaysShout.Value;
             GUIStyle style = active ? GiltFrameTheme.Primary : GiltFrameTheme.Button;
-            if (GUI.Button(r, active ? "Shout: ON" : "Shout: OFF", style))
+            if (ChatUi.FitButton(r, VosText.L(active ? "vos_chat_shout_on" : "vos_chat_shout_off"), VosText.L("vos_chat_shout_tip"), style))
             {
                 Configuration.ConfigManager.alwaysShout.Value = !active;
             }
@@ -1272,7 +1425,8 @@ namespace BarrkUI.ChatOverhaul
                 GiltFrameTheme.DrawSelection(r);
             }
 
-            GUI.Label(r, dragging ? "Release to share" : "Drag an item\nhere to share", GiltFrameTheme.Note);
+            // Note wraps its words (9L: a longer language takes more lines in the same box, never spills out of it).
+            GUI.Label(r, VosText.L(dragging ? "vos_chat_share_release" : "vos_chat_share_drag"), GiltFrameTheme.Note);
         }
 
         // ---- the inventory share box -------------------------------------------------------------------
@@ -1299,7 +1453,8 @@ namespace BarrkUI.ChatOverhaul
                 return;
             }
 
-            const string title = "SHARE ITEM";
+            // 9L: the box is as wide as its title needs (it was already measured from it), in the player's language.
+            string title = VosText.L("vos_chat_share_title");
 
             float inset = GiltFrameTheme.Band + 8f;
             float headerH = GiltFrameTheme.Header.CalcHeight(new GUIContent(title), 1000f);
@@ -1371,9 +1526,140 @@ namespace BarrkUI.ChatOverhaul
             var right = new Rect(anchor.xMax + gap, anchor.y, w, h);
             var left = new Rect(anchor.x - gap - w, anchor.y, w, h);
 
-            place = Fits(right) ? right : Fits(left) ? left : ClampToScreen(right);
+            // No Hall of Arms panel on the inventory screen (the feature is off, AzuExtendedPlayerInventory
+            // owns the slots, a dialog is up): the rule above, to the letter, as it has always been.
+            if (!UI.PanelFrame.HallShown)
+            {
+                place = Fits(right) ? right : Fits(left) ? left : ClampToScreen(right);
+                return true;
+            }
+
+            place = DockClearOfHall(anchor, right, left, w, h, gap);
             return true;
         }
+
+        // ⚠️ THE BOX IS IMGUI AND DRAWS OVER EVERY CANVAS, SO WHERE IT DOCKS IT COVERS.
+        //
+        // The Hall of Arms panel hangs in the gutter beside the bag - the Compact one on the bag's edge,
+        // the figure panel centred between bag and crafting - which is the very spot the right-hand dock
+        // was chosen for being empty. In the 2026-12-06 client run (1280x720) the box sat on the Compact
+        // panel with only the panel's bottom strip showing, and across the top of the figure panel.
+        //
+        // Two things keep it off now. PanelFrame takes the Compact panel into the player's frame, so the
+        // anchor itself ends beyond the panel; and whatever of the Hall of Arms is NOT inside a frame (the
+        // figure panel, a Compact panel with a chest open or moved off the bag, an open Compact page) comes
+        // back as PanelFrame.HallBoxes and Fits refuses any spot that touches one.
+        //
+        // The order is the old one with two more steps on the end, so a layout the old rule already
+        // served is served the same way: right of the player's frame, left of it, UNDER it (the free
+        // screen below the bag on vanilla's layout), and only then the free spot nearest the right-hand
+        // dock, wherever that is. If the screen has no free spot of this size at all, the same search is
+        // run again caring only about the Hall of Arms - overlapping a framed panel is what the old
+        // last resort did anyway - and after that there is nothing left but the old clamp.
+        //
+        // The player's own placement never comes through here: TryPlaceShareBox returns before it.
+        private static Rect DockClearOfHall(Rect anchor, Rect right, Rect left, float w, float h, float gap)
+        {
+            if (Fits(right)) return right;
+            if (Fits(left)) return left;
+
+            var under = new Rect(anchor.x, anchor.yMax + gap, w, h);
+            if (Fits(under)) return under;
+
+            if (TryNearestFreeSpot(right, w, h, gap, true, out Rect spot)) return spot;
+            if (TryNearestFreeSpot(right, w, h, gap, false, out spot)) return spot;
+
+            return ClampToScreen(right);
+        }
+
+        private static readonly List<float> _dockXs = new List<float>();
+        private static readonly List<float> _dockYs = new List<float>();
+
+        // The free spot nearest `want`, out of the only places worth trying. A box that fits somewhere
+        // can always be slid left and up until it meets an edge - of the screen, or of something it must
+        // not cover - so the candidates are those edges and nothing in between: against each obstacle's
+        // right, left, top and bottom at the docking gap, level with its own top-left corner, and against
+        // the screen's four sides. A few dozen rects, each tested with the same Fits as the docks above;
+        // no grid, nothing remembered between frames. It only runs at all when right, left and under have
+        // all failed.
+        private static bool TryNearestFreeSpot(Rect want, float w, float h, float gap, bool clearOfFrames, out Rect spot)
+        {
+            _dockXs.Clear();
+            _dockYs.Clear();
+
+            _dockXs.Add(want.x);
+            _dockXs.Add(0f);
+            _dockXs.Add(Screen.width - w);
+            _dockYs.Add(want.y);
+            _dockYs.Add(0f);
+            _dockYs.Add(Screen.height - h);
+
+            IReadOnlyList<Rect> frames = UI.PanelFrame.Frames;
+            for (int i = 0; i < frames.Count; i++) AddDockEdges(frames[i], w, h, gap);
+
+            IReadOnlyList<Rect> hall = UI.PanelFrame.HallBoxes;
+            for (int i = 0; i < hall.Count; i++) AddDockEdges(hall[i], w, h, gap);
+
+            spot = want;
+            bool found = false;
+            float best = float.MaxValue;
+
+            for (int i = 0; i < _dockXs.Count; i++)
+            {
+                for (int j = 0; j < _dockYs.Count; j++)
+                {
+                    var r = new Rect(_dockXs[i], _dockYs[j], w, h);
+                    float dx = r.x - want.x;
+                    float dy = r.y - want.y;
+                    float distance = dx * dx + dy * dy;
+
+                    // Nearest first, and only then the costlier question of whether it is free.
+                    if (distance >= best || !Fits(r, clearOfFrames)) continue;
+
+                    best = distance;
+                    spot = r;
+                    found = true;
+                }
+            }
+
+            return found;
+        }
+
+        private static void AddDockEdges(Rect o, float w, float h, float gap)
+        {
+            _dockXs.Add(o.x);
+            _dockXs.Add(o.xMax + gap);
+            _dockXs.Add(o.x - gap - w);
+            _dockYs.Add(o.y);
+            _dockYs.Add(o.yMax + gap);
+            _dockYs.Add(o.y - gap - h);
+        }
+
+        // The share box as it was last drawn, for the autotest driver: its whole rect in IMGUI pixels
+        // (TOP-left origin - flip y against Screen.height to compare with a uGUI rect), and whether the
+        // docker put it there (false: the player dragged it, and the saved place in "8 - Window Positions"
+        // rules, or a drag is running). Returns false when the box is not on screen. Written during
+        // OnGUI, so read it a frame after whatever was changed.
+        internal static bool TryGetShareBox(out Rect rect, out bool docked)
+        {
+            rect = _invShareRect;
+            docked = !ShareBoxPlacedByPlayer && !_movingShare;
+            return _invShareKnown;
+        }
+
+        // The button strip as it was last drawn, for the autotest driver: its rect in IMGUI pixels (top-left origin) and
+        // whether the bar was wrapped to two rows (a long language on a narrow screen). False when the strip is not on
+        // screen. Written during OnGUI, so read it a frame after whatever was changed.
+        internal static bool TryGetStripRect(out Rect rect, out bool twoRows)
+        {
+            rect = _addonRect;
+            twoRows = _stripTwoRows;
+            return ChromeOnScreen;
+        }
+
+        private static bool ShareBoxPlacedByPlayer =>
+            Configuration.ConfigManager.shareBoxX != null && Configuration.ConfigManager.shareBoxY != null
+            && Configuration.ConfigManager.shareBoxX.Value >= 0f && Configuration.ConfigManager.shareBoxY.Value >= 0f;
 
         // The title row moves the box; the rest of it is a drop target and must stay one. A press while an
         // item is in hand is never a move either - that gesture already means "share this", and vanilla's
@@ -1463,14 +1749,37 @@ namespace BarrkUI.ChatOverhaul
 
         // On screen, and clear of every other framed panel - a box that overlapped the crafting column
         // would cover the thing the player is trying to drag from.
-        private static bool Fits(Rect r)
+        //
+        // And clear of the Hall of Arms, wherever no frame already wraps it (see DockClearOfHall). Those
+        // boxes are bare panel rects with no rail round them, and this box's own corners and crests sit
+        // 10px outside the rect it is given, so they are kept a little further off than a frame is. The
+        // list is empty whenever no Hall of Arms panel is on screen, which leaves the test what it was.
+        private const float HallClearance = 12f;
+
+        private static bool Fits(Rect r) => Fits(r, true);
+
+        // clearOfFrames false is the last resort only: on screen and off the Hall of Arms, whatever else
+        // it lands on.
+        private static bool Fits(Rect r, bool clearOfFrames)
         {
             if (r.xMin < 0f || r.xMax > Screen.width || r.yMin < 0f || r.yMax > Screen.height) return false;
 
-            System.Collections.Generic.IReadOnlyList<Rect> frames = UI.PanelFrame.Frames;
-            for (int i = 0; i < frames.Count; i++)
+            if (clearOfFrames)
             {
-                if (r.Overlaps(frames[i])) return false;
+                IReadOnlyList<Rect> frames = UI.PanelFrame.Frames;
+                for (int i = 0; i < frames.Count; i++)
+                {
+                    if (r.Overlaps(frames[i])) return false;
+                }
+            }
+
+            IReadOnlyList<Rect> hall = UI.PanelFrame.HallBoxes;
+            for (int i = 0; i < hall.Count; i++)
+            {
+                Rect h = hall[i];
+                var keepOff = new Rect(h.x - HallClearance, h.y - HallClearance,
+                    h.width + HallClearance * 2f, h.height + HallClearance * 2f);
+                if (r.Overlaps(keepOff)) return false;
             }
 
             return true;

@@ -103,13 +103,15 @@ namespace BarrkUI.ChatOverhaul
                 // The picker is anchored to the chat strip and drawn by it, so it has nowhere to appear on
                 // a server that has switched VikingOS chat off. Saying so beats opening a control that
                 // exists but cannot be seen - which is what this did until the gate was noticed.
+                // 9L: every Notice here is composed and shown on this machine only (a chat line that never leaves it), so it
+                // is plain VosText.L, not wire text.
                 if (!ChatFeatures.Enabled)
                 {
-                    Notice("Type /trade <player name> - the player list needs VikingOS chat, which this server has switched off.");
+                    Notice(VosText.L("vos_chat_trade_needs_chat"));
                     return;
                 }
 
-                PlayerPicker.Open("TRADE WITH", (name, uid) => Trading.TradeRpc.Invite(name, uid));
+                PlayerPicker.Open("vos_chat_picker_trade", (name, uid) => Trading.TradeRpc.Invite(name, uid));
                 return;
             }
 
@@ -121,7 +123,7 @@ namespace BarrkUI.ChatOverhaul
                 return;
             }
 
-            Notice($"No player called \"{rest}\" is online.");
+            Notice(VosText.L("vos_chat_no_player_online", rest));
         }
 
         private static void Notice(string text)

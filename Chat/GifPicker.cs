@@ -28,11 +28,26 @@ namespace BarrkUI.ChatOverhaul
     // nothing. So, like the emoji grid, it is open until dismissed (Escape, the x, clicking away, sending),
     // it claims the cursor and the game's input while it is up, and a watchdog closes it if it ever stops
     // being drawn.
+    //
+    // MENUS SCHEMA V2 (0.11.4). Registered with VosWindows as "VikingOS.GifPicker": the claim on the cursor and the
+    // game's input is the registry's, for as long as the panel is open (it used to be HoldFocus / ReleaseFocus here); the
+    // mouse wheel does not zoom the camera while it is up (the grid scrolls by IMGUI's own wheel event, which the
+    // registry leaves alone); it closes for the pause menu and the map; and Esc is the registry's, which calls Dismiss
+    // (not Close) so the panel stays shut until the chat text changes, exactly as the old Esc handling did. It stays with
+    // the inventory open (withInventory) because the chat strip is used next to the bag. No parent: the strip is not a
+    // registered window, so opening the emoji grid or the player list closes this panel (the registry's rule 10).
+    // Typing is untouched: the words are typed into the vanilla chat input, whose text focus is vanilla's own - this
+    // panel never set text focus of its own, so there is none to keep.
     internal static class GifPicker
     {
-        public const string WindowId = "VikingOS_GifPicker";
+        public const string RegistryId = "VikingOS.GifPicker";
 
         private static readonly ManualLogSource Log = BepInEx.Logging.Logger.CreateLogSource("VikingOS.GifPicker");
+
+        static GifPicker()
+        {
+            UI.VosWindows.Register(RegistryId, () => _open, Dismiss, modal: true, withInventory: true, group: "chat picker");   // a picker works beside whatever window is open: it only closes the other pickers
+        }
 
         private const string Command = "/gif";
         private const float DebounceSeconds = 0.55f;
@@ -75,7 +90,7 @@ namespace BarrkUI.ChatOverhaul
 
             if (!GifSearch.AllowedByServer)
             {
-                Say("This server has turned GIF sharing off.");
+                Say(VosText.L("vos_chat_gif_server_off"));
                 return;
             }
 
@@ -95,6 +110,7 @@ namespace BarrkUI.ChatOverhaul
             _hovered = null;
             _typed = TypedQuery();
             _typedAt = Time.unscaledTime - DebounceSeconds;   // search at once: opening is a deliberate act
+            UI.VosWindows.Opening(RegistryId);                // rule 10: the emoji grid and the player list close
         }
 
         public static void Close()
@@ -103,48 +119,25 @@ namespace BarrkUI.ChatOverhaul
             _panelRect = default;
             _hovered = null;
             _asked = null;
-            ReleaseFocus();
             GifSearch.Reset();
         }
 
         // Escape, the x, clicking away: shut, and stay shut until the text in the chat input changes - or the
-        // panel would reopen on the next frame, because the input still says "/gif cat".
+        // panel would reopen on the next frame, because the input still says "/gif cat". This is also what the
+        // registry calls (Esc, the pause menu, the map, another list opening), for the same reason.
         private static void Dismiss()
         {
             _dismissedText = ChatText();
             Close();
         }
 
-        private static void ReleaseFocus()
-        {
-            SharedUI.UIFocus.SetWantsCursor(WindowId, false);
-            SharedUI.UIFocus.SetBlocksGameInput(WindowId, false);
-        }
-
-        private static void HoldFocus()
-        {
-            SharedUI.UIFocus.SetWantsCursor(WindowId, true);
-            SharedUI.UIFocus.SetBlocksGameInput(WindowId, true);
-        }
-
         // From Plugin.Update, outside the chat gate: a panel that holds the cursor and the keyboard while
         // drawing nothing locks the player out of their own game, and every reason that can happen is a
-        // reason Draw stopped being reached - so it cannot be policed from Draw.
+        // reason Draw stopped being reached - so it cannot be policed from Draw. The registry only claims for
+        // a panel that is open, so closing it here is all it takes to give the cursor and the keyboard back.
         public static void Watchdog()
         {
-            if (!_open)
-            {
-                ReleaseFocus();
-                return;
-            }
-
-            if (Time.frameCount - _lastDrawnFrame > 2)
-            {
-                Close();
-                return;
-            }
-
-            HoldFocus();
+            if (_open && Time.frameCount - _lastDrawnFrame > 2) Close();
         }
 
         // ---- per-frame state (Update) ---------------------------------------------------------------
@@ -237,7 +230,7 @@ namespace BarrkUI.ChatOverhaul
 
                 if (!GifSearch.AllowedByServer)
                 {
-                    Say("This server has turned GIF sharing off.");
+                    Say(VosText.L("vos_chat_gif_server_off"));
                     return true;
                 }
 
@@ -350,17 +343,11 @@ namespace BarrkUI.ChatOverhaul
             {
                 Rect previous = _panelRect;
 
-                HoldFocus();
+                // The cursor and input claim is the registry's (see RegistryId); this tells the watchdog the panel
+                // is being drawn. Esc is the registry's too, so there is no Esc handling here any more.
                 _lastDrawnFrame = Time.frameCount;
 
                 Event e = Event.current;
-
-                if (e != null && e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape)
-                {
-                    Dismiss();
-                    e.Use();
-                    return;
-                }
 
                 // Clicking away dismisses - but not a click on the chat box itself, which is the player
                 // returning to the input to keep typing, nor on any other VikingOS chrome.
@@ -393,8 +380,9 @@ namespace BarrkUI.ChatOverhaul
             float rowH = GiltFrameTheme.S(22f);
             float fieldH = GiltFrameTheme.S(26f);
 
-            float w = Mathf.Clamp(anchor.width, GiltFrameTheme.S(420f), GiltFrameTheme.S(760f));
-            float h = GiltFrameTheme.S(390f) + fieldH + 4f;     // the search field's row, so the grid keeps its size
+            // Menus schema v2 rule 5: never taller or wider than the screen; the grid inside is what gives (it scrolls).
+            float w = Mathf.Min(Mathf.Clamp(anchor.width, GiltFrameTheme.S(420f), GiltFrameTheme.S(760f)), Screen.width - 16f);
+            float h = Mathf.Min(GiltFrameTheme.S(390f) + fieldH + 4f, Screen.height - 16f);     // the search field's row, so the grid keeps its size
 
             float y = anchor.y - h - 8f;
             if (y < 0f) y = anchor.yMax + 8f;
@@ -410,39 +398,52 @@ namespace BarrkUI.ChatOverhaul
 
             Rect body = GiltFrameTheme.Body(panel);
 
-            GiltFrameTheme.DrawShadowed(new Rect(body.x, body.y, body.width - rowH - 4f, rowH), Title(), GiltFrameTheme.Header);
+            ChatUi.FitShadowed(new Rect(body.x, body.y, body.width - rowH - 4f, rowH), Title(), GiltFrameTheme.Header);
 
-            if (GUI.Button(new Rect(body.xMax - rowH, body.y, rowH, rowH), "×", GiltFrameTheme.Button))
+            if (ChatUi.CloseButton(new Rect(body.xMax - rowH, body.y, rowH, rowH)))
             {
                 Dismiss();
                 return;
             }
 
-            float footerH = GiltFrameTheme.S(20f);
-            DrawFooter(new Rect(body.x, body.yMax - footerH, body.width, footerH));
+            // The footer's height follows its words: a status or error line in a longer language wraps onto more
+            // lines (up to three) instead of being cut off, and the grid gives up the room.
+            string left = FooterText();
+            string credit = VosText.L("vos_chat_gif_powered", GifKlipy.Credit);
+            float creditW = Mathf.Clamp(NoteRight().CalcSize(new GUIContent(credit)).x + 8f, GiltFrameTheme.S(120f), body.width * 0.4f);
+            float footerH = Mathf.Clamp(GiltFrameTheme.Note.CalcHeight(new GUIContent(left), body.width - creditW),
+                GiltFrameTheme.S(20f), GiltFrameTheme.S(60f));
+            DrawFooter(new Rect(body.x, body.yMax - footerH, body.width, footerH), left, credit, creditW);
 
             float top = body.y + rowH + 4f;
             DrawSearchField(new Rect(body.x, top, body.width, fieldH));
             top += fieldH + 4f;
 
-            var gridArea = new Rect(body.x, top, body.width, body.yMax - footerH - 6f - top);
+            var gridArea = new Rect(body.x, top, body.width, Mathf.Max(8f, body.yMax - footerH - 6f - top));
             GiltFrameTheme.DrawInset(gridArea);
+
+            GifResult clicked = null;
 
             if (!GifSearch.Configured)
             {
                 DrawSetup(gridArea);
-                return;
             }
-
-            GifResult clicked = DrawGrid(gridArea);
-
-            // After the grid, and outside its scroll view, so it is drawn over everything and is not clipped.
-            // Only for a tile the pointer has rested on: a popup that followed every pass of the pointer
-            // across the grid would be a strobe.
-            if (_hovered != null && Time.unscaledTime - _hoverSince >= HoverSeconds)
+            else
             {
-                MediaPopup.DrawNearPointer(GifMedia.Request(_hovered.PreviewUrl, true), 280f);
+                clicked = DrawGrid(gridArea);
+
+                // After the grid, and outside its scroll view, so it is drawn over everything and is not clipped.
+                // Only for a tile the pointer has rested on: a popup that followed every pass of the pointer
+                // across the grid would be a strobe.
+                if (_hovered != null && Time.unscaledTime - _hoverSince >= HoverSeconds)
+                {
+                    MediaPopup.DrawNearPointer(GifMedia.Request(_hovered.PreviewUrl, true), 280f);
+                }
             }
+
+            // The Esc hint in the band the frame keeps for it, then the tooltip over everything the panel drew.
+            ChatUi.PickerFooter(GiltFrameTheme.FooterLine(panel));
+            ChatUi.DrawTip(panel);
 
             // Last, and outside the loop that found it: sending closes the panel and clears the results, and
             // doing that mid-loop would pull the list from under the draw.
@@ -451,18 +452,18 @@ namespace BarrkUI.ChatOverhaul
 
         private static string Title()
         {
-            if (!GifSearch.Configured) return "GIF SEARCH";
+            if (!GifSearch.Configured) return VosText.L("vos_chat_gif_title");
 
             switch (GifSearch.State)
             {
                 case GifSearch.Phase.Loading:
-                    return "GIF SEARCH - searching...";
+                    return VosText.L("vos_chat_gif_title_loading");
                 case GifSearch.Phase.Ready:
                     return string.IsNullOrEmpty(GifSearch.ResultsQuery)
-                        ? "TRENDING GIFS"
-                        : "GIFS FOR \"" + GifSearch.ResultsQuery.ToUpperInvariant() + "\"";
+                        ? VosText.L("vos_chat_gif_title_trending")
+                        : VosText.L("vos_chat_gif_title_for", GifSearch.ResultsQuery.ToUpperInvariant());
                 default:
-                    return "GIF SEARCH";
+                    return VosText.L("vos_chat_gif_title");
             }
         }
 
@@ -485,10 +486,15 @@ namespace BarrkUI.ChatOverhaul
         // placeholder is the field's own default text, and the setup message below explains why it is idle.
         // One label each way, because the field style draws its own background and drawing it twice would
         // darken the box.
+        //
+        // "Search KLIPY" is the one string in this file that is NOT a 9L key, and must never become one: it is the default
+        // placeholder text KLIPY's attribution terms require, word for word, in every language (GifKlipy.SearchPlaceholder).
+        // The tooltip on the field is a key, and says that it mirrors the chat input (a player's first guess is to click it).
         private static void DrawSearchField(Rect r)
         {
-            if (string.IsNullOrEmpty(_typed)) GUI.Label(r, GifKlipy.SearchPlaceholder, Placeholder());
-            else GUI.Label(r, _typed, GiltFrameTheme.Field);
+            string tip = VosText.L("vos_chat_gif_field_tip");
+            if (string.IsNullOrEmpty(_typed)) GUI.Label(r, new GUIContent(GifKlipy.SearchPlaceholder, tip), Placeholder());
+            else GUI.Label(r, new GUIContent(_typed, tip), GiltFrameTheme.Field);
         }
 
         private static GUIStyle _noteRight;
@@ -503,21 +509,22 @@ namespace BarrkUI.ChatOverhaul
             return _noteRight;
         }
 
-        private static void DrawFooter(Rect r)
+        // What the footer's left side says now: a notice, the hovered GIF's title, the search's state or error, or the hint.
+        private static string FooterText()
         {
-            string left;
+            if (_notice != null && Time.unscaledTime < _noticeUntil) return _notice;
+            if (_hovered != null) return _hovered.Title;
+            if (GifSearch.State == GifSearch.Phase.Error) return GifSearch.Error;
+            if (GifSearch.State == GifSearch.Phase.Loading) return VosText.L("vos_chat_gif_searching");
+            if (GifSearch.State == GifSearch.Phase.Ready && GifSearch.Results.Count == 0) return VosText.L("vos_chat_gif_none");
+            return VosText.L("vos_chat_gif_hint");
+        }
 
-            if (_notice != null && Time.unscaledTime < _noticeUntil) left = _notice;
-            else if (_hovered != null) left = _hovered.Title;
-            else if (GifSearch.State == GifSearch.Phase.Error) left = GifSearch.Error;
-            else if (GifSearch.State == GifSearch.Phase.Loading) left = "searching...";
-            else if (GifSearch.State == GifSearch.Phase.Ready && GifSearch.Results.Count == 0) left = "No GIFs found - try other words.";
-            else left = "type after /gif to search  -  click a GIF to send it";
-
+        private static void DrawFooter(Rect r, string left, string credit, float creditW)
+        {
             // The attribution is a requirement of the service, not decoration.
-            float creditW = GiltFrameTheme.S(120f);
             GiltFrameTheme.DrawShadowed(new Rect(r.x, r.y, r.width - creditW, r.height), left, GiltFrameTheme.Note);
-            GiltFrameTheme.DrawShadowed(new Rect(r.xMax - creditW, r.y, creditW, r.height), "Powered by " + GifKlipy.Credit, NoteRight());
+            ChatUi.FitShadowed(new Rect(r.xMax - creditW, r.y, creditW, r.height), credit, NoteRight());
         }
 
         private static GUIStyle _wrap;
@@ -538,20 +545,19 @@ namespace BarrkUI.ChatOverhaul
         {
             var inner = new Rect(area.x + 12f, area.y + 10f, area.width - 24f, area.height - 20f);
 
-            string text =
-                "GIF search needs a free KLIPY API key.\n\n" +
-                "1.  Sign up at partner.klipy.com and create an app (Partner Panel > API Keys).\n" +
-                "2.  Paste the key into  Configuration Manager > VikingOS > 5 - Chat > GIF Search API Key.\n\n" +
-                "The key stays on your machine and is only used to search KLIPY. Other players see the GIFs you " +
-                "send without needing a key of their own.";
-
-            GUI.Label(inner, text, Wrapped());
+            // The words are one key (the config names inside it, "GIF Search API Key" and the menu path, stay English: they
+            // are what the settings screen shows). It is shrunk to fit above the button when a language runs long.
+            float buttonH = GiltFrameTheme.S(28f);
+            var textBox = new Rect(inner.x, inner.y, inner.width, Mathf.Max(8f, inner.height - buttonH - 6f));
+            ChatUi.FitBlock(textBox, VosText.L("vos_chat_gif_setup"), Wrapped());
 
             // The one step that is a website, one click away. Opens the player's browser, and only when asked.
-            float buttonH = GiltFrameTheme.S(28f);
-            if (GUI.Button(new Rect(inner.x, inner.yMax - buttonH, GiltFrameTheme.S(240f), buttonH), "Open partner.klipy.com", GiltFrameTheme.Button))
+            const string site = "partner.klipy.com";
+            var open = new GUIContent(VosText.L("vos_chat_gif_open_site", site), VosText.L("vos_chat_gif_open_site_tip", site));
+            float buttonW = Mathf.Min(inner.width, Mathf.Max(GiltFrameTheme.S(240f), GiltFrameTheme.Button.CalcSize(open).x + 16f));
+            if (GUI.Button(new Rect(inner.x, inner.yMax - buttonH, buttonW, buttonH), open, GiltFrameTheme.Button))
             {
-                Application.OpenURL("https://partner.klipy.com");
+                Application.OpenURL("https://" + site);
             }
         }
 
@@ -601,7 +607,8 @@ namespace BarrkUI.ChatOverhaul
                     {
                         // The tile after the last result: the next page.
                         if (hover) GiltFrameTheme.DrawFill(box, GiltFrameTheme.Metal(0.25f));
-                        GUI.Label(box, GifSearch.State == GifSearch.Phase.Loading ? "..." : "More", CenterLabel());
+                        bool loading = GifSearch.State == GifSearch.Phase.Loading;
+                        GUI.Label(box, new GUIContent(loading ? "..." : VosText.L("vos_chat_gif_more"), loading ? string.Empty : VosText.L("vos_chat_gif_more_tip")), CenterLabel());
                         if (press) { more = true; Event.current.Use(); }
                         continue;
                     }

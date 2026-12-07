@@ -108,6 +108,7 @@ namespace BarrkUI.Configuration
         // Hall of Arms: VikingOS's own equipment slots (HallOfArms/). Auto = on unless AzuExtendedPlayerInventory is installed.
         internal static ConfigEntry<HallOfArms.ArmsEngineMode> hallOfArmsEngine;
         internal static ConfigEntry<bool> hallOfArmsExtraUtility;
+        internal static ConfigEntry<int> hallOfArmsArrowSlots;
         internal static ConfigEntry<KeyboardShortcut>[] hallOfArmsQuickKeys;
         internal static ConfigEntry<bool> hallOfArmsPanel;
         internal static ConfigEntry<HallOfArms.ArmsPreset> hallOfArmsArrangement;
@@ -554,17 +555,17 @@ namespace BarrkUI.Configuration
 
             tradeWindowX = BindLocal(config, "8 - Window Positions", "Trade Window X",
                 Legacy("10 - Window Positions", "Trade Window X", 320f),
-                "Where the trade window opens. Drag it by its title bar to move it - this just remembers where you left it.");
+                "Where the trade window opens. Drag it by any empty part to move it - this just remembers where you left it.");
             tradeWindowY = BindLocal(config, "8 - Window Positions", "Trade Window Y",
                 Legacy("10 - Window Positions", "Trade Window Y", 180f),
-                "Where the trade window opens. Drag it by its title bar to move it - this just remembers where you left it.");
+                "Where the trade window opens. Drag it by any empty part to move it - this just remembers where you left it.");
 
             questDialogX = BindLocal(config, "8 - Window Positions", "Quest Dialog X", 0.5f,
-                "Where the middle of a quest giver's dialog opens, as a fraction of screen width. Drag the window by its title bar to move it - this just remembers where you left it.");
+                "Where the middle of a quest giver's dialog opens, as a fraction of screen width. Drag the window by any empty part to move it - this just remembers where you left it.");
             questDialogY = BindLocal(config, "8 - Window Positions", "Quest Dialog Y", 0.46f,
                 "Where the middle of a quest giver's dialog opens, as a fraction of screen height.");
             questJournalX = BindLocal(config, "8 - Window Positions", "Quest Journal X", 0.5f,
-                "Where the middle of the quest journal opens, as a fraction of screen width. Drag the window by its title bar to move it - this just remembers where you left it.");
+                "Where the middle of the quest journal opens, as a fraction of screen width. Drag the window by any empty part to move it - this just remembers where you left it.");
             questJournalY = BindLocal(config, "8 - Window Positions", "Quest Journal Y", 0.46f,
                 "Where the middle of the quest journal opens, as a fraction of screen height.");
 
@@ -585,13 +586,13 @@ namespace BarrkUI.Configuration
 
             layoutMenuX = BindLocal(config, "8 - Window Positions", "Layout Menu X",
                 Legacy("10 - Window Positions", "Layout Menu X", 24f),
-                "Drag the VikingOS menu by its title bar to move it - this just remembers where you left it.");
+                "Drag the VikingOS menu by any empty part to move it - this just remembers where you left it.");
             layoutMenuY = BindLocal(config, "8 - Window Positions", "Layout Menu Y",
                 Legacy("10 - Window Positions", "Layout Menu Y", 24f),
-                "Drag the VikingOS menu by its title bar to move it - this just remembers where you left it.");
+                "Drag the VikingOS menu by any empty part to move it - this just remembers where you left it.");
             layoutMenuOpen = BindLocal(config, "8 - Window Positions", "Layout Menu Open",
                 Legacy("10 - Window Positions", "Layout Menu Open", true),
-                "Whether the VikingOS menu is expanded or rolled up to its title pill. Click the arrow in its title bar to change it.");
+                "Whether the VikingOS menu is expanded or rolled up to its title pill. Click the arrow button at the bottom of the menu to change it.");
 
             // ---- 7 - Layout ----------------------------------------------------------------------------
 
@@ -648,10 +649,16 @@ namespace BarrkUI.Configuration
             // ---- 10 - Hall of Arms ----------------------------------------------------------------------
 
             hallOfArmsEngine = BindLocal(config, "10 - Hall of Arms", "Slots", HallOfArms.ArmsEngineMode.Auto,
-                "Hall of Arms gives your equipment its own slots: three rows after your bag that hold what you wear (helm, chest, legs, cape, utility, trinket, and the slots of Jewelcrafting, Backpacks and BowsBeforeHoes when they are installed) plus three quick slots. Auto turns it on unless AzuExtendedPlayerInventory is installed; then VikingOS stays out of its way and only skins its panel. Off empties the rows into your bag (gear stays worn) and gives the inventory back to vanilla. Before removing VikingOS, set this to Off or type vikingos_slots_unpack, or Valheim will drop whatever is still in the rows at your feet.");
+                "Hall of Arms gives your equipment its own slots: three rows after your bag that hold what you wear (helm, chest, legs, cape, utility, trinket, and the slots of Jewelcrafting, Backpacks and BowsBeforeHoes when they are installed) plus slots for your arrows and three quick slots. Auto turns it on unless AzuExtendedPlayerInventory is installed; then VikingOS stays out of its way and only skins its panel. Off empties the rows into your bag (gear stays worn) and gives the inventory back to vanilla. Before removing VikingOS, set this to Off or type vikingos_slots_unpack, or Valheim will drop whatever is still in the rows at your feet.");
 
             hallOfArmsExtraUtility = BindLocal(config, "10 - Hall of Arms", "Wishbone and Demister Slots", true,
                 "The Wishbone and the Demister (Wisplight) get slots of their own, so both can be worn alongside whatever is in the Utility slot (a Megingjord, say). Off: they are plain Utility items again, one at a time, as in vanilla.");
+
+            hallOfArmsArrowSlots = BindLocalRangedInt(config, "10 - Hall of Arms", "Arrow Slots", HallOfArms.ArrowSlots.DefaultCount,
+                "How many slots hold arrows and bolts, so they stay out of your bag; your bow shoots from them first, Arrows 1 then Arrows 2 and so on, and from the bag after. 0 turns them off. Lower it while arrows sit in a slot that goes away and they move to your bag.",
+                0, HallOfArms.ArrowSlots.Max);
+            // Any thread may change a setting; the engine only notes it and its own Tick does the work.
+            hallOfArmsArrowSlots.SettingChanged += (_, __) => HallOfArms.ArmsEngine.SlotsChanged();
 
             hallOfArmsQuickKeys = new ConfigEntry<KeyboardShortcut>[3];
             KeyCode[] quickDefaults = { KeyCode.Z, KeyCode.X, KeyCode.C };
@@ -662,13 +669,15 @@ namespace BarrkUI.Configuration
             }
 
             hallOfArmsPanel = BindLocal(config, "10 - Hall of Arms", "Show Panel", true,
-                "The Hall of Arms panel beside your inventory: your figure in a carved doorway, every slot round it, the pouch, the rune stones. Off hides the panel (the slots still work; their cells then show nowhere, so keep it on unless you are testing).");
-            hallOfArmsArrangement = BindLocal(config, "10 - Hall of Arms", "Arrangement", HallOfArms.ArmsPreset.UoBody,
-                "Where the slots sit. UoBody: in two columns either side of your figure, the way Ultima Online's paperdoll does it. Strip: in a column of wells on the right. Grid: in three columns to the left. Each arrangement keeps its own socket moves from the layout editor (F10).");
+                "The Hall of Arms panel beside your inventory: every slot as a cell on the bag's edge (Compact), or your figure in a carved doorway with the slots round it (the other arrangements), plus the pouch and the rune stones. Off hides the panel (the slots still work; their cells then show nowhere, so keep it on unless you are testing).");
+            // Compact is the default since 0.11.4 (owner, 2026-12-06: "needs a way better extended inventory layout", "it seems to always
+            // show UO"). A profile that already has this setting written keeps its value: BepInEx only uses the default for a new file.
+            hallOfArmsArrangement = BindLocal(config, "10 - Hall of Arms", "Arrangement", HallOfArms.ArmsPreset.Compact,
+                "Where the slots sit. Compact: no figure, only the slots, as cells the size of the bag's own in a slim panel hung on the bag's edge, with the rune stones in a small row beneath and the pages opening beside it (Panel Scale does not apply). UoBody: in two columns either side of your figure, the way Ultima Online's paperdoll does it. Strip: in a column of wells on the right of the figure. Grid: in three columns to the left of the figure. Each arrangement keeps its own socket moves from the layout editor (F10), and the Compact panel keeps its own place apart from the figure panel's.");
             hallOfArmsLook = BindLocal(config, "10 - Hall of Arms", "Look", HallOfArms.HallLook.Auto,
                 "Norse: carved oak, iron bands, runes. Leather: the VALtima leather and brass (only where VALtima's art is installed). Auto: Leather in VALtima, Norse everywhere else.");
             hallOfArmsScale = BindLocalRanged(config, "10 - Hall of Arms", "Panel Scale", 0.85f,
-                "The panel's size. The layout editor (F10) can move and scale it further, and remembers that per resolution.", 0.4f, 1.6f);
+                "The figure panel's size (UoBody, Strip, Grid). The Compact arrangement is always drawn at the bag's own cell size. The layout editor (F10) can move and scale either further, and remembers that per resolution.", 0.4f, 1.6f);
             hallOfArmsGlow = BindLocal(config, "10 - Hall of Arms", "Drag Glow", true,
                 "While you carry an item, the sockets that take it glow and the rest dim.");
             hallOfArmsOutlines = BindLocal(config, "10 - Hall of Arms", "Empty Slot Outlines", true,

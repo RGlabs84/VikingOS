@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The offline check of the Hall of Arms layout (BarrkUI\HallOfArms\UI\SlotMap.cs). SlotMap and SlotEnums are pure C# (no Unity or
+       Valheim types), so they are compiled here straight from the repo, beside a copy of SlotMap as it was at HEAD before the Compact
+       arrangement (SlotMapOld.cs, namespace BarrkUI.HallOfArmsOld). Run through the gate:  heavy.ps1 4G vikingos-slotmap-test dotnet run -c Release, with this project given to dotnet run by its project option  (exit code 0 PASS, 1 FAIL). -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>SlotMapTest</RootNamespace>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="SlotMapOld.cs" />
+    <Compile Include="..\..\HallOfArms\UI\SlotMap.cs" Link="Repo\SlotMap.cs" />
+    <Compile Include="..\..\HallOfArms\Engine\SlotEnums.cs" Link="Repo\SlotEnums.cs" />
+  </ItemGroup>
+
+</Project>

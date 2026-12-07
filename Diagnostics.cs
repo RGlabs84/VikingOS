@@ -270,9 +270,9 @@ namespace BarrkUI
                         ChatOverhaul.GifCheck.Run(line => args.Context.AddString(line), send);
                     });
 
-                // Hall of Arms. 'status' reads only; 'cells' and 'guards' work on throwaway inventories, never yours. Body: HallOfArms/Engine/SlotsTest.cs.
+                // Hall of Arms. 'status' reads only; 'cells', 'guards', 'migrate' and 'arrows' work on throwaway inventories, never yours. Body: HallOfArms/Engine/SlotsTest.cs.
                 new Terminal.ConsoleCommand("vikingos_slotstest",
-                    "[status|cells|guards|migrate|all] - VikingOS:Hall of Arms slots - what is where, and the self-tests (on throwaway inventories)",
+                    "[status|cells|guards|migrate|arrows|all] - VikingOS:Hall of Arms slots - what is where, and the self-tests (on throwaway inventories)",
                     delegate (Terminal.ConsoleEventArgs args)
                     {
                         try

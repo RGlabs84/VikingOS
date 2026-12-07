@@ -116,7 +116,9 @@ namespace BarrkUI.UI
 
         // ---- the clock -------------------------------------------------------------------------------
 
-        private static readonly string[] ClockLabels = { "Local", "Server", "Game" };
+        // The three words are the player's language and are asked for on every draw (DrawClock fills ClockLabels): a language change
+        // shows on the next frame. The times beside them are data.
+        private static readonly string[] ClockLabels = new string[3];
         private static readonly string[] ClockValues = new string[3];
 
         private static void DrawClock()
@@ -124,6 +126,10 @@ namespace BarrkUI.UI
             float scale = ScaleOf(ClockId, Configuration.ConfigManager.hudClockScale);
             GUIStyle key = KeyStyle(scale);
             GUIStyle value = ValueStyle(scale);
+
+            ClockLabels[0] = VosText.L("vos_hud_clock_local");
+            ClockLabels[1] = VosText.L("vos_hud_clock_server");
+            ClockLabels[2] = VosText.L("vos_hud_clock_game");
 
             ClockValues[0] = DateTime.Now.ToShortTimeString();
             ClockValues[1] = EasternNow().ToString("HH:mm") + " EST";
@@ -183,7 +189,7 @@ namespace BarrkUI.UI
 
             float frac = Mathf.Clamp01(EnvMan.instance.GetDayFraction());
             int minutes = Mathf.FloorToInt(frac * 24f * 60f);
-            return $"Day {EnvMan.instance.GetDay()} · {minutes / 60:00}:{minutes % 60:00}";
+            return VosText.L("vos_hud_day", EnvMan.instance.GetDay(), $"{minutes / 60:00}:{minutes % 60:00}");
         }
 
         private static DateTime EasternNow()
@@ -220,7 +226,7 @@ namespace BarrkUI.UI
             int max = Mathf.CeilToInt(player.GetMaxCarryWeight());
             bool over = current > max;
 
-            const string label = "Weight";
+            string label = VosText.L("vos_hud_weight");
             string plain = $"{current}/{max}";
 
             // 2 like the clock and compass (see DrawClock). This one anchors from its RIGHT edge, so the
@@ -297,7 +303,12 @@ namespace BarrkUI.UI
         // and a compass that pointed where your body was aimed rather than where you are looking would lag
         // the view every time you turned.
 
-        private static readonly string[] CardinalNames = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+        // The eight points, by key: the letters differ by language (O for Ost, L for Leste, В for восток...).
+        private static readonly string[] CardinalKeys =
+        {
+            "vos_hud_compass_n", "vos_hud_compass_ne", "vos_hud_compass_e", "vos_hud_compass_se",
+            "vos_hud_compass_s", "vos_hud_compass_sw", "vos_hud_compass_w", "vos_hud_compass_nw"
+        };
 
         // How much of the horizon the tape shows, each side of centre. 90 means the strip spans a full half
         // turn, so two cardinals are always visible and the thing never looks empty.
@@ -457,7 +468,7 @@ namespace BarrkUI.UI
                     if (cardinal)
                     {
                         int idx = (((step / 3) % 8) + 8) % 8;
-                        string label = CardinalNames[idx];
+                        string label = VosText.L(CardinalKeys[idx]);
 
                         Vector2 size = key.CalcSize(new GUIContent(label));
                         var at = new Rect(x - size.x * 0.5f, lettersTop + (lettersH - size.y) * 0.5f, size.x, size.y);
@@ -571,7 +582,7 @@ namespace BarrkUI.UI
         private static string NearestCardinal(float heading)
         {
             int idx = Mathf.RoundToInt(heading / 45f) % 8;
-            return CardinalNames[(idx + 8) % 8];
+            return VosText.L(CardinalKeys[(idx + 8) % 8]);
         }
 
         // Two slots, not one: the compass centres BOTH its bearing (Value) and its pin caption (Key) in the
@@ -667,12 +678,28 @@ namespace BarrkUI.UI
         // It is drawn only while VikingOS is drawing the quest windows (QuestWindows.PinnedBlocks is empty otherwise), so with VALtima's own
         // plain tracker in charge there is never a second one. The one exception is arranging the screen: with the layout editor up and
         // nothing pinned, a stand-in is drawn, because a widget with nothing to show cannot be grabbed and put somewhere.
-        private static readonly List<TrackerBlock> PreviewBlocks = MakePreview();
+        //
+        // The stand-in's two lines are words, built once per language: a language change builds them again.
+        private static List<TrackerBlock> _previewBlocks;
+        private static string _previewLanguage;
+
+        private static List<TrackerBlock> PreviewBlocks
+        {
+            get
+            {
+                if (_previewBlocks == null || _previewLanguage != VosText.Language)
+                {
+                    _previewBlocks = MakePreview();
+                    _previewLanguage = VosText.Language;
+                }
+                return _previewBlocks;
+            }
+        }
 
         private static List<TrackerBlock> MakePreview()
         {
-            var block = new TrackerBlock { Title = "Pinned quests" };
-            block.Objectives.Add(new QuestObjective { Id = "tick", Kind = "talk", Label = "Tick a quest in the journal", Have = 0, Need = 1 });
+            var block = new TrackerBlock { Title = VosText.L("vos_hud_preview_title") };
+            block.Objectives.Add(new QuestObjective { Id = "tick", Kind = "talk", Label = VosText.L("vos_hud_preview_objective"), Have = 0, Need = 1 });
             return new List<TrackerBlock> { block };
         }
 
@@ -735,7 +762,7 @@ namespace BarrkUI.UI
                 overflow = 0;
             }
 
-            string overflowText = overflow > 0 ? "+" + overflow + " more pinned" : "";
+            string overflowText = overflow > 0 ? VosText.L("vos_hud_more_pinned", overflow) : "";
 
             float scale = ScaleOf(QuestTrackerId, Configuration.ConfigManager.hudQuestTrackerScale);
             EnsureQuestStyles(scale);
@@ -828,7 +855,7 @@ namespace BarrkUI.UI
 
                 if (block.More > 0)
                 {
-                    GiltFrameTheme.DrawShadowed(new Rect(x + dot + dotGap, y, contentW, rowH), "+" + block.More + " more", _qStatus);
+                    GiltFrameTheme.DrawShadowed(new Rect(x + dot + dotGap, y, contentW, rowH), VosText.L("vos_hud_more", block.More), _qStatus);
                     y += rowH;
                 }
 

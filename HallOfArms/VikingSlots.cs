@@ -52,6 +52,7 @@ namespace BarrkUI
                 if (string.IsNullOrEmpty(key) || key.Length > 48 || key.IndexOf(';') >= 0 || key.IndexOf('=') >= 0)
                     throw new ArgumentException("the key must be 1-48 characters without ';' or '='");
                 if (prefabs == null || prefabs.Length == 0) throw new ArgumentException("no prefab names");
+                HallOfArms.ArrowSlots.EnsureRegistered();   // arrows1..4 are VikingOS's own even before a player exists
                 if (HallOfArms.SlotRegistry.Get(key) is HallOfArms.SlotDef existing && existing.Owner == null)
                     throw new ArgumentException($"'{key}' is one of VikingOS's own slots");
 

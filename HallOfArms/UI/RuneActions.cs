@@ -14,15 +14,44 @@ namespace BarrkUI.HallOfArms
     // What the rune stones on the Hall of Arms panel do.
     internal static class RuneActions
     {
+        // What a player reads on and beside a rune stone (9L, vos_hall_rune_*). The panel asks when it builds, and it builds again when
+        // the language changes. The stone's GameObject keeps its English name (HallOfArmsPanel.BuildRunes).
+
+        // The stone's name: the heading of its hover text.
+        public static string Label(RuneAction action)
+        {
+            switch (action)
+            {
+                case RuneAction.Journal: return VosText.L("vos_hall_rune_journal");
+                case RuneAction.Skills: return VosText.L("vos_hall_rune_skills");
+                case RuneAction.Stats: return VosText.L("vos_hall_rune_stats");
+                case RuneAction.Wardrobe: return VosText.L("vos_hall_rune_wardrobe");
+                default: return VosText.L("vos_hall_rune_loadouts");
+            }
+        }
+
+        // The letter cut under a full-size stone (a mnemonic for the stone's name, not a key binding).
+        public static string KeyLetter(RuneAction action)
+        {
+            switch (action)
+            {
+                case RuneAction.Journal: return VosText.L("vos_hall_rune_key_journal");
+                case RuneAction.Skills: return VosText.L("vos_hall_rune_key_skills");
+                case RuneAction.Stats: return VosText.L("vos_hall_rune_key_stats");
+                case RuneAction.Wardrobe: return VosText.L("vos_hall_rune_key_wardrobe");
+                default: return VosText.L("vos_hall_rune_key_loadouts");
+            }
+        }
+
         public static string Describe(RuneAction action)
         {
             switch (action)
             {
-                case RuneAction.Journal: return "Your quest journal (VALtima's quests, where VALtimaOnline runs).";
-                case RuneAction.Skills: return "Valheim's skills page.";
-                case RuneAction.Stats: return "Everything your gear gives you: armour, resistances, eitr, movement.";
-                case RuneAction.Wardrobe: return "Give a slot another item's look. Your real gear and its stats stay; other VikingOS players see the look.";
-                default: return "Save what you wear as a named set, and put a set back on in one click.";
+                case RuneAction.Journal: return VosText.L("vos_hall_rune_journal_tip");
+                case RuneAction.Skills: return VosText.L("vos_hall_rune_skills_tip");
+                case RuneAction.Stats: return VosText.L("vos_hall_rune_stats_tip");
+                case RuneAction.Wardrobe: return VosText.L("vos_hall_rune_wardrobe_tip");
+                default: return VosText.L("vos_hall_rune_loadouts_tip");
             }
         }
 
@@ -37,7 +66,7 @@ namespace BarrkUI.HallOfArms
                         break;
                     case RuneAction.Journal:
                         if (!Quests.QuestWindows.ToggleJournalFromHall())
-                            Player.m_localPlayer?.Message(MessageHud.MessageType.Center, "No quest journal here (VALtimaOnline's quests are not running)");
+                            Player.m_localPlayer?.Message(MessageHud.MessageType.Center, VosText.L("vos_hall_msg_no_journal"));
                         break;
                     case RuneAction.Stats:
                         StatsPage.Toggle();

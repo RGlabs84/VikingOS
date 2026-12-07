@@ -100,6 +100,12 @@ namespace BarrkUI.HallOfArms
 
         public static void MarkDirty() => _dirty = true;
 
+        // A setting changed which slots exist (the arrow slot count). Only a note, safe from any thread: the next Tick runs the keeper
+        // (which moves what sits in a slot that went away to the bag) and tells the listeners.
+        private static volatile bool _slotsChanged;
+
+        public static void SlotsChanged() => _slotsChanged = true;
+
         internal static void RegisterTest(Inventory inv, Box box) { _tests.Remove(inv); _tests.Add(inv, box); }
         internal static void ForgetTest(Inventory inv) => _tests.Remove(inv);
 
@@ -121,9 +127,10 @@ namespace BarrkUI.HallOfArms
             if (inv == null) return;
 
             // The mod adapters bind here, the first time: every plugin is loaded by the time a player exists. The Wishbone and Demister
-            // slots register on first touch too.
+            // slots and the arrow slots register on first touch too.
             ModAdapters.BindOnce();
             ExtraUtility.EnsureRegistered();
+            ArrowSlots.EnsureRegistered();
 
             bool fresh = _player != p;
             bool firstTime = false;
@@ -177,14 +184,9 @@ namespace BarrkUI.HallOfArms
             _seenRevision = SlotRegistry.Revision;
 
             string before = _box.Cells.Format();
-            foreach (SlotDef def in SlotRegistry.All)
-            {
-                int preferred = def.PreferredCell < 0 ? _box.Cells.Count + def.PreferredCell : def.PreferredCell;
-                if (_box.Cells.Assign(def.Key, preferred) < 0)
-                {
-                    Log.LogWarning($"Hall of Arms: no free cell for the slot '{def.Key}' ({def.Owner ?? "VikingOS"}); it has no socket this session.");
-                }
-            }
+            // Saved cells win inside Assign; slots that name a cell go first, the ones with no preference after them (AssignAll).
+            SlotRegistry.AssignAll(_box.Cells, SlotRegistry.All, def =>
+                Log.LogWarning($"Hall of Arms: no free cell for the slot '{def.Key}' ({def.Owner ?? "VikingOS"}); it has no socket this session."));
             SaveLayout(before);
         }
 
@@ -275,8 +277,9 @@ namespace BarrkUI.HallOfArms
             if (_player != p) Apply(p);
             if (_box == null) return;
 
-            if (_seenRevision != SlotRegistry.Revision)
+            if (_seenRevision != SlotRegistry.Revision || _slotsChanged)
             {
+                _slotsChanged = false;
                 EnsureAssignments();
                 _dirty = true;
                 RaiseChanged();
@@ -319,21 +322,18 @@ namespace BarrkUI.HallOfArms
             {
                 if (!box.InRows(item.m_gridPos)) continue;
                 int cell = box.CellAt(item.m_gridPos);
-                SlotDef def = cell >= 0 ? box.SlotAt(cell) : null;
 
-                if (def == null || !SlotRegistry.IsAvailable(def))
+                string stray = StrayReason(box, item, out SlotDef def);
+                if (stray != null)
                 {
-                    // An unowned cell, a slot whose mod is gone, or past the rows: the bag. Its equipped state is left alone; rule 2 then
-                    // finds it a slot if it has one.
-                    moved |= ToBag(inv, box, item, "its cell has no slot");
+                    // An unowned cell, a slot that is gone or turned off, past the rows, or a holder that does not hold this: the bag.
+                    // Its equipped state is left alone; rule 2 then finds it a slot if it has one.
+                    moved |= ToBag(inv, box, item, stray);
                     continue;
                 }
-                if (def.Kind == SlotKind.Quick) continue;
-                if (def.Kind == SlotKind.Holder)
-                {
-                    if (!SlotRegistry.CanHold(def, item)) moved |= ToBag(inv, box, item, $"it does not belong in {def.Label}");
-                    continue;
-                }
+                // A quick slot holds anything, and a holder what it accepts (arrows, a spellbook); neither wears what is in it, so
+                // being equipped or not changes nothing there (equipped arrows stay in their arrow slot).
+                if (def.Kind != SlotKind.Gear) continue;
 
                 bool equipped = p.IsItemEquiped(item);
                 if (!SlotRegistry.CanHold(def, item))
@@ -458,15 +458,74 @@ namespace BarrkUI.HallOfArms
             return true;
         }
 
+        // The holder slot a loose item should go to (dress-on-drop, the move from AzuEPI's rows), or null when no holder takes it.
+        // Several holders can take the same kind of item (the arrow slots), so: the one that already holds a stack of it with room,
+        // else the first empty one, else the first. With emptyOnly, an empty one or null.
+        public static SlotDef HolderFor(Inventory inv, Box box, ItemDrop.ItemData item, bool emptyOnly = false)
+        {
+            if (inv == null || box == null || item == null) return null;
+            SlotDef first = null, empty = null;
+            foreach (SlotDef def in SlotRegistry.All)
+            {
+                if (def.Kind != SlotKind.Holder || !SlotRegistry.CanHold(def, item) || !box.Cells.TryGet(def.Key, out int cell)) continue;
+                Vector2i pos = box.PosOf(cell);
+                ItemDrop.ItemData there = inv.GetItemAt(pos.x, pos.y);
+                if (ReferenceEquals(there, item)) return def;   // it is in one already
+                if (there == null)
+                {
+                    if (empty == null) empty = def;
+                }
+                else if (!emptyOnly && there.m_shared.m_maxStackSize > 1 && there.m_stack < there.m_shared.m_maxStackSize
+                         && there.m_shared.m_name == item.m_shared.m_name && there.m_quality == item.m_quality && there.m_worldLevel == item.m_worldLevel)
+                {
+                    return def;
+                }
+                if (first == null) first = def;
+            }
+            return emptyOnly ? empty : empty ?? first;
+        }
+
+        // Why an item in the rows must leave its cell whatever is worn: the cell has no slot (unowned, the slot's mod is gone, the slot
+        // is turned off in the settings), or it is a holder that does not hold this item. Null when it may stay as far as that goes;
+        // def is then the cell's slot. The keeper's first question about every item in the rows, and the self-test's.
+        internal static string StrayReason(Box box, ItemDrop.ItemData item, out SlotDef def)
+        {
+            int cell = box.CellAt(item.m_gridPos);
+            def = cell >= 0 ? box.SlotAt(cell) : null;
+            if (def == null || !SlotRegistry.IsAvailable(def)) return "its cell has no slot";
+            if (def.Kind == SlotKind.Holder && !SlotRegistry.CanHold(def, item)) return $"it does not belong in {def.Label}";
+            return null;
+        }
+
+        // That question and its answer for a self-test's throwaway inventory (the player's own goes through Reconcile, which asks the
+        // same thing): every stray in the rows goes to the bag. Returns how many moved; left says how many stayed because the bag is
+        // full.
+        internal static int SweepStrays(Inventory inv, out int left)
+        {
+            left = 0;
+            if (!_tests.TryGetValue(inv, out Box box)) return 0;
+            int moved = 0;
+            foreach (ItemDrop.ItemData item in new List<ItemDrop.ItemData>(inv.GetAllItems()))
+            {
+                if (!box.InRows(item.m_gridPos)) continue;
+                string stray = StrayReason(box, item, out _);
+                if (stray == null) continue;
+                if (ToBag(inv, box, item, stray, log: false)) moved++;
+                else left++;
+            }
+            if (moved > 0) inv.Changed();
+            return moved;
+        }
+
         private static readonly HashSet<string> _stuckLogged = new HashSet<string>();
 
-        private static bool ToBag(Inventory inv, Box box, ItemDrop.ItemData item, string why)
+        private static bool ToBag(Inventory inv, Box box, ItemDrop.ItemData item, string why, bool log = true)
         {
             Vector2i free = FindBagCell(inv, box, inv.TopFirst(item));
             if (free.x < 0)
             {
                 string name = item.m_shared.m_name;
-                if (_stuckLogged.Add(name)) Log.LogWarning($"Hall of Arms: {name} should go to the bag ({why ?? "taken off"}), but the bag is full. It stays where it is.");
+                if (log && _stuckLogged.Add(name)) Log.LogWarning($"Hall of Arms: {name} should go to the bag ({why ?? "taken off"}), but the bag is full. It stays where it is.");
                 return false;
             }
             item.m_gridPos = free;

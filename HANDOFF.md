@@ -1,6 +1,242 @@
 # HANDOFF — VikingOS
 
-## 2026-10-18 (newest, read this first): 0.11.0 "Hall of Arms" built, seen in game, fixed, documented with README schema v2, folded as ONE release zip for both stores, COMMITTED AND PUSHED to origin/master. NOT uploaded to either store, NOT deployed to ADMIN.
+## 2026-12-07 (newest, read this first): 0.11.4, the README, the full auto tester, the standards audit
+
+- **Owner, in order:** "perform all tests with auto tester!", then "001 bump, readme v3.1 studio v2.1".
+- **Version 0.11.4** in `BarrkUI.csproj`, `Plugin.PluginVersion` and `HexiumDist\manifest.json` (ThunderstoreDist stays frozen).
+  A 0.11.4 client does not join a 0.11.3 server: server and players update together.
+- **README (schema v3.1) and CHANGELOG done for 0.11.4.** `README.src.md` + `readme_gen.py` (a default or range written as a
+  constant, as "Arrow Slots" is, is now looked up in `HallOfArms\Engine\*.cs`; `{{gen arrow_default}}`, `{{gen arrow_max}}`), forged
+  to `HexiumDist\README.md`: forge PASS, 0 failed of 32 badges, one NEW IN ("THE COMPACT HALL · ARROW SLOTS"), both markers.
+  CHANGELOG `[0.11.4] — 2026-12-07` rewritten complete. Not on the page on purpose: arrow slots beside BowsBeforeHoes' quiver
+  (unconfirmed), `vikingos_slotstest` modes (CHANGELOG only).
+- **The auto tester now covers what it skipped** (`tools\vos-autotest\src\Phases.cs`): K a chest open beside the Compact panel,
+  P the Stats/Wardrobe/Loadouts pages and the Hall on its own (P; the driver sets `HallOfArmsWindow._open`), X an F10 move of
+  the panel across an arrangement switch and a reset, Q worn gear (helmet, cape, Megingjord + Wishbone + Wisplight together,
+  take-off) and Quick 1 eaten through `QuickSlots.Use`, Z a REAL bow shot (a Harmony prefix on `Player.SetControls` holds the
+  attack button) with wood arrows in Arrows 1 and flint in the bag. **`tools\server-smoke.ps1` is new** (dedicated server,
+  private copy, VikingOS + Newtonsoft.Json): `heavy.ps1 6G vikingos-server tools\server-smoke.ps1`. Still not automatable on
+  one machine: two players at once; AzuEPI installed beside it.
+- **"studio v2.1" read as the studio standards pack whose Brain is at v2.1** (`Desktop\Wubarrk-Studio-Standards-2026-12-04`):
+  README schema v3.1 (done), Menus schema v2 and 9L localization (NOT done; measured only, read-only audit by a subagent,
+  nothing run in game):
+  - **Menus schema v2 (13 rules):** real `GUI.Window`s are Trade (2 of 13 meet), quest dialog and journal (5 of 13 each), the F10
+    menu (4 of 13). What a player would notice: Trade and the F10 menu have no Esc and no Close button (and no `Menu.Show`
+    gate, which only the quest windows and the Hall have, `QuestWindows.cs:551`); all four drag by the title band only; no
+    IMGUI tooltips anywhere (`GUI.tooltip`: 0 hits); nothing closes the windows when the inventory or map opens or when another
+    VikingOS window opens; no mouse-wheel gate; Trade's offer lists do not scroll; windows clamp at 28 px so they can sit almost
+    off screen. Size: about 12 to 14 files, or a `NjordWindow`-style shared class.
+  - **9L:** no localization layer at all (only the game's own `$item_` names go through `Localize`). About 350 to 420
+    player-facing English strings (±20%, by grep and sampling; config names/descriptions stay English under 9L), in about 30
+    source files; needs a loader, tokens, 10 JSON files, overrides folder, `check_translations.py`, English on the wire with a
+    receive-side swap (trade reasons and whisper notices travel as text today), plurals, smoke and phase-L test additions.
+    About 3,200 to 3,800 translated values.
+  The owner then said: **"fix all, must be v3.1 2.1, its a standard for a reason, fan out for 4 sonnet subs ... you review as
+  the code comes in, then queue a playtest."** So both are being done for 0.11.4.
+- **DONE (2026-12-07): both standards are in the 0.11.4 tree.** Nothing committed, nothing deployed, nothing uploaded.
+  - **9L:** `Localization\VosLocalization.cs` (Njord's no-Jotunn loader ported: `VosText.L / Count / En / FromWire / Language`),
+    English compiled in from `Localization\English\English.*.cs` (**466 keys**: Common 3, Chat 79, Trade 65, Quests 67, Layout 120,
+    Hud 28, Hall 104), ten embedded `Translations\<Language>\vikingos.json` (466 each; the nine are MACHINE translations by
+    Sonnet subagents, labelled so in the README), overrides in `BepInEx\config\VikingOS\Translations\<Language>\*.json`,
+    `TEMPLATE-English.json` written there, English on the wire (`vos_wire_*`, `VosText.FromWire`), `_one/_many` plurals.
+    `python -I tools\check_translations.py`: **0 failed of 29847 checks, PASS** (stale if a key or a language file changes).
+  - **Menus schema v2:** `UI\VosWindow.cs` (NjordWindow ported) + `UI\VosWindows.cs` (the registry: Esc closes the newest, the
+    pause-menu and wheel gates, closes under the menu / map / inventory per window, one window per `group`; a window that
+    `holds` something, the trade, is never closed by a newcomer: the newcomer is shut instead). Registered: LayoutMenu,
+    LayoutPrompt, Trade, QuestDialog, QuestJournal, HallOfArms, and the three chat pickers (`group: "chat picker"`).
+  - **F10 preset row** (`LayoutMenu.DrawPresetRows`): the four buttons go to two rows of two when their words do not fit
+    (Russian "По умолчанию" was cut off at 1280 wide in run 5's screenshot). Built, not yet seen in game.
+- **Verdicts on the 0.11.4 tree (2026-12-07):**
+  - Build: 0 warnings, 0 errors (plugin 08:38, then the driver against it).
+  - Translations checker: PASS, 0 failed of 29847. SlotMap offline test: PASS, 6662 of 6662 (SlotMap untouched since).
+  - Server smoke (`tools\server-smoke.ps1`) on the final build (sha256 877cf052...): **PASS, 0 failed of 12 checks.**
+  - **Client playtest run 6** (`autotest-vikingos\runs\20261207-084044`, the final build, same sha): **NOT ASSESSED: 339 pass,
+    0 fail, 1 skipped of 340, 0 error lines.** The one skip is the quest windows (need VALtimaOnline) and a two-player trade,
+    which this rig cannot open. What run 5 failed or skipped:
+    1. Bow shot: PASS (wood 50 -> 49 from Arrows 1, flint in the bag untouched). Run 5's skip was the driver holding the
+       button during the take-up animation (`Player.UpdateAttackBowDraw` keeps the draw timer at -1; the game wants a release).
+    2. Input after the trade test: PASS, and NOT a mod bug. `WhyNoInput` showed the chat's own input focused for typing (the
+       pickers hand the keyboard to the chat line), input claims [], text focus [], cursor claim only the chat window's.
+    3. Chat strip in phase U: now an INFO line (not drawn with the inventory open).
+    4. **Dropped without a line in run 6: the ten per-language "chat strip is no wider than the screen" checks** (the driver
+       read the strip after F10 closed). They passed 10 of 10 in run 5 on the same strip code and the same translation files.
+       The driver now reads the strip with edit mode on and prints SKIP if it is absent; built 0/0, NOT yet run.
+    `img\L-Russian-f10.png`: the preset row is two rows of two and "По умолчанию" is whole.
+- **Open, the owner's calls:** copying the tested build into the Blood Fury Admin profile (the permission layer refused once;
+  needs the owner's go in plain words); native review of the nine machine translations; whether trade outcome lines show
+  after the window closes; the quiver bar's first place on the owner's profile; the HUD clock and compass over the panel at
+  1280x720; the Compact page covering the Close strip when the page drops below; fold and upload of 0.11.4 (not asked for).
+
+## 2026-12-06 (newest, read this first): the owner's four reports from Blood Fury, built, NOT seen in game, NOT committed
+
+- **Where the work is:** the Windows PC, `C:\Users\rglmo\WubarrkCODING\ValheimMods\BarrkUI`, copied the same evening from TheWall's
+  `ValheimMods\BarrkUI` in one paced robocopy (without `bin`, `obj`, `compat-against`, `HELPER`, the zips, the unpacked `-hexium`
+  folders and `ThunderstoreDist` except its manifest). Branch **`fix/hall-dialogs-chat-arrow-slots`** off `master`; the earlier
+  uncommitted 0.11.1-0.11.3 work is in the same working tree. Nothing committed, nothing written back to TheWall (the owner does that).
+  The local libs-Tools mirror lacked `SharedNet\` and `SharedMedia\`; both were fetched from TheWall for the build.
+- **The reports (owner, in chat, no screenshot), from the Gale profile "Blood Fury - Admin" on 0.11.3** (Arrangement = Grid,
+  Look = Leather, UO Art Skin Mode = Off, Frame Style = Runic, Backpacks installed, no VALtimaOnline, AzuMiscPatches):
+  1. "needs a way better extended inventory layout" and "it seems to always show UO". **Reading acted on:** not the UO art (none is
+     loaded there: `uo-art skin: 0 role(s)`), but that all three arrangements are the same UO paperdoll and Look = Leather silently
+     falls back to Norse, so no setting changes what you see. The owner has not confirmed this reading.
+  2. "the inventory stays stuck open when opening say skills or achievements".
+  3. "the chat and chat box dont line up".
+  4. "add 2 slots or configable amount of slots for arrows".
+- **What was done:**
+  - **Dialogs (2).** `HallOfArmsPanel.KeepBelowDialogs`: the panel was the LAST child of `Inventory_screen/root`, so it drew over
+    Skills, Trophies, Achievements, the Compendium, variants and the split box; it now sits just under the first of them.
+    `PanelTheme.Overlays` gained `m_achievementsPanel` (new in Valheim 1.0, never listed), so the inventory's IMGUI frames step
+    aside for it and it is re-skinned like the other four.
+  - **Chat (3).** `ChatOverhaulWindow.ReconcileChatWidth` spent its one-shot latch on a `LayoutEngine.Resize` the engine refuses
+    until it has a baseline (three passes after the box is first ACTIVE). With no arrival shout (AzuMiscPatches turns it off) the
+    box's first frame is the first Enter, so it never grew to its button bar. New `LayoutEngine.IsMeasured`; the reconcile, the
+    placement sync and the deferred fit now wait for it. The saved `Chat_box/root` x = -15.5 with w = 0 was the fit's own pull-back
+    at 1440p, not a drag.
+  - **Arrow slots (4).** `HallOfArms\Engine\ArrowSlots.cs`: four Holder slots `arrows1..4` (rune ᚦ, Anatomy.Quiver, cells 12-15),
+    all always registered, `Available` per the new setting **Arrow Slots** (0-4, default 2; section 10 now has 14 entries). Vanilla
+    finds ammo by walking the whole inventory (`Inventory.GetAmmoItem`), so a slot cell is shot from; bag arrows are used FIRST
+    unless a stack is equipped (vanilla order, left as is). `ArmsEngine.HolderFor`, `StrayReason`, `SweepStrays`;
+    `vikingos_slotstest arrows` (24 checks).
+  - **Compact arrangement (1).** `ArmsPreset.Compact` (added last in the enum), now the DEFAULT for a new config file (an existing
+    cfg keeps its value). No figure: sockets of one bag pitch less a 2-unit seam, four to a column, columns grow with the slots
+    (order: head..pack, satchel, every quiver/arrow slot, quick slots), a row of five small rune stones beneath, pages in a flyout
+    beside the panel. Its own object `root/Hall of Arms Compact` (so its F10 place is apart from the figure panel's), built at
+    scale 1, hung on the bag's right edge beyond the armour/weight roundels (`CompactSpot`; then the left edge; then the old
+    centred rule). It re-docks when the bag moves by retiring and rebuilding the panel (`Redock`, at most 8 per opening).
+    `SlotMap.Result` has `PanelW/PanelH/Figure/CellTop`; the three figure arrangements give the same boxes as before.
+- **Verdicts.** Build: **PASS**, `heavy.ps1 4G vikingos-build`, 0 warnings, 0 errors; `bin\Release\net48\VikingOS.dll` =
+  `HexiumDist\plugins\VikingOS.dll`, 6,397,440 bytes, md5 `98c74eeefd52518ffeb82bc42ec74af6` (the 20:30 rebuild with the three
+  older fixes in; stale after any further build).
+  SlotMap offline test: **PASS, 2812 of 2812 checks** (sizes 9/12/16/22/30 with and without the arrow holders, four arrangements,
+  the three old ones bit-identical to HEAD's SlotMap). In game: **NOT ASSESSED, 0 of 4 fixes seen** (no client run: it needs the
+  owner's go). `vikingos_slotstest`: NOT ASSESSED (0 run of its checks; it runs in game). Server smoke: NOT ASSESSED (no
+  `tools\server-smoke.ps1` for this mod yet).
+- **Version: still 0.11.3 everywhere** (csproj, Plugin, manifest), on purpose: the handshake needs client == server, so a 0.11.3
+  build can be tried against a 0.11.3 server. A release of this is **0.11.4** (0.11.3 is published); the CHANGELOG already has a
+  `[0.11.4] — not released yet` section. Before a fold: bump the three versions together, rewrite the README's Hall of Arms
+  chapter in `README.src.md` (it still presents the figure as what you see; add Compact, Arrow Slots, "four arrangements") and
+  forge it, and run the `mod-release` gate.
+- **Open, for the owner:**
+  1. Is the reading of "always shows UO" right?
+  2. Compact hangs beyond the armour/weight roundels (a gutter of about 70 units), not flush to the wood. Flush would cover them;
+     trying the bag's LEFT edge first is a two-line swap in `CompactSpot`.
+  3. Should arrows in the arrow slots be shot before the bag's? (a postfix on `Inventory.GetAmmoItem`; it also changes which
+     stack a turret loads.)
+  4. After an F10 reset of the chat's size the box stays narrower than its bar until restart (the latch is keyed on bar width).
+     Re-arming it makes the box grow again right after a reset.
+  5. Look = Leather without VALtima's art still falls back to Norse without a word (unchanged).
+- **Three older bugs found on the way, FIXED the same evening on the owner's word ("fix the 3 issues"), none seen in game:**
+  - **An API slot took quick1's cell.** `SlotDef.PreferredCell` defaulted to -1, which `EnsureAssignments` read as "the last cell".
+    Now `SlotDef.NoPreference` (int.MinValue) is the default and `SlotDef.PreferredCellFor(count)` is the one place the cell is
+    worked out (ArmsEngine and SlotsTest both call it). Nothing is migrated: a character whose API slot already sits in the last
+    cell keeps it. New self-test mode `vikingos_slotstest nopref` (6 checks, also in `all`), on a throwaway cell map
+    (`SlotRegistry.OrderedWith`, so nothing is registered).
+  - **An F10 offset went on twice when an object was replaced at the same path in the same frame.** `LayoutEngine.Capture` now
+    drops a baseline measured on another object (and the applied flags), and `ApplyOne`, `ClampToScreen`, `FitOnScreen`, `Resize`
+    and `IsMeasured` all ask `HasBaselineFor(entry, rt)`. The panel's one-empty-frame work-round (`Retire`, `RetireArrangement`)
+    is STILL IN PLACE and masks this fix: to prove the engine fix, rebuild a moved panel in the same frame with the work-round
+    bypassed. Left alone: `Entry.Cached` is not re-resolved by path while the old object is still alive (renamed or reparented).
+  - **Elements under the 2nd and later "Messages" / "Menus" roots resolved against the first root** (`RootResolverFor`, deleted):
+    `Walk` now carries the resolver of the root it started from. Ids are unchanged, so saved layouts keep their meaning; positions
+    saved for elements under ClosedCaptions, Tutorial, JoinCodeOverlay, UnifiedPopup and ConnectionPanel can now be applied.
+- **`tools\` is new** (`<Compile Remove="tools\**\*.cs" />` in the csproj): `tools\slotmap-test\` is the offline SlotMap test,
+  run with `heavy.ps1 4G vikingos-slotmap-test dotnet run --project tools\slotmap-test\SlotMapTest.csproj -c Release`.
+- **The client autotest exists now: `tools\vos-autotest\`** (driver `src\AutoTest.cs` + `src\Phases.cs`, `run-autotest.ps1`; copied from
+  AwayFromHome's rig). Build the driver AFTER the plugin (`heavy.ps1 4G vikingos-autotest-build dotnet build
+  tools\vos-autotest\VOSAutoTest.csproj -c Release`), run with `heavy.ps1 6G vikingos-client powershell -NoProfile -ExecutionPolicy
+  Bypass -File tools\vos-autotest\run-autotest.ps1`, only on the owner's go. It takes about 2.5 minutes; private copy in
+  `%USERPROFILE%\valheim-testbed\autotest-vikingos`. Phases: A boot, W world (the arrival shout suppressed), C chat box and bar,
+  S `vikingos_slotstest all`, H Compact panel (+ hover text, share box, joined frame), D dialogs, R arrow slots (+ HUD quiver),
+  G arrangements, B HUD bars dragged. The owner's own mouse reaches the game window during a run (run 1: a real drag moved the
+  Share Item box and a HUD widget), so ask for hands off.
+- **Run 1 (2026-12-06 20:39, DLL md5 `98c74eee…`): FAIL, 135 pass, 2 fail, 1 skipped of 138; 0 error lines; real saves and
+  registry unchanged.** Passed: every dialog over the panel (4 of 4 + frames), all 21 arrow-slot checks, the arrangements,
+  slotstest 62 of 63. The two fails: (1) slotstest "every slot with an explicit cell still has exactly that cell": the
+  no-preference fix sent an API slot to the FIRST free cell, the helm's, because it sorts before the helm; fixed by
+  `SlotRegistry.AssignAll` (slots that name a cell first, the rest after; engine and self-test both call it); (2) "first row level
+  with the bag" was the driver's own mistake (it measured a third-row socket; the numbers show the top row level). The skip: the
+  chat input never took focus (the game window was not in front); the chat phase now runs first and needs no focus. The
+  screenshots showed what no check did: **the Share Item box was drawn on top of the Compact panel** (and the figure panel's top).
+- **Added after run 1, built (DLL md5 `58bc3c25…`, 6,410,752 bytes, 21:03), NOT yet seen in game:**
+  - **Share Item box:** `PanelFrame.TryJoinCompact` joins the Compact panel to the bag's cluster (one gold frame round bag, roundels
+    and panel; switch `JoinCompactToBag`), `HallBoxes`/`HallShown`/`HallJoined`; `ChatOverhaulWindow.DockClearOfHall` (right, left,
+    under the bag, nearest free spot). A box the player dragged (`Share Item Box X/Y` >= 0) is left where it is.
+  - **Hover text (owner: "runes are nice and all, but sometimes is hard to figure what should go where"):**
+    `HallOfArms\Engine\SlotHints.cs` has the words per slot key; `HallOfArmsPanel.HintEmptyCells` writes them onto the empty
+    cell's own UITooltip in the `InventoryGrid.UpdateGui` postfix (the well's tooltip was always hidden under the cell).
+  - **HUD (owner: "make the arrows and quick slots moveable ... like the compase and time are"):** `QuickBar.cs` rebuilt round one
+    builder for two bars, `hudroot/Hall of Arms Pouch` (unchanged id, the owner's saved offset still applies) and the new
+    `hudroot/Hall of Arms Quiver` (one cell per open arrow slot, gold rim on the stack in use, away at 0). Both drag directly while
+    the cursor is free, through the layout engine's own offset (`LayoutEngine.Nudge` + `Commit`), with HudWidgets' gates and
+    LayoutSnap. `QuickBar.TestDrag/TestCanGrab/TestRect` are for the driver. Open: the quiver has no saved place on the owner's
+    profile, so it first shows at its default (192, -150), far from their pouch.
+  - Verdicts for this build: build PASS (0 warnings, 0 errors), SlotMap test PASS 2812 of 2812, driver build PASS.
+- **Run 2 (21:15, the `58bc3c25…` DLL): FAIL, 156 pass, 3 fail, 0 skipped of 159; 0 error lines; real saves and registry
+  unchanged. All three fails are the DRIVER's, not the mod's.** New passes: slotstest 63 of 63, hover text on 12 of 12 empty
+  slots, the Share Item box clear of the panel in all four arrangements (it docks under the bag at 1280x720), one frame round
+  bag and Compact panel, the quiver following counts 0/2/4 and marking the stack in use, both HUD bars moving by exactly the
+  dragged distance. The fails: (1, 2) the chat bar was never reconciled, because the bar is only drawn while the chat input
+  has the FOCUS and the driver had only put the box up (the driver now opens chat the way Enter does: window on, input on,
+  ActivateInputField; VikingOS's RefocusInput cannot do it for a hidden window); (3) "a press on the pouch can grab it" was
+  false because the driver had dragged the pouch UNDER the Share Item box, where the press rightly belongs to the box (the
+  driver now drags both bars to open ground and checks each). **So the chat fix is still NOT ASSESSED in game** (run 1's
+  screenshot G-uobody did show a grown box and bar lined up, 1155 px at 720p, after a real key press of the owner's; that is
+  an observation, not a check). Driver rebuilt (22f3ab10…); run 3 waits for the owner's go.
+- **Run 3 (21:42, the same `58bc3c25…` DLL, driver `22f3ab10…`): PASS, 160 pass, 0 fail, 0 skipped of 160; 0 error lines; real
+  saves and registry unchanged.** The chat fix is now checked in game: with no arrival shout the box was first shown by the
+  focus (frame 2), measured at frame 4, reconciled at frame 4, and box = bar = 1119 px at 1280x720 (size adjustment 1178.7
+  units; shot `C1-chat.png`: box, bar and gold frame read as one window). Both HUD bars grab with the inventory open.
+  Output: `%USERPROFILE%\valheim-testbed\autotest-vikingos\runs\20261206-214220` (stale as evidence after any further build).
+  NOT covered by the rig: two players, a real bow shot, a chest open beside the Compact panel, a Compact page flyout, an F10
+  move followed by an arrangement switch with the panel's one-frame work-round bypassed, AzuEPI installed, the owner's own
+  resolution and profile (Blood Fury has 60+ mods), a dedicated server (no `tools\server-smoke.ps1` yet).
+- **Run 4 (2026-12-07 06:50, DLL md5 `c66784e4…` / sha256 `87718b69…`, built 2026-12-06 22:52): PASS, 177 pass, 0 fail, 0
+  skipped of 177; 0 error lines; real saves and registry unchanged.** All three "fix the 3" changes checked in game: the
+  panel's oak reaches the bag's wood (panel left 412 px, wood right 413.3, gutter 70 units) with the bag drawn over it (panel
+  at index 1, bag at 2) and a click reaching the cell in 13 of 13 sockets; the ammo lookup takes Arrows 1 with other arrows in
+  the bag; after an F10 reset the chat box grew back (1119 px = bar) and a box narrowed on purpose stayed narrow (1019 px);
+  slotstest 72 of 72. Output: `%USERPROFILE%\valheim-testbed\autotest-vikingos\runs\20261207-065011`.
+- **NOT deployed.** The owner's Gale profile "Blood Fury - Admin" still runs the published 0.11.3 DLL (md5 `da60cbb2…`, at
+  `...\profiles\Blood Fury - Admin\BepInEx\plugins\Wubarrk-VikingOS\VikingOS.dll`). On 2026-12-07 ~07:00 I tried to back that DLL
+  up and copy the run-4 DLL in (the owner had answered the copy question with "fix the 3 first"); the permission layer refused
+  the command and nothing was written. A deploy needs the owner's go in plain words ("copy the build into Blood Fury Admin
+  now"), Valheim closed, a backup of the old DLL outside the profile, and the md5 checked after. The build is still version
+  0.11.3, so it joins a 0.11.3 server; the profile's cfg has Arrangement = Grid (Compact must be chosen by hand).
+- **After run 3, on the owner's "fix the 3 first" (the three open calls), built 22:52 (sha256 `87718b69…`):**
+  1. **Compact flush against the bag.** `SlotMap.Layout(..., gutter)` / `Result.Gutter`: the panel's oak reaches the bag's wood
+     (`BagEdges`: wood = the largest shown bag background, right = everything incl. the roundels; gutter = ceil(right + DockGap -
+     wood) + 2, rounded, in the plan signature, settled over 5 frames), the cells stay where they were, and the panel is drawn
+     BEFORE `gui.m_player` (`KeepBelowDialogs`, `_underBag`) so the roundels sit on the oak. Back on top while a page flyout is
+     open. No roundels found: gutter 0, today's gap. Not checked: an open chest against the cells.
+  2. **Arrow slots are shot first.** `ArmsPatches.GetAmmoItem_Postfix` (inventories Hall of Arms governs only): Arrows 1, 2, ...
+     before the bag; a right-clicked stack still wins; a turret loaded from the player takes from the slots first too.
+     `SlotsTest.ArrowsFirst` (+9 checks in `arrows`). The "Arrow Slots" description and ArrowSlots.cs's header say so.
+  3. **The chat box grows back after an F10 reset.** `ReconcileChatWidth` re-arms when the bar is unchanged, the box is 2 px or
+     more narrower AND its size adjustment is exactly zero (a reset); a non-zero adjustment (narrowed on purpose) is left alone.
+  Verdicts: build PASS (0 warnings, 0 errors), driver build PASS, SlotMap test PASS 6662 of 6662 (gutter cases added). The
+  driver gained checks for all three (oak reaches the wood, bag drawn over the gutter, a click reaches every socket cell,
+  slots-first lookup, reset regrow, deliberate narrowing kept). Client autotest for THIS build: NOT ASSESSED (run 4 waits for
+  the owner's go; run 3's PASS was the previous build).
+- **Seen on the 1280x720 shots, left alone:** the HUD clock and compass (IMGUI, top centre by default) are drawn over the
+  Compact panel's corner and over any open dialog at that window size.
+
+## 2026-11-18 (newest, read this first): 0.11.3, the F10 double-offset fix
+
+- **Where the work is:** the LOCAL copy `~/WubarrkCODING/BarrkUI` (rsynced from TheWall's `ValheimMods/BarrkUI` the same day,
+  without bin/obj/*.mp4). Nothing was written back to TheWall and nothing was committed: the owner coordinates that.
+- **The bug (found from Runic's autotest):** `HallOfArmsPanel.cs:306` calls `LayoutEngine.RediscoverSoon()` when the Hall of Arms
+  builds (the first inventory open of a session). `EnsureDiscovered` rebuilt every entry with no baseline, so the next capture
+  measured each adjusted element at baseline + offset and the offset went on twice. Proved on the vanilla health panel
+  (layout +100,+50 -> on screen +200,+100) and on Runic's spell bar (-300,+40 -> -600,+80).
+- **The fix (`Layout/LayoutEngine.cs` EnsureDiscovered):** within one session (`_entriesSession`), entries carry their baseline,
+  live adjustments and applied flags over by id; the baseline's InstanceId check still re-measures anything rebuilt. The reflow,
+  bar and upright caches are forgotten only on a new session (the reflow cache's own comment: re-measuring later adopts our
+  adjustment as the game's intent - the same class of bug).
+- **Version 0.11.3** (csproj, Plugin.PluginVersion, manifest). Docs start from the PUBLISHED 0.11.2 package (one README for every
+  store, website https://ravenirongames.com/), which was newer than this repo's HexiumDist. Every release is breaking (the
+  version handshake): server and players update together.
+
+## 2026-10-18 (read this next): 0.11.0 "Hall of Arms" built, seen in game, fixed, documented with README schema v2, folded as ONE release zip for both stores, COMMITTED AND PUSHED to origin/master. NOT uploaded to either store, NOT deployed to ADMIN.
 
 **Where it stands at wrap (~19:15):**
 - **The release zip:** `HexiumDist/VikingOS-v0.11.0.zip` (md5 `3ec3ae0631d4…`, DLL `282e13cf…`) is ready to upload, the same zip to Hexium and to Thunderstore (new listing `Wubarrk-VikingOS`). The user uploads it.
@@ -51,7 +287,7 @@ AzuEPI only ever gave them a visible cell. Migration from AzuEPI reads the playe
 **Candidate: plain `0.11.0`** (the user, ~18:00: "loose the beta one, just stick with real version 0.11.0"). `HexiumDist/VikingOS-v0.11.0-hexium.zip`, 5,116,215 bytes, md5 `3ec3ae0631d4…` (re-folded for the second README, Open Beta dropped), inner DLL `282e13cf…` = `bin/Release/net48/VikingOS.dll`. The beta.1 zips (never uploaded; the first had the three bugs below) were deleted. `fold-packages.py` now accepts a plain `X.Y.Z` Hexium manifest as well as `-beta.N`/`-rc.N`.
 - Plugin, csproj and Hexium manifest `0.11.0`; CHANGELOG heading `[0.11.0]` with a versions-must-match note; ThunderstoreDist untouched.
 - **0.10.0-rc.4 IS LIVE on Hexium** (package metrics, 2026-10-18: latest_version 0.10.0-rc.4, 66 downloads), so rc.4 was uploaded after all.
-- **The second README (what ships):** the user found the first overhaul "looks the same" and reported that the pictures and jump links don't work on Hexium or Thunderstore. Checked on the live pages: relative images (`icon.png`) are broken on both; Hexium numbers heading ids `rm-N` and Thunderstore gives none, so every `#anchor` link is dead; shields.io badges, tables, blockquotes and `<details>` all render. The README was rebuilt with chapter banners (shields `for-the-badge`), "You | It" cards and folded "📖 Read the saga" sections, with no contents list, no jump links and no relative images. All 17 badges were fetched and render. A preview (`scratchpad/readme-preview.html` and `.png`) was sent to the user. The schema now lives in **`~/WubarrkCODING/libs-Tools/README-SCHEMA-v2.md`** (the user: "put that in libs-tools immediataely"), with a fill-in template and a pre-fold checklist; the BarrkUI copy was removed. "Open Beta" was dropped from the README (the user: "drop the open beta, we can use it when we post actual beta versions"); a STATUS badge now appears only on -beta/-rc versions.
+- **The second README (what ships):** the user found the first overhaul "looks the same" and reported that the pictures and jump links don't work on Hexium or Thunderstore. Checked on the live pages: relative images (`icon.png`) are broken on both; Hexium numbers heading ids `rm-N` and Thunderstore gives none, so every `#anchor` link is dead; shields.io badges, tables, blockquotes and `<details>` all render. The README was rebuilt with chapter banners (shields `for-the-badge`), "You | It" cards and folded "📖 Read the saga" sections, with no contents list, no jump links and no relative images. All 17 badges were fetched and render. A preview (`scratchpad/readme-preview.html` and `.png`) was sent to the user. The schema now lives in **`~/WubarrkCODING/ValheimMods/libs-Tools/README-SCHEMA-v2.md`** (the user: "put that in libs-tools immediataely"), with a fill-in template and a pre-fold checklist; the BarrkUI copy was removed. "Open Beta" was dropped from the README (the user: "drop the open beta, we can use it when we post actual beta versions"); a STATUS badge now appears only on -beta/-rc versions.
 - **README overhauled to "README schema v2"** (the user's words; this first version was superseded the same hour, see above). The schema (now in libs-Tools, see below): a fixed order, a "What's new in X.Y.Z" section replaced each version, one Read-this-first block, At a glance, features in chapters, Keys and commands, and settings split server-synced vs local. Every setting name was checked against ConfigManager, and the contents list was checked against the headings by script.
 - Every release is breaking: server and clients update together.
 - The post-build step copies every build into `HexiumDist/plugins`, so the staged rc.4 DLL is gone from there; rc.4's DLL survives in its zip and in the unpacked rc.4 folder.
@@ -118,7 +354,7 @@ AzuEPI only ever gave them a visible cell. Migration from AzuEPI reads the playe
 
 **Next session, in order of likely value:**
 1. **The user's look at the build in ADMIN** (offer the deploy first; the checklist is in the newest entry). Fixes from that, then the layout (item 2 under Not done), then a final fold with `--force`.
-2. **The two trade findings, as their own patch (row F c).** The sources are the VALtimaOnline session's notes (read-only: `/home/rohan/WubarrkCODING/ValtimaOnline/HANDOFF.md`, lines ~404-407, and the user's ruling at line ~330, sheet v39 B3: "leave VikingOS as it is (do NOT tell its session about the two trade holes)"). The user has since said "continue all fixes" after the findings were laid out in the matrix, but it is worth confirming that wording before touching escrow. The findings: **(a)** the escrow keys players by the session uid, which is random per join, so goods are stranded across a reconnect; **(b)** its ledger file runs ahead of the 30-minute character save. Their crash test (192 cases) gave VikingOS's order "1 dupe and 1 loss"; theirs gave none. The memory `vikingos-trade-escrow-invariants` is the law: one place at every instant; at-least-once needs a receiver ledger; with ServerCharacters nothing is undoable. A change needs the duplication argument re-derived from scratch, `vikingos_tradetest` extended to the crash cases, and a two-player test (a second tester exists but is occasional). Do it in a separate patch, and do not bundle it with a quest build.
+2. **The two trade findings, as their own patch (row F c).** The sources are the VALtimaOnline session's notes (read-only: `/home/rohan/WubarrkCODING/ValheimMods/ValtimaOnline/HANDOFF.md`, lines ~404-407, and the user's ruling at line ~330, sheet v39 B3: "leave VikingOS as it is (do NOT tell its session about the two trade holes)"). The user has since said "continue all fixes" after the findings were laid out in the matrix, but it is worth confirming that wording before touching escrow. The findings: **(a)** the escrow keys players by the session uid, which is random per join, so goods are stranded across a reconnect; **(b)** its ledger file runs ahead of the 30-minute character save. Their crash test (192 cases) gave VikingOS's order "1 dupe and 1 loss"; theirs gave none. The memory `vikingos-trade-escrow-invariants` is the law: one place at every instant; at-least-once needs a receiver ledger; with ServerCharacters nothing is undoable. A change needs the duplication argument re-derived from scratch, `vikingos_tradetest` extended to the crash cases, and a two-player test (a second tester exists but is occasional). Do it in a separate patch, and do not bundle it with a quest build.
 3. KLIPY: the key is registered and built in (see "The KLIPY key is built in" above). Still the user's: request Production access in the Partner Panel (the key allows only 100 requests an hour in total in testing mode). Optional attribution still undone: a KLIPY watermark on the shared card, the logo pack. Seen in a game window: nothing of the GIF panel yet.
 4. radar-world2: wait for the VALtimaOnline peer's staged build (they will message; `ListAgents` before messaging); the user decides deploy timing.
 5. Optional: trim the 2,009 PNGs no shortcode reaches (2.05 MB of the 6.1 MB DLL; LICENSE.md and the README Credits say "the complete v15.1.0 set", so those sentences must change with it); a README line telling people to install only one of the two listings (offered, not added); Thunderstore's dependency to 5.4.2351 whenever a Thunderstore package is next made (it needs a new Thunderstore version number; 0.10.0 is frozen). DONE this session and no longer open: the 42 missing gemoji names.
@@ -131,7 +367,7 @@ AzuEPI only ever gave them a visible cell. Migration from AzuEPI reads the playe
 
 ## REFERENCE — the VALtimaOnline quest-window contract (read 2026-10-11 from the peer's repo; BUILT in VikingOS the same day, see the newest entry)
 
-Canonical sources, read-only for us: `/home/rohan/WubarrkCODING/ValtimaOnline/ValtimaQuests.cs`, `Quests/Core/Api/{ApiJson,DialogJson,JournalJson,NoticeText}.cs`, and the design in `docs/research/2026-10-06-npcs-quests/quest-system-base.md` section 11. The KG comparison is in `kg-marketplace-format.md` section 8 and `quest-system-base.md` section 5.2. The peer owns them and may change them; additive changes keep `ApiVersion` at 1.
+Canonical sources, read-only for us: `/home/rohan/WubarrkCODING/ValheimMods/ValtimaOnline/ValtimaQuests.cs`, `Quests/Core/Api/{ApiJson,DialogJson,JournalJson,NoticeText}.cs`, and the design in `docs/research/2026-10-06-npcs-quests/quest-system-base.md` section 11. The KG comparison is in `kg-marketplace-format.md` section 8 and `quest-system-base.md` section 5.2. The peer owns them and may change them; additive changes keep `ApiVersion` at 1.
 
 **Who draws what.** VALtima owns decisions, state, texts, rewards and what the NPC markers mean, and ships a minimal fallback (procedural uGUI dialog, journal, three-line tracker, notices through vanilla `MessageHud`). VikingOS would be "the real skin" (UO parchment; art roles such as `quest.dialog.frame` and `quest.journal.frame`, to be agreed with the peer). While VikingOS holds the claim the fallback stays hidden.
 

@@ -139,7 +139,7 @@
 Audited 2026-09-09 against `libs-Tools/1.0/DECOMPILED/assembly_valheim.decompiled.cs` (client 1.0.7,
 build 25185596) and `assembly_valheim_SERVER.decompiled.cs` (server 1.0.7, build 25185644), plus
 `assembly_guiutils.decompiled.cs` for `GuiBar`. Line numbers below are from those files. Pre-1.0
-shapes are from `libs-Tools/OLD-DECOMPILED ASSEMBLY VALHEIM-build21981559/` where they differ.
+shapes are from `libs-Tools/OLD/OLD-DECOMPILED ASSEMBLY VALHEIM-build21981559/` where they differ.
 
 ---
 

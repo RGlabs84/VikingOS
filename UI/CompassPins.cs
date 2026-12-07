@@ -186,27 +186,32 @@ namespace BarrkUI.UI
 
         private static string LabelFor(Minimap.PinData p)
         {
-            if (!string.IsNullOrEmpty(p.m_name)) return p.m_name;
+            // A pin's own name is data and shows as written. One given as a token ("$...") is what the map itself puts through
+            // Localization.Localize when it draws the name, so the compass does the same and the two read alike.
+            if (!string.IsNullOrEmpty(p.m_name))
+                return p.m_name[0] == '$' && Localization.instance != null ? Localization.instance.Localize(p.m_name) : p.m_name;
 
             // An unnamed pin still deserves to say what it is. Vanilla names none of these; a mod's pins
-            // almost always carry a name of their own and never reach this switch.
+            // almost always carry a name of their own and never reach this switch. These words are ours, so they are the player's
+            // language (the list is rebuilt ten times a second, so a language change shows at once); a pin's own name above is data.
             switch (p.m_type)
             {
-                case Minimap.PinType.Death: return "Death";
-                case Minimap.PinType.Bed: return "Home";
-                case Minimap.PinType.Boss: return "Boss";
-                case Minimap.PinType.Shout: return "Shout";
-                case Minimap.PinType.Ping: return "Ping";
-                case Minimap.PinType.RandomEvent: return "Event";
-                case Minimap.PinType.Player: return "Player";
-                default: return "Pin";
+                case Minimap.PinType.Death: return VosText.L("vos_hud_pin_death");
+                case Minimap.PinType.Bed: return VosText.L("vos_hud_pin_home");
+                case Minimap.PinType.Boss: return VosText.L("vos_hud_pin_boss");
+                case Minimap.PinType.Shout: return VosText.L("vos_hud_pin_shout");
+                case Minimap.PinType.Ping: return VosText.L("vos_hud_pin_ping");
+                case Minimap.PinType.RandomEvent: return VosText.L("vos_hud_pin_event");
+                case Minimap.PinType.Player: return VosText.L("vos_hud_pin_player");
+                default: return VosText.L("vos_hud_pin_pin");
             }
         }
 
         public static string DistanceText(float metres)
         {
-            if (metres < 1000f) return Mathf.RoundToInt(metres).ToString() + "m";
-            return (metres / 1000f).ToString("0.0") + "km";
+            // The number is data; the unit sits where the language puts it ("$1m", "$1 м").
+            if (metres < 1000f) return VosText.L("vos_hud_dist_m", Mathf.RoundToInt(metres).ToString());
+            return VosText.L("vos_hud_dist_km", (metres / 1000f).ToString("0.0"));
         }
     }
 }

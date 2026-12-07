@@ -31,6 +31,21 @@ namespace BarrkUI.Layout
         private const int CurrentVersion = 1;
         private const string Extension = ".json";
 
+        // The longest name a preset may have: the menu's name box and the check below both use it.
+        public const int MaxNameLength = 48;
+
+        // The words of every message this class hands back, in the player's language - or, for the log (english: true),
+        // in English. A preset's NAME is a file name the player typed, never translated; it travels in as $1.
+        private static string T(bool english, string key, params object[] words) =>
+            english ? VosText.En(key, words) : VosText.L(key, words);
+
+        // "3 elements" / "1 element", "2 settings" / "1 setting": a count that changes the wording is a _one / _many pair.
+        private static string Elements(bool english, int n) =>
+            english ? VosText.En(n == 1 ? "vos_layout_n_elements_one" : "vos_layout_n_elements_many", n) : VosText.Count("vos_layout_n_elements", n);
+
+        private static string Settings(bool english, int n) =>
+            english ? VosText.En(n == 1 ? "vos_layout_n_settings_one" : "vos_layout_n_settings_many", n) : VosText.Count("vos_layout_n_settings", n);
+
         [Serializable]
         private sealed class PresetFile
         {
@@ -100,9 +115,10 @@ namespace BarrkUI.Layout
 
         // ---- save --------------------------------------------------------------------------------------
 
-        public static bool Save(string name, out string message)
+        // `message` is for the player; pass english: true where it only goes to the log.
+        public static bool Save(string name, out string message, bool english = false)
         {
-            string file = ResolvePath(name, out message);
+            string file = ResolvePath(name, out message, english);
             if (file == null) return false;
 
             try
@@ -119,13 +135,13 @@ namespace BarrkUI.Layout
 
                 Refresh();
 
-                message = $"Saved \"{preset.Name}\" - {preset.Elements.Count} element(s) and {preset.Settings.Count} setting(s).";
+                message = T(english, "vos_layout_saved", preset.Name, Elements(english, preset.Elements.Count), Settings(english, preset.Settings.Count));
                 Diagnostics.Trace(() => $"presets: wrote {file}");
                 return true;
             }
             catch (Exception ex)
             {
-                message = $"Could not save \"{name}\": {ex.Message}";
+                message = T(english, "vos_layout_save_failed", name, ex.Message);
                 Plugin.Log.LogError($"preset save failed for \"{name}\". Reason: {ex}");
                 return false;
             }
@@ -133,14 +149,14 @@ namespace BarrkUI.Layout
 
         // ---- load --------------------------------------------------------------------------------------
 
-        public static bool Load(string name, out string message)
+        public static bool Load(string name, out string message, bool english = false)
         {
-            string file = ResolvePath(name, out message);
+            string file = ResolvePath(name, out message, english);
             if (file == null) return false;
 
             if (!File.Exists(file))
             {
-                message = $"There is no preset called \"{name}\".";
+                message = T(english, "vos_layout_no_preset", name);
                 return false;
             }
 
@@ -149,7 +165,7 @@ namespace BarrkUI.Layout
                 PresetFile preset = JsonConvert.DeserializeObject<PresetFile>(File.ReadAllText(file));
                 if (preset == null)
                 {
-                    message = $"\"{name}\" is empty or unreadable and was NOT applied.";
+                    message = T(english, "vos_layout_empty_preset", name);
                     return false;
                 }
 
@@ -163,7 +179,7 @@ namespace BarrkUI.Layout
                 LayoutEngine.ApplyAll(preset.Elements);
 
                 int elements = preset.Elements?.Count ?? 0;
-                message = $"Loaded \"{name}\" - {elements} element(s) and {settings} setting(s).";
+                message = T(english, "vos_layout_loaded", name, Elements(english, elements), Settings(english, settings));
                 Diagnostics.Trace(() => $"presets: applied {file} ({elements} elements, {settings} settings)");
                 return true;
             }
@@ -171,7 +187,7 @@ namespace BarrkUI.Layout
             {
                 // Deliberately leaves the live layout ALONE on a bad file rather than half-applying it: a
                 // corrupt preset must not be able to destroy the arrangement it was supposed to replace.
-                message = $"\"{name}\" could not be read, so nothing was changed: {ex.Message}";
+                message = T(english, "vos_layout_load_failed", name, ex.Message);
                 Plugin.Log.LogError($"preset load failed for \"{name}\". Reason: {ex}");
                 return false;
             }
@@ -179,28 +195,28 @@ namespace BarrkUI.Layout
 
         // ---- delete ------------------------------------------------------------------------------------
 
-        public static bool Delete(string name, out string message)
+        public static bool Delete(string name, out string message, bool english = false)
         {
-            string file = ResolvePath(name, out message);
+            string file = ResolvePath(name, out message, english);
             if (file == null) return false;
 
             try
             {
                 if (!File.Exists(file))
                 {
-                    message = $"There is no preset called \"{name}\".";
+                    message = T(english, "vos_layout_no_preset", name);
                     return false;
                 }
 
                 File.Delete(file);
                 Refresh();
 
-                message = $"Deleted \"{name}\".";
+                message = T(english, "vos_layout_deleted", name);
                 return true;
             }
             catch (Exception ex)
             {
-                message = $"Could not delete \"{name}\": {ex.Message}";
+                message = T(english, "vos_layout_delete_failed", name, ex.Message);
                 Plugin.Log.LogError($"preset delete failed for \"{name}\". Reason: {ex}");
                 return false;
             }
@@ -273,13 +289,13 @@ namespace BarrkUI.Layout
         // A preset name becomes a filename, so it has to survive the trip. Rejected rather than silently
         // mangled: a player who types a name with a slash in it and gets back a file called something else
         // has been lied to, and will not find it again.
-        private static string ResolvePath(string name, out string message)
+        private static string ResolvePath(string name, out string message, bool english)
         {
             message = null;
 
             if (string.IsNullOrWhiteSpace(name))
             {
-                message = "Give the preset a name first.";
+                message = T(english, "vos_layout_need_name");
                 return null;
             }
 
@@ -287,13 +303,13 @@ namespace BarrkUI.Layout
 
             if (trimmed.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
             {
-                message = "A preset name cannot contain \\ / : * ? \" < > |";
+                message = T(english, "vos_layout_bad_chars");
                 return null;
             }
 
-            if (trimmed.Length > 48)
+            if (trimmed.Length > MaxNameLength)
             {
-                message = "That name is too long - 48 characters at most.";
+                message = T(english, "vos_layout_name_long", MaxNameLength);
                 return null;
             }
 

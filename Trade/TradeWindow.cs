@@ -1,5 +1,8 @@
+using System;
 using System.Collections.Generic;
+using System.Reflection;
 using BarrkUI.Configuration;
+using BarrkUI.UI;
 using SharedUI;
 using UnityEngine;
 
@@ -19,361 +22,554 @@ namespace BarrkUI.Trading
     //
     // THE CONFIRM BUTTON IS THE LOUD ONE. Everything about the layout is arranged so that the last thing
     // you do before goods move is read the other column and press a button that has changed colour.
+    //
+    // MENUS SCHEMA V2 (0.11.4). The window is a UI.VosWindow, registered with UI.VosWindows as "VikingOS.Trade": modal, and
+    // WITH the inventory (trading means having the inventory open - that is where the items are dragged from - so the registry
+    // must not shut this window when the inventory is up). The frame, the drag by any empty part, the saved place, the screen
+    // clamp, the Esc, the cursor and input claims, the pause-menu gate and the tooltips are the foundation's.
+    //
+    // CLOSING THIS WINDOW MID-TRADE IS CANCELLING THE TRADE, because the window is the trade: there is no trade without it, and
+    // a window that closed while the session lived on would hold the partner waiting on a table nobody can see. So the registered
+    // close, the Close button, Esc, a vanilla menu or the map opening, and rule 12 (the player died, a cutscene began) all end in
+    // CloseAndCancel, which is what the old Cancel buttons did, and nothing else. The one exception is the settling screen: the
+    // goods are with the server by then and there is nothing to cancel, so there it only hides the window (see CloseAndCancel).
+    //
+    // ANOTHER WINDOW OPENING NEVER CLOSES IT: it registers with holds: true, so the registry shuts the newcomer instead (rule 10
+    // still holds - one at a time - and it is the trade that stays).
     internal static class TradeWindow
     {
-        public const string WindowId = "VikingOS_TradeWindow";
+        public const string WindowId = "VikingOS.Trade";
 
-        private static readonly int GuiWindowId = "VikingOS_TradeWindow".GetStableHashCode();
+        // Where the window opens: the entries hold PIXELS (default 320, 180 - the place the window has always opened at), -1
+        // would mean centred, so no legacyFractions.
+        private static readonly VosWindow Win = new VosWindow(WindowId, DesignSize,
+            () => ConfigManager.tradeWindowX, () => ConfigManager.tradeWindowY);
 
-        private static Rect _rect;
-        private static bool _rectInitialised;
-        private static Vector2 _committedPos = new Vector2(float.NaN, float.NaN);
+        static TradeWindow()
+        {
+            VosWindows.Register(WindowId, () => IsOpen, CloseAndCancel, modal: true, withInventory: true, holds: true);
+        }
+
+        // Only while the trade is in its settling phase: the player closed the window, the swap goes on without it.
+        private static bool _hidden;
 
         // Where an item can be dropped to add it to the offer, in SCREEN space. Read from Update as well as
         // OnGUI - by the same drag-release detection the share box uses - so it is the rect measured during
         // the draw pass rather than one recomputed outside an IMGUI pass, where style metrics are not
-        // reliable. It is measured inside the GUI.Window callback and must therefore be unclipped before it
-        // is stored; see the conversion in DrawTable for what happens when it is not.
+        // reliable. It is measured inside the window's callback and must therefore be unclipped before it
+        // is stored; see PublishDropZone for what happens when it is not.
         private static Rect _dropZone;
 
-        public static bool IsOpen => TradeRpc.Busy;
+        public static bool IsOpen => Win.IsOpen && TradeRpc.Busy && !_hidden;
         public static Rect DropZone => _dropZone;
         public static bool DropZoneKnown { get; private set; }
 
         // The whole window, for ChatOverhaulWindow.OverOwnChrome - a click anywhere on it must be recognised
         // as VikingOS chrome or Chat.Update's blanket defocus takes the chat window down underneath it.
-        public static Rect PanelRect => IsOpen ? _rect : new Rect(0f, 0f, 0f, 0f);
+        public static Rect PanelRect => IsOpen ? Win.Rect : new Rect(0f, 0f, 0f, 0f);
+
+        // For the test driver: the window object (its Rect, IsOpen) - the registry id is WindowId.
+        internal static VosWindow Window => Win;
 
         public static void ResetSession()
         {
             DropZoneKnown = false;
             _dropZone = new Rect(0f, 0f, 0f, 0f);
-            UIFocus.SetWantsCursor(WindowId, false);
-            UIFocus.SetBlocksGameInput(WindowId, false);
+            _hidden = false;
+            Win.Close();
         }
 
-        // ⚠️ THE SAME HOLE THE CHAT CHROME HAD, AND ON THE ONE WINDOW WHERE A STRAY CLICK COSTS MOST.
-        //
-        // Draw() claimed the cursor and nothing else, so every press on this window - including Confirm -
-        // was also a press the game read: Player.TakeInput (decompile 17774) opens with Chat.HasFocus(),
-        // this window never touched that gate, and unlike the chat strip it is routinely on screen with the
-        // chat input not focused, so vanilla was not covering for it either. Swinging an axe while reading
-        // a trade offer is the mild version; the loud one is a trade window that is over the world and a
-        // player who is being hit while they read it.
-        //
-        // Raised from Update rather than from Draw for the reason ChatOverhaulWindow.PumpInputClaim gives
-        // at length: Unity runs every Update before any OnGUI, so a token set while drawing is a token set
-        // after the game has already asked. Unconditional while the window is up - it is never incidental,
-        // it is only ever on screen because somebody opened it.
+        // From Plugin.Update, every frame on a client. The cursor and input claims this used to raise are the registry's now
+        // (UI.VosWindows.Tick); what is left is keeping the window in step with the trade, and rule 12.
         public static void PumpInputClaim()
         {
-            bool up = SessionState.IsLive && IsOpen;
-            UIFocus.SetWantsCursor(WindowId, up);
-            UIFocus.SetBlocksGameInput(WindowId, up);
+            CheckTarget();
+            Sync();
         }
 
-        // The window is dragged, remembered and clamped, which means it can legitimately be sitting behind
-        // the inventory - and trading means having the inventory open, so that is where it usually is. This
-        // is the way back: centre it, and write the new position through the same commit path a drag uses.
+        // Rule 12: the window closes when what it is about goes. The partner leaving is already the trade's own: TradeRpc's
+        // heartbeat (the peer list, and six seconds of silence) resets the session, and the window follows the session. TRADES
+        // HAVE NO DISTANCE RULE - two players can be anywhere in the world - so none is invented here. What was missing is the
+        // local player: dead, gone, or in a cutscene, the table is not something they can be standing at.
+        private static void CheckTarget()
+        {
+            if (!TradeRpc.Busy) return;
+
+            Player me = Player.m_localPlayer;
+            if (me == null || me.IsDead() || me.InCutscene()) CloseAndCancel();
+        }
+
+        // The window follows the trade: open while there is one (and it has not been hidden for its settling), closed otherwise.
+        //
+        // An invite that arrives while the pause menu or the map is up WAITS (the state stays Invited, nothing is sent) and the window
+        // comes up when they go. Opened under them, the registry would shut it on the spot (rule 9), and a trade window shut is a trade
+        // cancelled: the inviter would be told "declined" by a player who never saw the request.
+        private static void Sync()
+        {
+            if (TradeRpc.State != TradeRpc.Phase.Settling) _hidden = false;
+
+            bool want = SessionState.IsLive && TradeRpc.Busy && !_hidden;
+            if (want && !Win.IsOpen)
+            {
+                if (!VanillaMenuUp()) Win.Open();
+            }
+            else if (!want && Win.IsOpen)
+            {
+                Win.Close();
+            }
+        }
+
+        // The live state, as UI.VosWindows.Tick reads it: IsVisible() and IsOpen() stay true for a couple of frames after a menu or the map
+        // closes (rule 9's note).
+        private static bool VanillaMenuUp()
+        {
+            try
+            {
+                bool menu = Menu.instance != null && Menu.IsActive();
+                bool map = Minimap.instance != null && Minimap.instance.m_mode == Minimap.MapMode.Large;
+                return menu || map;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        // THE WINDOW'S CLOSE, which is every way out of it: what each phase's old button did, and exactly once.
+        //
+        //   Invited    -> DeclineInvite   (the partner is told "no" rather than left waiting)
+        //   Inviting   -> Cancel          (the request is withdrawn)
+        //   Open       -> Cancel          (nothing has left either inventory yet: goods only move in TradeRpc.Settle, and
+        //                                  Settle runs inside the same frame step that moves the state to Settling, so a close
+        //                                  can never land between "items taken out" and "state says so")
+        //   Settling   -> hide only       (Cancel refuses at this point by design; the escrow completes or refunds)
+        //
+        // Safe to call twice, or from the registry and a button in one frame: the first call leaves the state Idle (or the window
+        // hidden) and the rest find nothing to do.
+        internal static void CloseAndCancel()
+        {
+            switch (TradeRpc.State)
+            {
+                case TradeRpc.Phase.Invited:
+                    TradeRpc.DeclineInvite();
+                    break;
+
+                case TradeRpc.Phase.Inviting:
+                    TradeRpc.Cancel("vos_wire_trade_why_changed_mind");
+                    break;
+
+                case TradeRpc.Phase.Open:
+                    TradeRpc.Cancel("vos_wire_trade_why_cancelled");
+                    break;
+
+                case TradeRpc.Phase.Settling:
+                    _hidden = true;
+                    break;
+            }
+
+            if (!TradeRpc.Busy || _hidden)
+            {
+                DropZoneKnown = false;
+                Win.Close();
+            }
+        }
+
+        // The window is dragged, remembered and kept on the screen, but it can still be sitting somewhere awkward. This is the way
+        // back: centred, and the new place saved in place of the old one (-1 is "centred" for the entries).
         public static void BringToFront()
         {
-            Vector2 size = Size();
+            // Not under the pause menu or the map: the registry would shut it at once, and that is a cancelled trade (see Sync).
+            if (!TradeRpc.Busy || VanillaMenuUp()) return;
 
-            _rectInitialised = true;
-            _rect = new Rect((Screen.width - size.x) * 0.5f, (Screen.height - size.y) * 0.5f, size.x, size.y);
+            _hidden = false;
+            Win.Close();
 
-            ClampToScreen();
+            if (ConfigManager.tradeWindowX != null) ConfigManager.tradeWindowX.Value = -1f;
+            if (ConfigManager.tradeWindowY != null) ConfigManager.tradeWindowY.Value = -1f;
+
+            if (SessionState.IsLive) Win.Open();
         }
 
         // ---- frame -------------------------------------------------------------------------------------
 
+        private static readonly Action HeaderCallback = DrawHeader;
+        private static readonly Action BodyCallback = DrawBody;
+        private static readonly Action ButtonsCallback = DrawButtons;
+
         public static void Draw()
         {
-            if (!SessionState.IsLive || !IsOpen)
+            Sync();
+
+            if (!Win.IsOpen)
             {
                 DropZoneKnown = false;
-                UIFocus.SetWantsCursor(WindowId, false);
-                UIFocus.SetBlocksGameInput(WindowId, false);
                 return;
             }
 
             Configuration.ConfigManager.ApplyTheme();
 
-            // A trade cannot be conducted with the mouse locked to the camera, and unlike the chat strip
-            // this window is never incidental - it is only ever on screen because somebody asked for it.
-            // Re-asserted here as well as in PumpInputClaim so the window's first painted frame already
-            // has it, without waiting for the next Update.
-            UIFocus.SetWantsCursor(WindowId, true);
-            UIFocus.SetBlocksGameInput(WindowId, true);
+            TradeRpc.Phase phase = TradeRpc.State;
 
-            Vector2 size = Size();
+            string title = phase == TradeRpc.Phase.Invited
+                ? VosText.L("vos_trade_title_request")
+                : VosText.L("vos_trade_title", TradeRpc.PartnerName.ToUpperInvariant());
 
-            if (!_rectInitialised)
+            // The bottom-right button is the window's own way out, so it says what leaving DOES in this phase.
+            string closeKey;
+            string closeTipKey;   // what closing does in this phase: the Close button's tooltip
+            string footerKey;
+            switch (phase)
             {
-                _rectInitialised = true;
-                _rect = new Rect(ConfigManager.tradeWindowX.Value, ConfigManager.tradeWindowY.Value, size.x, size.y);
+                case TradeRpc.Phase.Invited:
+                    closeKey = "vos_trade_decline";
+                    closeTipKey = "vos_trade_close_tip_decline";
+                    footerKey = "vos_trade_footer_invite";
+                    break;
+
+                case TradeRpc.Phase.Inviting:
+                    closeKey = "vos_trade_cancel";
+                    closeTipKey = "vos_trade_close_tip_cancel";
+                    footerKey = "vos_trade_footer_wait";
+                    break;
+
+                case TradeRpc.Phase.Settling:
+                    closeKey = "vos_ui_close";
+                    closeTipKey = "vos_trade_close_tip_settling";
+                    footerKey = "vos_trade_footer_settling";
+                    break;
+
+                default:
+                    closeKey = "vos_trade_cancel_trade";
+                    closeTipKey = "vos_trade_close_tip_cancel_trade";
+                    footerKey = "vos_trade_footer_live";
+                    break;
             }
 
-            _rect.width = size.x;
-            _rect.height = size.y;
-
-            _rect = GUI.Window(GuiWindowId, _rect, DrawWindow, GUIContent.none, GUIStyle.none);
-
-            ClampToScreen();
-            CommitPositionIfSettled();
+            // Close is read the pass AFTER it was clicked and acted on here, after Draw has returned (rule 10b).
+            if (Win.Draw(title, HeaderCallback, BodyCallback, TradeRpc.Status, ButtonsCallback, closeKey, footerKey, closeTipKey))
+            {
+                CloseAndCancel();
+            }
         }
 
-        private static Vector2 Size()
+        private static Vector2 DesignSize()
         {
             return new Vector2(
                 Mathf.Min(GiltFrameTheme.S(620f), Screen.width * 0.6f),
                 Mathf.Min(GiltFrameTheme.S(480f), Screen.height * 0.7f));
         }
 
-        // ⚠️ Same guard as LayoutMenu.ClampToScreen, for the same reason: a minimised screen reports 0,
-        // Mathf.Clamp with min > max ALTERNATES rather than settling, and the settle gate below then
-        // serialises the .cfg on every OnGUI pass. CHECK-ON-THIS.md §3 (2026-08-14).
-        private static void ClampToScreen()
+        // The width the body's content may use: the body area inside the frame, less the gutter the scroll bar takes when the
+        // body is taller than the window. Measured from the window's own size so the Layout pass (which cannot ask the layout
+        // for a width) and the Repaint pass agree.
+        private static float ContentWidth()
         {
-            if (Screen.width < 1 || Screen.height < 1) return;
-
-            float margin = GiltFrameTheme.S(28f);
-
-            _rect.x = Mathf.Clamp(_rect.x, -_rect.width + margin, Screen.width - margin);
-            _rect.y = Mathf.Clamp(_rect.y, 0f, Mathf.Max(0f, Screen.height - margin));
+            Rect body = GiltFrameTheme.Body(new Rect(0f, 0f, Win.Rect.width, Win.Rect.height));
+            float gutter = Mathf.Max(GiltFrameTheme.S(18f), GUI.skin.verticalScrollbar.fixedWidth + 2f);
+            return Mathf.Max(GiltFrameTheme.S(120f), body.width - gutter);
         }
 
-        // Written once the mouse is released, never during the drag: ConfigEntry's setter rewrites the whole
-        // .cfg on every assignment, which during a drag is a file write per frame.
-        private static void CommitPositionIfSettled()
-        {
-            if (Input.GetMouseButton(0)) return;
-            if (_committedPos.x == _rect.x && _committedPos.y == _rect.y) return;
+        // ---- the header, the body and the buttons --------------------------------------------------------
 
-            _committedPos = new Vector2(_rect.x, _rect.y);
-            ConfigManager.tradeWindowX.Value = _rect.x;
-            ConfigManager.tradeWindowY.Value = _rect.y;
+        // The column headings stay where they are while the offers scroll under them, so who has confirmed is always in sight.
+        private static void DrawHeader()
+        {
+            if (!TradeRpc.Busy || TradeRpc.State != TradeRpc.Phase.Open) return;
+
+            float gap = GiltFrameTheme.S(10f);
+            float half = Mathf.Floor((ContentWidth() - gap) * 0.5f);
+
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(
+                VosWindow.Tip(MyReadyMark() + VosText.L("vos_trade_you_offer"), VosText.L("vos_trade_you_offer_tip")),
+                GiltFrameTheme.Header, GUILayout.Width(half));
+            GUILayout.Space(gap);
+            GUILayout.Label(
+                VosWindow.Tip(TheirReadyMark() + VosText.L("vos_trade_they_offer", TradeRpc.PartnerName.ToUpperInvariant()), VosText.L("vos_trade_they_offer_tip")),
+                GiltFrameTheme.Header, GUILayout.Width(half));
+            GUILayout.EndHorizontal();
+            GUILayout.Space(GiltFrameTheme.S(4f));
         }
 
-        private static void DrawWindow(int id)
+        private static void DrawBody()
         {
-            // Cleared every pass and re-asserted only by DrawTable. The invite prompt and the settling
-            // screen have no drop zone, and a rect left standing from the last frame that had one would go
-            // on claiming released items - intercepting vanilla's drop-outside to call an AddToOffer that
-            // refuses them, so the item neither joins the offer nor lands on the ground.
-            DropZoneKnown = false;
+            if (!TradeRpc.Busy || _hidden) return;
 
-            var win = new Rect(0f, 0f, _rect.width, _rect.height);
-
-            GiltFrameTheme.DrawPanelFill(win);
-            Skin.ValtimaTrim.DrawFrame(win);
-
-            string title = TradeRpc.State == TradeRpc.Phase.Invited
-                ? "TRADE REQUEST"
-                : "TRADE — " + TradeRpc.PartnerName.ToUpperInvariant();
-
-            GiltFrameTheme.DrawShadowed(
-                new Rect(GiltFrameTheme.Band + 14f, GiltFrameTheme.Band + 8f,
-                    win.width - GiltFrameTheme.Band * 2f - 28f, GiltFrameTheme.TitleHeight - 20f),
-                title, GiltFrameTheme.Title);
-
-            GUI.DragWindow(new Rect(0f, 0f, win.width, GiltFrameTheme.Band + GiltFrameTheme.TitleHeight));
-
-            GiltFrameTheme.DrawRule(new Rect(GiltFrameTheme.Band + GiltFrameTheme.Pad,
-                GiltFrameTheme.Band + GiltFrameTheme.TitleHeight - 12f,
-                win.width - 2f * (GiltFrameTheme.Band + GiltFrameTheme.Pad), 1f));
-
-            Rect body = GiltFrameTheme.Body(win);
+            bool repaint = Event.current.type == EventType.Repaint;
 
             switch (TradeRpc.State)
             {
                 case TradeRpc.Phase.Invited:
-                    DrawInvitePrompt(body);
+                    // The invite and the waiting screens have no drop zone, and a rect left standing from the last frame that had
+                    // one would go on claiming released items - intercepting vanilla's drop-outside to call an AddToOffer that
+                    // refuses them, so the item neither joins the offer nor lands on the ground.
+                    if (repaint) DropZoneKnown = false;
+                    GUILayout.Label(VosText.L("vos_trade_invite_text", TradeRpc.PartnerName), WrappedHeader());
                     break;
 
                 case TradeRpc.Phase.Inviting:
-                    DrawWaiting(body, $"Waiting for {TradeRpc.PartnerName} to answer...");
+                    if (repaint) DropZoneKnown = false;
+                    GUILayout.Label(VosText.L("vos_trade_waiting", TradeRpc.PartnerName), GiltFrameTheme.Note);
                     break;
 
                 case TradeRpc.Phase.Settling:
-                    DrawWaiting(body, "Both sides confirmed. The server is holding the goods and completing the swap.");
+                    if (repaint) DropZoneKnown = false;
+                    GUILayout.Label(VosText.L("vos_trade_settling"), GiltFrameTheme.Note);
                     break;
 
-                default:
-                    DrawTable(body, win);
+                case TradeRpc.Phase.Open:
+                    DrawTable(repaint);
                     break;
             }
-
-            GiltFrameTheme.DrawShadowed(GiltFrameTheme.FooterLine(win), TradeRpc.Status, GiltFrameTheme.Footer);
         }
 
-        // ---- the states ---------------------------------------------------------------------------------
-
-        private static void DrawInvitePrompt(Rect body)
+        // Accept and the confirmation live here; the way OUT (Decline, Cancel, Cancel trade) is the Close button at the right,
+        // labelled for the phase (Draw's closeKey), so there are never two buttons that do the same thing.
+        private static void DrawButtons()
         {
-            float rowH = GiltFrameTheme.S(30f);
-            float gap = GiltFrameTheme.S(10f);
+            if (!TradeRpc.Busy || _hidden) return;
 
-            GUI.Label(new Rect(body.x, body.y, body.width, rowH * 2f),
-                $"{TradeRpc.PartnerName} wants to trade with you.", GiltFrameTheme.Header);
-
-            float half = (body.width - gap) * 0.5f;
-            float y = body.y + rowH * 2f + gap;
-
-            if (GUI.Button(new Rect(body.x, y, half, rowH), "Accept", GiltFrameTheme.Primary))
+            switch (TradeRpc.State)
             {
-                TradeRpc.AcceptInvite();
-            }
+                case TradeRpc.Phase.Invited:
+                    if (SizedButton(VosText.L("vos_trade_accept"), VosText.L("vos_trade_accept_tip"), GiltFrameTheme.Primary))
+                    {
+                        Win.Queue(TradeRpc.AcceptInvite);
+                    }
+                    break;
 
-            if (GUI.Button(new Rect(body.x + half + gap, y, half, rowH), "Decline", GiltFrameTheme.Button))
-            {
-                TradeRpc.DeclineInvite();
+                case TradeRpc.Phase.Open:
+                    bool ready = TradeRpc.MyReady;
+                    string label = ready ? VosText.L("vos_trade_confirmed") : VosText.L("vos_trade_confirm");
+                    string tip = ready ? VosText.L("vos_trade_confirmed_tip") : VosText.L("vos_trade_confirm_tip");
+
+                    if (SizedButton(label, tip, ready ? GiltFrameTheme.Primary : GiltFrameTheme.Button))
+                    {
+                        Win.Queue(() => TradeRpc.SetReady(!ready));
+                    }
+                    break;
             }
         }
 
-        private static void DrawWaiting(Rect body, string message)
+        // A button as wide as its own words need (a German or Russian label is longer), never narrower than the Close button.
+        private static bool SizedButton(string text, string tip, GUIStyle style)
         {
-            float rowH = GiltFrameTheme.S(30f);
-
-            GUI.Label(new Rect(body.x, body.y, body.width, body.height - rowH * 2f), message, GiltFrameTheme.Note);
-
-            // No cancel button while settling: TradeRpc.Cancel refuses at that point anyway, and a button
-            // that visibly does nothing is worse than no button.
-            if (TradeRpc.State != TradeRpc.Phase.Inviting) return;
-
-            if (GUI.Button(new Rect(body.x, body.yMax - rowH, body.width, rowH), "Cancel", GiltFrameTheme.Button))
-            {
-                TradeRpc.Cancel("changed their mind");
-            }
+            var content = new GUIContent(text, tip);
+            float width = Mathf.Max(GiltFrameTheme.S(140f), style.CalcSize(content).x + 16f);
+            return GUILayout.Button(content, style, GUILayout.Width(width));
         }
 
-        private static void DrawTable(Rect body, Rect win)
+        // The invite line wraps (the theme's header style does not), so a long name or a longer language stays inside the window.
+        private static GUIStyle _wrapHeader;
+        private static GUIStyle _wrapHeaderFrom;
+
+        private static GUIStyle WrappedHeader()
+        {
+            if (_wrapHeader == null || !ReferenceEquals(_wrapHeaderFrom, GiltFrameTheme.Header))
+            {
+                _wrapHeaderFrom = GiltFrameTheme.Header;
+                _wrapHeader = new GUIStyle(GiltFrameTheme.Header) { wordWrap = true };
+            }
+            return _wrapHeader;
+        }
+
+        // ---- the table -----------------------------------------------------------------------------------
+
+        // Both offers side by side in the scrolling body. Drawn in explicit rectangles inside ONE reserved layout rect, so the
+        // control list is the same in every pass (rule 11) and a row can be added or taken away with no layout to fight; the
+        // rows are a fixed height, so the reserved height is known before anything is drawn.
+        private static void DrawTable(bool repaint)
         {
             float rowH = GiltFrameTheme.S(26f);
+            float stride = rowH + 2f;
+            float pad = 4f;
             float gap = GiltFrameTheme.S(10f);
-            float headerH = GiltFrameTheme.S(22f);
-            float buttonRowH = GiltFrameTheme.S(30f);
 
-            float half = (body.width - gap) * 0.5f;
-            float listTop = body.y + headerH + GiltFrameTheme.S(4f);
-            float listH = body.height - headerH - buttonRowH * 2f - gap * 3f;
+            float contentW = ContentWidth();
+            float half = Mathf.Floor((contentW - gap) * 0.5f);
 
-            // ---- your side -----------------------------------------------------------------------------
-            var mine = new Rect(body.x, body.y, half, headerH);
-            GiltFrameTheme.DrawShadowed(mine, MyReadyMark() + "YOU OFFER", GiltFrameTheme.Header);
+            List<TradeItem> mine = TradeRpc.MyOffer;
+            List<TradeItem> theirs = TradeRpc.TheirOffer;
 
-            var myList = new Rect(body.x, listTop, half, listH);
-            GiltFrameTheme.DrawInset(myList);
-            DrawMyOffer(myList, rowH);
+            // As tall as the longer offer needs, and never smaller than a box that is easy to drop onto. A long offer makes the
+            // body scroll; it can no longer push the buttons off the window.
+            int rows = Mathf.Max(mine.Count, theirs.Count);
+            float listH = Mathf.Max(GiltFrameTheme.S(200f), rows * stride + pad * 2f);
+
+            Rect all = GUILayoutUtility.GetRect(contentW, listH);
+            if (Event.current.type == EventType.Layout) return;   // nothing is drawn or clicked in a layout pass; the space is reserved
+
+            var myList = new Rect(all.x, all.y, half, listH);
+            var theirList = new Rect(all.x + half + gap, all.y, half, listH);
 
             // The drop zone is the whole of your column: anywhere in the box you are looking at while
             // holding an item is somewhere it is reasonable to let go.
-            //
-            // ⚠️ CONVERTED TO SCREEN SPACE, AND THAT CONVERSION IS THE WHOLE FEATURE. Everything in this
-            // method is measured inside the GUI.Window callback, so its origin is the WINDOW's top-left,
-            // not the screen's. The only reader is ChatOverhaulWindow.ActionFor, which tests it against
-            // GuiMousePosition() - a screen-space point - from a Harmony prefix on InventoryGui's
-            // OnDropOutside, i.e. outside the IMGUI pass entirely, where no group offset is in effect.
-            // Stored raw, the rect claimed a patch of the SCREEN's top-left corner instead of the column,
-            // so a drop onto "YOU OFFER" matched nothing, the prefix declined the click, and vanilla threw
-            // the item on the ground - which is exactly the bug the share box had before 0.5.2.
-            // GUIToScreenRect is the conversion rather than adding _rect.x/_rect.y by hand because it
-            // unwinds the whole clip stack, so it stays correct if this window ever nests a group.
-            _dropZone = GUIUtility.GUIToScreenRect(myList);
-            DropZoneKnown = true;
+            if (repaint) PublishDropZone(myList);
 
-            // ---- their side ----------------------------------------------------------------------------
-            var theirs = new Rect(body.x + half + gap, body.y, half, headerH);
-            GiltFrameTheme.DrawShadowed(theirs, TheirReadyMark() + TradeRpc.PartnerName.ToUpperInvariant() + " OFFERS",
-                GiltFrameTheme.Header);
+            GiltFrameTheme.DrawInset(myList);
+            DrawMyOffer(myList, rowH, stride, pad);
 
-            var theirList = new Rect(body.x + half + gap, listTop, half, listH);
             GiltFrameTheme.DrawInset(theirList);
-            DrawTheirOffer(theirList, rowH);
+            DrawTheirOffer(theirList, rowH, stride, pad, repaint);
 
-            // ---- confirmations -------------------------------------------------------------------------
-            float y = listTop + listH + gap;
+            // Drawn last so it sits over the list, and only while something is actually in hand and the cursor is where a release
+            // would be claimed: the same test, in the same space, the drop itself makes.
+            if (repaint && DropZoneKnown && CarryingItem() && _dropZone.Contains(GuiMouse())) GiltFrameTheme.DrawSelection(myList);
+        }
 
-            string confirmLabel = TradeRpc.MyReady ? "✔ Confirmed — click to withdraw" : "Confirm this trade";
-            GUIStyle confirmStyle = TradeRpc.MyReady ? GiltFrameTheme.Primary : GiltFrameTheme.Button;
+        private static void DrawMyOffer(Rect area, float rowH, float stride, float pad)
+        {
+            var inner = new Rect(area.x + pad, area.y + pad, area.width - pad * 2f, area.height - pad * 2f);
+            List<TradeItem> offer = TradeRpc.MyOffer;
 
-            if (GUI.Button(new Rect(body.x, y, body.width, buttonRowH), confirmLabel, confirmStyle))
+            if (offer.Count == 0)
             {
-                TradeRpc.SetReady(!TradeRpc.MyReady);
+                string hint = CarryingItem() ? VosText.L("vos_trade_hint_release") : VosText.L("vos_trade_hint_drag");
+                float h = GiltFrameTheme.Note.CalcHeight(new GUIContent(hint), inner.width);
+                GUI.Label(new Rect(inner.x, inner.y, inner.width, h), hint, GiltFrameTheme.Note);
+                return;
             }
 
-            y += buttonRowH + gap;
+            // Removing is blocked while you have confirmed, because a confirmation you can edit around
+            // is not a confirmation. Withdraw first - the button above says so.
+            bool ready = TradeRpc.MyReady;
+            string removeTip = ready ? VosText.L("vos_trade_remove_locked_tip") : VosText.L("vos_trade_remove_tip");
+            float button = GiltFrameTheme.S(26f);
+            bool repaint = Event.current.type == EventType.Repaint;
+            bool was = GUI.enabled;
 
-            if (GUI.Button(new Rect(body.x, y, body.width, buttonRowH), "Cancel trade", GiltFrameTheme.Button))
+            try
             {
-                TradeRpc.Cancel("cancelled");
+                for (int i = 0; i < offer.Count; i++)
+                {
+                    float y = inner.y + i * stride;
+
+                    if (repaint) GUI.Label(new Rect(inner.x, y, inner.width - button - 4f, rowH), offer[i].DisplayName(), GiltFrameTheme.Value);
+
+                    GUI.enabled = was && !ready;
+                    bool remove = GUI.Button(new Rect(inner.xMax - button, y, button, rowH), VosWindow.Tip("×", removeTip), GiltFrameTheme.Button);
+                    GUI.enabled = was;
+
+                    if (remove)
+                    {
+                        // Rule 11: the row goes after this pass's layout is over, never from inside the callback.
+                        int index = i;
+                        Win.Queue(() => TradeRpc.RemoveFromOffer(index));
+                    }
+                }
+            }
+            finally
+            {
+                GUI.enabled = was;
+            }
+        }
+
+        private static void DrawTheirOffer(Rect area, float rowH, float stride, float pad, bool repaint)
+        {
+            var inner = new Rect(area.x + pad, area.y + pad, area.width - pad * 2f, area.height - pad * 2f);
+            List<TradeItem> offer = TradeRpc.TheirOffer;
+
+            if (offer.Count == 0)
+            {
+                string hint = VosText.L("vos_trade_nothing_yet");
+                float h = GiltFrameTheme.Note.CalcHeight(new GUIContent(hint), inner.width);
+                GUI.Label(new Rect(inner.x, inner.y, inner.width, h), hint, GiltFrameTheme.Note);
+                return;
+            }
+
+            if (!repaint) return;
+
+            for (int i = 0; i < offer.Count; i++)
+            {
+                GUI.Label(new Rect(inner.x, inner.y + i * stride, inner.width, rowH), offer[i].DisplayName(), GiltFrameTheme.Value);
             }
         }
 
         private static string MyReadyMark() => TradeRpc.MyReady ? "✔  " : "";
         private static string TheirReadyMark() => TradeRpc.TheirReady ? "✔  " : "";
 
-        private static void DrawMyOffer(Rect area, float rowH)
+        // ---- the drop zone -------------------------------------------------------------------------------
+
+        // ⚠️ CONVERTED TO SCREEN SPACE, AND CLIPPED TO WHAT IS SHOWING; BOTH ARE THE WHOLE FEATURE.
+        //
+        // Everything in the table is measured inside the window's callback, inside the body's scroll view, so its origin is the
+        // scroll content's, not the screen's. The only reader is ChatOverhaulWindow.ActionFor, which tests it against
+        // GuiMousePosition() - a screen-space point - from a Harmony prefix on InventoryGui's OnDropOutside, i.e. outside the IMGUI
+        // pass entirely, where no group offset is in effect. Stored raw, the rect claimed a patch of the SCREEN's top-left corner
+        // instead of the column, so a drop onto "YOU OFFER" matched nothing, the prefix declined the click, and vanilla threw
+        // the item on the ground - which is exactly the bug the share box had before 0.5.2.
+        // GUIToScreenRect is the conversion rather than adding the window's x/y by hand because it unwinds the whole clip stack,
+        // the scroll offset included.
+        //
+        // THE CLIP: the column can be taller than the window shows (the body scrolls), and a column that is scrolled out of view
+        // must not claim a drop over the buttons or the header that sit where it would be. So the zone is cut to the visible part of the
+        // scroll view first (GUIClip.visibleRect, read by reflection: the one place IMGUI says what is showing). Without it the
+        // zone is cut to the window, which at least keeps it off everything outside the window.
+        private static void PublishDropZone(Rect local)
         {
-            var inner = new Rect(area.x + 4f, area.y + 4f, area.width - 8f, area.height - 8f);
+            Rect clipped = local;
+            bool known = TryVisibleRect(out Rect visible);
+            if (known) clipped = Intersect(local, visible);
 
-            GUILayout.BeginArea(inner);
-
-            if (TradeRpc.MyOffer.Count == 0)
+            if (clipped.width < 1f || clipped.height < 1f)
             {
-                GUILayout.Label(CarryingItem()
-                        ? "Release here to offer it"
-                        : "Drag items here from your inventory",
-                    GiltFrameTheme.Note);
+                DropZoneKnown = false;
+                return;
             }
 
-            for (int i = 0; i < TradeRpc.MyOffer.Count; i++)
+            Rect screen = GUIUtility.GUIToScreenRect(clipped);
+            if (!known) screen = Intersect(screen, Win.Rect);
+
+            if (screen.width < 1f || screen.height < 1f)
             {
-                GUILayout.BeginHorizontal();
-
-                GUILayout.Label(TradeRpc.MyOffer[i].DisplayName(), GiltFrameTheme.Value, GUILayout.Height(rowH));
-
-                // Removing is blocked while you have confirmed, because a confirmation you can edit around
-                // is not a confirmation. Withdraw first - the button above says so.
-                GUI.enabled = !TradeRpc.MyReady;
-
-                if (GUILayout.Button("×", GiltFrameTheme.Button, GUILayout.Width(GiltFrameTheme.S(26f)), GUILayout.Height(rowH)))
-                {
-                    TradeRpc.RemoveFromOffer(i);
-                    GUI.enabled = true;
-                    GUILayout.EndHorizontal();
-                    break;
-                }
-
-                GUI.enabled = true;
-                GUILayout.EndHorizontal();
+                DropZoneKnown = false;
+                return;
             }
 
-            GUILayout.EndArea();
-
-            // Drawn last so it sits over the list, and only while something is actually in hand.
-            if (CarryingItem() && area.Contains(GuiMouse())) GiltFrameTheme.DrawSelection(area);
+            _dropZone = screen;
+            DropZoneKnown = true;
         }
 
-        private static void DrawTheirOffer(Rect area, float rowH)
+        private static readonly Func<Rect> VisibleRectGetter = BuildVisibleRectGetter();
+
+        private static Func<Rect> BuildVisibleRectGetter()
         {
-            var inner = new Rect(area.x + 4f, area.y + 4f, area.width - 8f, area.height - 8f);
-
-            GUILayout.BeginArea(inner);
-
-            List<TradeItem> offer = TradeRpc.TheirOffer;
-
-            if (offer.Count == 0)
+            try
             {
-                GUILayout.Label("Nothing offered yet.", GiltFrameTheme.Note);
+                Type clip = typeof(GUI).Assembly.GetType("UnityEngine.GUIClip");
+                PropertyInfo property = clip?.GetProperty("visibleRect", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+                MethodInfo getter = property?.GetGetMethod(true);
+                return getter == null ? null : (Func<Rect>)Delegate.CreateDelegate(typeof(Func<Rect>), getter);
             }
-
-            for (int i = 0; i < offer.Count; i++)
+            catch (Exception)
             {
-                GUILayout.Label(offer[i].DisplayName(), GiltFrameTheme.Value, GUILayout.Height(rowH));
+                return null;
             }
+        }
 
-            GUILayout.EndArea();
+        private static bool TryVisibleRect(out Rect visible)
+        {
+            visible = default;
+            if (VisibleRectGetter == null) return false;
+
+            try
+            {
+                visible = VisibleRectGetter();
+                return visible.width > 0f && visible.height > 0f;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        private static Rect Intersect(Rect a, Rect b)
+        {
+            float x0 = Mathf.Max(a.xMin, b.xMin);
+            float y0 = Mathf.Max(a.yMin, b.yMin);
+            float x1 = Mathf.Min(a.xMax, b.xMax);
+            float y1 = Mathf.Min(a.yMax, b.yMax);
+            return x1 <= x0 || y1 <= y0 ? new Rect(0f, 0f, 0f, 0f) : new Rect(x0, y0, x1 - x0, y1 - y0);
         }
 
         private static bool CarryingItem()

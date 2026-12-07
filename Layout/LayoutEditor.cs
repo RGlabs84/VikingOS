@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using BepInEx.Configuration;
 using UnityEngine;
 using BarrkUI.Configuration;
+using BarrkUI.UI;
 using SharedUI;
 
 namespace BarrkUI.Layout
@@ -28,7 +29,8 @@ namespace BarrkUI.Layout
     // Unity Input System package (the scene's event system uses InputSystemUIInputModule, confirmed in the
     // dump), and IMGUI's legacy ScrollWheel event does not arrive reliably under it - which is why v0.0.1's
     // scroll-to-resize never fired. ZInput.GetMouseScrollWheel is what the game's own camera zoom, hotbar
-    // cycling and scroll views use, so it is the one reading guaranteed to work here.
+    // cycling and scroll views use, so it is the one reading guaranteed to work here. (Read through VosWindows.Wheel since 0.11.4:
+    // the F10 window is modal, so the game is told the wheel is 0 while it is up, and the registry keeps the real reading.)
     internal static class LayoutEditor
     {
         public const string WindowId = "VikingOS_LayoutEditor";
@@ -46,6 +48,13 @@ namespace BarrkUI.Layout
         // (the default since 0.9.2) the whole interior grabs the panel anyway, and widening the band would
         // only eat into the interior of the SMALL groups, which are the ones that need theirs.
         private const float GroupGrabBand = 10f;
+
+        // The F10 window has to be known to the registry (UI/VosWindows.cs) before anything asks it about the windows that are open, so
+        // it registers when this class is first touched, which is the first frame of the plugin (Plugin.Update calls Tick).
+        static LayoutEditor()
+        {
+            LayoutMenu.EnsureRegistered();
+        }
 
         private static bool _active;
         // Corner grip size in screen pixels. Big enough to hit without aiming, small enough that a modest
@@ -158,30 +167,18 @@ namespace BarrkUI.Layout
             _hovered = null;
             ClearMenuSelection();
 
-            // Unlocks the mouse from the camera while edit mode is up. Without this the cursor stays
-            // captured and the pointer never actually moves over anything.
-            UIFocus.SetWantsCursor(WindowId, active);
-
-            // ⚠️ AND THE GAME HAS TO STAND DOWN WHILE IT IS UP, which for seven versions it did not.
+            // EDIT MODE IS THE F10 WINDOW, and the window is the one that holds the cursor and stands the game down (menus schema v2,
+            // rule 8, kept by UI/VosWindows.cs for every VikingOS window): the registry frees the cursor and claims the game's input
+            // for as long as it is open, from Plugin.Update, and lets both go when it closes. This used to be claimed here by hand -
+            // and for seven versions the INPUT half was missing, which is why arranging the health bar swung an axe at whatever was
+            // in front of you: freeing the CURSOR is not taking the INPUT, and e.Use() cannot do it (IMGUI events and ZInput are two
+            // readings of the same button). One token on Chat.HasFocus() - the gate Player.TakeInput and PlayerController.TakeInput
+            // both open with - switches off movement, attacking and mouse-look together; that is what the registry raises.
             //
-            // Reported as *"when trying to move ui elements the player is constantly attacking and
-            // moving"*, and that is exactly what was happening: freeing the CURSOR is not the same as
-            // taking the INPUT. Every drag is a held left mouse button and every nudge is an arrow key,
-            // and with nothing claimed here Player.TakeInput() went on answering true - so arranging the
-            // health bar swung an axe at whatever was in front of you, WASD walked you away from the
-            // screen you were arranging, and the camera turned under the pointer.
-            //
-            // e.Use() cannot fix this and it is worth saying why, because it looks like it should: IMGUI
-            // events and ZInput are two separate readings of the same physical button. Consuming an IMGUI
-            // event stops OUR other handlers seeing it and tells the game nothing. The one place both
-            // vanilla gates agree on is Chat.HasFocus() - Player.TakeInput (decompile 17774) and
-            // PlayerController.TakeInput (22606) each open with it - which is precisely what UIFocus
-            // patches, so ONE token switches off movement, attacking and mouse-look together.
-            //
-            // Not SetHasTextFocus, deliberately: nobody is typing, and claiming text focus would jam the
-            // "stand down while typing" gate that the edit-mode key itself has to get through. See the
-            // note on SetBlocksGameInput.
-            UIFocus.SetBlocksGameInput(WindowId, active);
+            // Text focus is NOT the registry's and stays here, deliberately: nobody is typing, and claiming text focus would jam the
+            // "stand down while typing" gate that the edit-mode key itself has to get through. See SetHasTextFocus below.
+            if (active) LayoutMenu.Open();
+            else LayoutMenu.CloseWindow();
 
             if (!active)
             {
@@ -195,8 +192,10 @@ namespace BarrkUI.Layout
 
         public static void Tick()
         {
-            // Close on world exit rather than leaving a dead overlay up, and so the cursor is released.
-            if (_active && !SessionState.PlayerReady)
+            // Close on world exit rather than leaving a dead overlay up, and so the cursor is released. Rule 12: the same when
+            // what edit mode is about is gone - the player died, or a cutscene began (sleeping, the arrival, a cinematic) -
+            // through the same exit path as every other way out (the Close button, Esc, the pause menu and the key itself).
+            if (_active && (!SessionState.PlayerReady || PlayerGone()))
             {
                 SetActive(false);
                 return;
@@ -241,6 +240,12 @@ namespace BarrkUI.Layout
 
             HandleScroll();
             HandleKeys();
+        }
+
+        private static bool PlayerGone()
+        {
+            Player player = Player.m_localPlayer;
+            return player == null || player.IsDead() || player.InCutscene();
         }
 
         // ---- opening the screens you came here to arrange -------------------------------------------------
@@ -374,8 +379,15 @@ namespace BarrkUI.Layout
             LayoutTarget target = _hovered ?? _pinned;
             if (target == null || !target.CanScale) return;
 
-            float scroll = ZInput.GetMouseScrollWheel();
+            // The F10 window is modal, so the game itself is told the wheel is 0 while it is up (rule 8: the camera must not zoom
+            // under it): the registry keeps the real reading for whoever scrolls by hand, and this is such a window.
+            float scroll = VosWindows.Wheel;
             if (Mathf.Approximately(scroll, 0f)) return;
+
+            // A turn of the wheel over the window itself is the window's - its list scrolls - and not a resize of whatever happens
+            // to be pinned behind it.
+            Vector3 mouse = Input.mousePosition;
+            if (LayoutMenu.CurrentRect.Contains(new Vector2(mouse.x, Screen.height - mouse.y))) return;
 
             Resize(target, Mathf.Sign(scroll) * ScrollScaleStep);
         }
@@ -1011,10 +1023,12 @@ namespace BarrkUI.Layout
                     }
 
                     // Below the box rather than above it, so it cannot be hidden by the hover caption the
-                    // block after this one draws over the same corner.
+                    // block after this one draws over the same corner. As wide as its words: a longer language does not run past it.
+                    string selected = VosText.L("vos_layout_selected_note", LayoutMenu.DisplayName(_pinned));
+                    float selectedW = Mathf.Max(GiltFrameTheme.S(620f), GiltFrameTheme.Value.CalcSize(new GUIContent(selected)).x + 8f);
                     GiltFrameTheme.DrawShadowed(
-                        new Rect(pin.GuiRect.x, pin.GuiRect.yMax + 2f, GiltFrameTheme.S(620f), GiltFrameTheme.S(20f)),
-                        $"SELECTED · {_pinned.Label} · drag it here, nudge it with the arrow keys, or click empty space to let go",
+                        new Rect(pin.GuiRect.x, pin.GuiRect.yMax + 2f, selectedW, GiltFrameTheme.S(20f)),
+                        selected,
                         GiltFrameTheme.Value);
                 }
             }
@@ -1026,7 +1040,8 @@ namespace BarrkUI.Layout
             if (labelled == null) return;
             Handle h = HandleFor(labelled);
 
-            string caption = $"{labelled.Label}   x{LayoutEngine.GetScale(labelled):0.##}";
+            // The element's name for the player (its Label and Id stay English: they are what saved layouts and the console look up).
+            string caption = $"{LayoutMenu.DisplayName(labelled)}   x{LayoutEngine.GetScale(labelled):0.##}";
 
             float rotation = LayoutEngine.GetRotation(labelled);
             if (!Mathf.Approximately(rotation, 0f)) caption += $"   {rotation:0}°";

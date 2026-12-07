@@ -58,6 +58,30 @@ namespace BarrkUI.HallOfArms
             return c.ToSprite("VikingOS hall panel", new Vector4(border, border, border, border));
         });
 
+        // The Compact arrangement's panel: the same oak inside a thin iron edge with a gold hairline, no rivets (the big panel's band
+        // and rivets are made for a 620-wide board and crowd a strip three cells wide). Nine-sliced by its 8 px border, which is the
+        // margin SlotMap keeps round the sockets (CompactPad).
+        public static Sprite Slim() => Cached("slim", () =>
+        {
+            const int s = 96, band = 3, border = 8;
+            var c = new Raster(s, s);
+            c.Fill((x, y) => OakAt(x, y));
+            for (int y = 0; y < s; y++)
+                for (int x = 0; x < s; x++)
+                {
+                    int d = Math.Min(Math.Min(x, y), Math.Min(s - 1 - x, s - 1 - y));
+                    if (d < band)
+                    {
+                        c.Set(x, y, d == 0 ? IronDark : Shade(Color.Lerp(IronDark, Iron, 0.45f), d == 1 ? 1.25f : 0.9f));
+                    }
+                    else if (d == band + 1)
+                    {
+                        c.Blend(x, y, GoldDeep, 0.9f);
+                    }
+                }
+            return c.ToSprite("VikingOS hall slim panel", new Vector4(border, border, border, border));
+        });
+
         // A socket well: dark iron hollow with a bevelled iron rim.
         public static Sprite Socket() => Cached("socket", () =>
         {

@@ -216,8 +216,10 @@ namespace BarrkUI.HallOfArms
         private static bool Refuse(SlotDef def, ItemDrop.ItemData item, ref bool result)
         {
             result = false;
-            string where = def != null ? def.Label : "that cell";
-            Player.m_localPlayer?.Message(MessageHud.MessageType.Center, $"{Localization.instance.Localize(item.m_shared.m_name)} does not go in {where}");
+            // A message to the local player only: plain VosText, the item's name localized first and handed over as a word.
+            string name = Localization.instance.Localize(item.m_shared.m_name);
+            Player.m_localPlayer?.Message(MessageHud.MessageType.Center,
+                def != null ? VosText.L("vos_hall_msg_no_slot", name, def.DisplayLabel) : VosText.L("vos_hall_msg_no_cell", name));
             return false;
         }
 
@@ -276,6 +278,42 @@ namespace BarrkUI.HallOfArms
             catch (Exception ex)
             {
                 Log.LogError("Hall of Arms: could not take off the dragged item (non-fatal). " + ex);
+            }
+        }
+
+        // ---- ammunition ----------------------------------------------------------------------------------------------------------
+
+        // Vanilla's GetAmmoItem returns the matching stack nearest the top-left of the grid, and the bag comes before the slot rows, so
+        // arrows in the bag would be shot before the ones in the arrow slots. This answers with the first open arrow slot (Arrows 1, then
+        // 2, ...) that holds a stack vanilla itself would accept (same tests as vanilla: Ammo, AmmoNonEquipable or Consumable, the same
+        // ammo type, and the prefab name when one is asked for); with none, vanilla's answer stands. Only inventories Hall of Arms governs.
+        // This is only reached when no equipped ammunition serves, so a stack chosen by right-click still wins.
+        // A turret being loaded from the player's inventory (Turret) asks the same way, so it also takes from the arrow slots first. Accepted.
+        [HarmonyPatch(typeof(Inventory), nameof(Inventory.GetAmmoItem))]
+        [HarmonyPostfix]
+        private static void GetAmmoItem_Postfix(Inventory __instance, string ammoName, string matchPrefabName, ref ItemDrop.ItemData __result)
+        {
+            try
+            {
+                if (!ArmsEngine.Governs(__instance, out ArmsEngine.Box box) || box == null || box.Cells == null) return;
+                int open = ArrowSlots.Count;
+                for (int i = 0; i < open; i++)
+                {
+                    if (!box.Cells.TryGet(ArrowSlots.KeyOf(i), out int cell)) continue;
+                    Vector2i pos = box.PosOf(cell);
+                    ItemDrop.ItemData item = __instance.GetItemAt(pos.x, pos.y);
+                    if (item == null || item.m_shared == null) continue;
+                    ItemDrop.ItemData.ItemType type = item.m_shared.m_itemType;
+                    if (type != ItemDrop.ItemData.ItemType.Ammo && type != ItemDrop.ItemData.ItemType.AmmoNonEquipable && type != ItemDrop.ItemData.ItemType.Consumable) continue;
+                    if (item.m_shared.m_ammoType != ammoName) continue;
+                    if (matchPrefabName != null && (item.m_dropPrefab == null || item.m_dropPrefab.name != matchPrefabName)) continue;
+                    __result = item;   // the first open slot with a match; the same stack if vanilla already chose it
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.LogError("Hall of Arms: could not prefer the arrow slots for ammunition (vanilla's choice used). " + ex);
             }
         }
 

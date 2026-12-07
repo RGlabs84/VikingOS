@@ -105,7 +105,7 @@ namespace BarrkUI.Layout
                 {
                     _ranThisSession = true;
 
-                    if (LayoutPresets.Load(OverridePresetName, out string message))
+                    if (LayoutPresets.Load(OverridePresetName, out string message, english: true))   // the message only goes to the log
                     {
                         generation.Value = CurrentGeneration;
                         Diagnostics.Health("Default layout", true, $"applied the \"{OverridePresetName}\" preset on first run - {message}");

@@ -21,6 +21,7 @@ namespace BarrkUI.HallOfArms
 
         private sealed class Row
         {
+            // Label is the slot's English name, the fallback only: what the page shows is the slot's own display name (SlotDef.DisplayLabel).
             public string Slot, Label;
             public ItemDrop.ItemData.ItemType Type;
             public bool CanHide;
@@ -41,21 +42,24 @@ namespace BarrkUI.HallOfArms
 
         public static void Toggle()
         {
-            RectTransform body = HallPage.Open("wardrobe", "Wardrobe", Refresh);
+            RectTransform body = HallPage.Open("wardrobe", VosText.L("vos_hall_page_wardrobe"), Refresh);
             if (body == null) return;
-            HallPage.Text(body, 0f, 0f, -0f, 40f, 13f, TextAlignmentOptions.TopLeft, HallPage.Ink(false),
-                "Carry an item, then take its look. Your real gear and its stats stay.");
+            HallPage.Fit(HallPage.Text(body, 0f, 0f, -0f, 40f, 13f, TextAlignmentOptions.TopLeft, HallPage.Ink(false),
+                VosText.L("vos_hall_wardrobe_intro")), wrap: true);
             for (int i = 0; i < _rows.Length; i++)
             {
                 Row r = _rows[i];
                 float y = 46f + i * 74f;
                 r.Icon = HallPage.Icon(body, 0f, y, 54f);
-                HallPage.Text(body, 64f, y, 120f, 22f, 16f, TextAlignmentOptions.Left, HallPage.Ink(true), r.Label);
+                SlotDef slot = SlotRegistry.Get(r.Slot);
+                HallPage.Fit(HallPage.Text(body, 64f, y, 120f, 22f, 16f, TextAlignmentOptions.Left, HallPage.Ink(true), slot != null ? slot.DisplayLabel : r.Label), wrap: false);
                 r.Note = HallPage.Text(body, 64f, y + 22f, -0f, 18f, 12f, TextAlignmentOptions.Left, HallPage.Ink(false), "");
+                HallPage.Fit(r.Note, wrap: false);
                 Row captured = r;
-                r.Take = HallPage.Button(body, 64f, y + 40f, 96f, 24f, "Take the look", () => TakeCarried(captured));
-                if (r.CanHide) HallPage.Button(body, 166f, y + 40f, 52f, 24f, "Hide", () => Set(captured.Slot, Hidden));
-                HallPage.Button(body, r.CanHide ? 224f : 166f, y + 40f, 52f, 24f, "Clear", () => Set(captured.Slot, null));
+                // The object names stay the English words (the last argument); the buttons read in the player's language.
+                r.Take = HallPage.Button(body, 64f, y + 40f, 96f, 24f, VosText.L("vos_hall_wardrobe_take"), () => TakeCarried(captured), "Take the look");
+                if (r.CanHide) HallPage.Button(body, 166f, y + 40f, 52f, 24f, VosText.L("vos_hall_wardrobe_hide"), () => Set(captured.Slot, Hidden), "Hide");
+                HallPage.Button(body, r.CanHide ? 224f : 166f, y + 40f, 52f, 24f, VosText.L("vos_hall_clear"), () => Set(captured.Slot, null), "Clear");
             }
             Refresh();
         }
@@ -75,7 +79,8 @@ namespace BarrkUI.HallOfArms
                 }
                 r.Icon.sprite = icon;
                 r.Icon.enabled = icon != null;
-                r.Note.text = look == null ? "as worn" : look == Hidden ? "hidden" : Localization.instance.Localize(NameOf(look));
+                string note = look == null ? VosText.L("vos_hall_wardrobe_as_worn") : look == Hidden ? VosText.L("vos_hall_wardrobe_hidden") : Localization.instance.Localize(NameOf(look));
+                if (r.Note.text != note) r.Note.text = note;   // auto-sized to its line: only touched when the words change
                 r.Take.interactable = carried != null && carried.m_shared.m_itemType == r.Type;
             }
         }

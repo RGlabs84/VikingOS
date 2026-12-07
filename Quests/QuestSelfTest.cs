@@ -89,11 +89,20 @@ namespace BarrkUI.Quests
             _failed = 0;
             _passed = 0;
 
-            Journal();
-            Dialog();
-            Text();
-            Pins();
-            Hostile();
+            // The checks compare the windows' words with their English text, whatever language the game is in (9L: a developer check).
+            QuestText.EnglishOnly = true;
+            try
+            {
+                Journal();
+                Dialog();
+                Text();
+                Pins();
+                Hostile();
+            }
+            finally
+            {
+                QuestText.EnglishOnly = false;
+            }
 
             say($"questcheck (offline): {_passed} passed, {_failed} failed");
             return _failed;

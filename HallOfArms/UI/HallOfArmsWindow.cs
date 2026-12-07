@@ -1,4 +1,5 @@
 using System;
+using BepInEx.Configuration;
 using UnityEngine;
 using UnityEngine.UI;
 using static BarrkUI.Plugin;
@@ -8,19 +9,33 @@ namespace BarrkUI.HallOfArms
     // The Hall of Arms on its own (P), away from the inventory: the same panel, lifted onto a canvas of our own. Here the sockets show
     // their items themselves (the inventory grid is not drawn while the inventory is closed): click worn gear to take it off, click a
     // quick slot to use it, turn the figure, use the rune stones. Opening the inventory closes this and the panel goes back inside it.
-    // Esc or P closes it.
+    // P, Esc, or the Close button the panel shows while it stands here, closes it.
+    //
+    // Menus schema v2 (libs-Tools/IMPLEMENTATIONS/MENUS-SCHEMA-V2.md): the rules for a window that is a uGUI panel, not an IMGUI one.
+    // Rules 1, 2 and 7 (the GUI.Window, the drag, the floating tooltip) are the layout engine's and the game's own tooltips here; the
+    // rest is the registry's (UI/VosWindows.cs): it claims the cursor and blocks the game's input while this is open (8), closes it on
+    // Esc and keeps the pause menu from opening on that press (8b), closes it when the pause menu, the map or the inventory comes up
+    // (9; it is not registered withInventory: opening the inventory closes this and the panel goes back inside, as it always did),
+    // and closes it when another VikingOS window opens (10). What is left here is the P key and the cases that are this window's own:
+    // the player gone or dead or in a cutscene (12).
     internal static class HallOfArmsWindow
     {
         public const string WindowId = "VikingOS.HallOfArms";
 
         private static bool _open;
-        private static int _closedFrame = -1;
         private static Canvas _canvas;
+
+        static HallOfArmsWindow()
+        {
+            // modal: it takes the cursor and the player's input while it is open, like any window.
+            UI.VosWindows.Register(WindowId, () => _open, Close, modal: true);
+        }
 
         public static bool Open => _open;
 
-        // Esc closed us this frame: the pause menu must not open on the same press (QuestWindows.MenuShowPatch asks this).
-        public static bool SwallowsMenu => _open || Time.frameCount - _closedFrame <= 1;
+        // Kept for a pause-menu gate that lives in another file (QuestWindows.MenuShowPatch asks this): the registry now answers it,
+        // for every VikingOS window at once (Esc closed one this frame, or one is open).
+        public static bool SwallowsMenu => UI.VosWindows.SwallowsMenu;
 
         public static Transform CanvasTransform
         {
@@ -31,30 +46,30 @@ namespace BarrkUI.HallOfArms
             }
         }
 
-        // From Plugin.Update, before anything reads input this frame.
+        // From Plugin.Update, after VosWindows.Tick (which has already done Esc, the vanilla menus and the cursor claims this frame).
         public static void Tick()
         {
             try
             {
                 Player p = Player.m_localPlayer;
-                bool can = p != null && !p.IsDead() && ArmsEngine.CurrentPlayer == p && ArmsEngine.PlayerBox != null
+                // Rule 12: no player, a dead one, one in a cutscene (sleeping, the intro, a cinematic), or the panel switched off.
+                bool can = p != null && !p.IsDead() && !p.InCutscene() && ArmsEngine.CurrentPlayer == p && ArmsEngine.PlayerBox != null
                            && (Configuration.ConfigManager.hallOfArmsPanel?.Value ?? true);
 
-                if (_open && (!can || InventoryGui.IsVisible() || Menu.IsVisible()))
+                if (_open && !can)
                 {
                     Close();
                 }
-                else if (_open && (ZInput.GetKeyDown(KeyCode.Escape) || Pressed()))
+                else if (_open && Pressed())
                 {
                     Close();
                 }
                 else if (!_open && can && Pressed() && p.TakeInput() && !InventoryGui.IsVisible())
                 {
                     _open = true;
+                    UI.VosWindows.Opening(WindowId);   // rule 10: the mod's other windows close
                     if (_canvas != null) _canvas.scaleFactor = GuiScale();
                 }
-
-                UI(_open);
             }
             catch (Exception ex)
             {
@@ -65,17 +80,27 @@ namespace BarrkUI.HallOfArms
 
         private static bool Pressed() => Configuration.ConfigManager.hallOfArmsKey != null && Configuration.ConfigManager.hallOfArmsKey.Value.IsDown();
 
-        private static void Close()
+        // The key that opens and closes it, as the footer and the messages name it ("P" unless the player rebound it).
+        internal static string KeyName()
         {
-            if (_open) _closedFrame = Time.frameCount;
-            _open = false;
-            UI(false);
+            ConfigEntry<KeyboardShortcut> entry = Configuration.ConfigManager.hallOfArmsKey;
+            if (entry == null) return "P";
+            KeyboardShortcut k = entry.Value;
+            string name = k.MainKey == KeyCode.None ? "P" : k.MainKey.ToString();
+            foreach (KeyCode m in k.Modifiers)
+            {
+                if (m == KeyCode.LeftAlt || m == KeyCode.RightAlt) name = "Alt " + name;
+                else if (m == KeyCode.LeftControl || m == KeyCode.RightControl) name = "Ctrl " + name;
+                else if (m == KeyCode.LeftShift || m == KeyCode.RightShift) name = "Shift " + name;
+            }
+            return name;
         }
 
-        private static void UI(bool on)
+        // The registry's Close, the Close button's and the P key's: safe when already closed. The registry releases the cursor and the
+        // input claims itself on its next pass.
+        internal static void Close()
         {
-            SharedUI.UIFocus.SetWantsCursor(WindowId, on);
-            SharedUI.UIFocus.SetBlocksGameInput(WindowId, on);
+            _open = false;
         }
 
         private static void BuildCanvas()

@@ -41,6 +41,10 @@ namespace BarrkUI.ChatOverhaul
 
         // The default placeholder text of the search input - the one REQUIRED item on KLIPY's attribution page
         // (docs.klipy.com/attribution). "Powered by KLIPY" and a watermark are optional; this is not.
+        //
+        // 9L: a LITERAL, deliberately - never a VosText key and never translated. KLIPY's terms ask for exactly these words as
+        // the search field's placeholder, so every language shows "Search KLIPY" (GifCheck asserts it; the footer and the
+        // field's tooltip next to it are ordinary 9L text).
         public const string SearchPlaceholder = "Search KLIPY";
 
         public const int PerPage = 24;

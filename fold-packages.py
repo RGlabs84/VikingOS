@@ -16,7 +16,7 @@ both, the only time anything would be hexium only is RCs and alpha's beta's"
     "Wubarrk-VikingOS" on Thunderstore and VikingOS_BETA is deprecated by hand on the site.
 
 LAYOUT
-    HexiumDist/manifest.json, {README,CHANGELOG,LICENSE}.md, icon.png, plugins/VikingOS.dll  -> the zip
+    HexiumDist/manifest.json, {README,CHANGELOG,LICENSE}.md, icon.png, plugins/VikingOS.dll + VikingOS.pdb  -> the zip
 
 USAGE
     python3 fold-packages.py                     build the zip if it does not exist yet, verify it
@@ -40,7 +40,20 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 HEX = os.path.join(ROOT, "HexiumDist")
 BUILT_DLL = os.path.join(ROOT, "bin", "Release", "net48", "VikingOS.dll")
 
-ENTRIES = ["manifest.json", "README.md", "CHANGELOG.md", "LICENSE.md", "icon.png", "plugins/VikingOS.dll"]
+
+def _libs_tools():
+    for c in (os.environ.get("LIBS_TOOLS", ""), os.path.join(ROOT, "..", "libs-Tools"), os.path.expanduser("~/WubarrkCODING/libs-Tools")):
+        if c and os.path.isfile(os.path.join(c, "pdb_match.py")):
+            return os.path.abspath(c)
+    raise SystemExit("libs-Tools/pdb_match.py not found (set LIBS_TOOLS)")
+
+
+sys.path.insert(0, _libs_tools())
+from pdb_match import check as pdb_check  # noqa: E402
+
+# Studio rule (owner, 2026-11-20): every package ships the PDB that matches its DLL (checked with libs-Tools/pdb_match.py:
+# the same GUID in both, and no home-folder path in either).
+ENTRIES = ["manifest.json", "README.md", "CHANGELOG.md", "LICENSE.md", "icon.png", "plugins/VikingOS.dll", "plugins/VikingOS.pdb"]
 NAME = "VikingOS"
 MAX_DESCRIPTION = 250   # Thunderstore's limit
 PRE_RELEASE = r"-(alpha|beta|rc)\.[1-9][0-9]*"
@@ -83,6 +96,12 @@ def validate():
         need(os.path.isfile(os.path.join(HEX, name)), f"shared file missing: HexiumDist/{name}")
 
     staged = os.path.join(HEX, "plugins", "VikingOS.dll")
+    staged_pdb = os.path.join(HEX, "plugins", "VikingOS.pdb")
+    if os.path.isfile(staged) and os.path.isfile(staged_pdb):
+        ok, msg = pdb_check(staged, staged_pdb)
+        need(ok, "PDB: " + msg)
+        if ok:
+            notes.append(msg)
     if os.path.isfile(staged) and os.path.isfile(BUILT_DLL):
         need(md5(read(staged)) == md5(read(BUILT_DLL)),
              "HexiumDist/plugins/VikingOS.dll is not the DLL in bin/Release/net48 (stale staging copy)")

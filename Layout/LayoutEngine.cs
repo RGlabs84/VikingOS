@@ -100,6 +100,11 @@ namespace BarrkUI.Layout
 
         private static int _discoveredForScene = -1;
 
+        // The session the current entries were built in. A re-discovery inside the same session (RediscoverSoon:
+        // the Hall of Arms adds its objects on the first inventory open, or Element Depth changes) carries each
+        // surviving entry's measured state over; only a new session starts from scratch. See EnsureDiscovered.
+        private static int _entriesSession = -1;
+
         public static IReadOnlyList<LayoutTarget> Targets => LayoutDiscovery.All;
         public static int ElementCount => _entries.Count;
 
@@ -142,10 +147,26 @@ namespace BarrkUI.Layout
             if (_discoveredForScene == SessionState.SessionId) return;
             _discoveredForScene = SessionState.SessionId;
 
+            // 0.11.3: a re-discovery in the SAME session must not re-measure what it already measured. The rebuilt
+            // entries used to start with no baseline, so the next capture measured every adjusted element where
+            // we had already moved it - baseline + offset - and then added the offset again on top: every element
+            // moved in F10 jumped by its own offset the first time the inventory opened (the Hall of Arms builds
+            // then and calls RediscoverSoon), found with Runic's spell bar and proved on the vanilla health panel
+            // (+100,+50 became +200,+100). So within a session each entry's baseline, its live adjustments (they
+            // may be newer than the last Commit) and its applied flags carry over by id. The baseline still checks
+            // its InstanceId against what the path resolves to now, so an element the game or a mod rebuilt in
+            // between is measured afresh; only a new session (other objects entirely) starts clean.
+            bool sameSession = _entriesSession == SessionState.SessionId;
+            Dictionary<string, Entry> previous = sameSession && _byId.Count > 0 ? new Dictionary<string, Entry>(_byId) : null;
+            _entriesSession = SessionState.SessionId;
+
             LayoutDiscovery.Discover();
-            LayoutReflow.Forget();      // a lattice describes child objects that no longer exist
-            LayoutBars.Forget();        // and the Hud instance those bar roots belonged to is gone too
-            LayoutUpright.Forget();     // and so are the text nodes we were holding upright
+            if (previous == null)
+            {
+                LayoutReflow.Forget();      // a lattice describes child objects that no longer exist
+                LayoutBars.Forget();        // and the Hud instance those bar roots belonged to is gone too
+                LayoutUpright.Forget();     // and so are the text nodes we were holding upright
+            }
 
             _entries.Clear();
             _byId.Clear();
@@ -159,7 +180,20 @@ namespace BarrkUI.Layout
 
                 var entry = new Entry { Target = target };
 
-                if (LayoutStore.TryGet(target.Id, out Vector2 offset, out float scale, out float rotation, out Vector2 size))
+                if (previous != null && previous.TryGetValue(target.Id, out Entry old))
+                {
+                    entry.Offset = old.Offset;
+                    entry.Scale = old.Scale;
+                    entry.Rotation = old.Rotation;
+                    entry.Size = old.Size;
+                    entry.Baseline = old.Baseline;
+                    entry.Warned = old.Warned;
+                    entry.AppliedPosition = old.AppliedPosition;
+                    entry.AppliedScale = old.AppliedScale;
+                    entry.AppliedRotation = old.AppliedRotation;
+                    entry.AppliedSize = old.AppliedSize;
+                }
+                else if (LayoutStore.TryGet(target.Id, out Vector2 offset, out float scale, out float rotation, out Vector2 size))
                 {
                     entry.Offset = ClampOffset(offset);
                     entry.Scale = Mathf.Clamp(scale, MinScale, MaxScale);
@@ -253,7 +287,27 @@ namespace BarrkUI.Layout
                 return;
             }
 
-            if (entry.Baseline == null || entry.Baseline.InstanceId != rt.GetInstanceID())
+            // 0.11.4: a baseline belongs to ONE object. When the path now resolves to a different object - a panel
+            // destroyed and rebuilt under the same name in the same frame, so the path was never seen empty -
+            // the old baseline used to stay in place while the new object waited out its stable frames, and
+            // ApplyOne wrote "old baseline + offset" to it. The capture then measured THAT pose, offset already
+            // inside it, and added the offset a second time. The old baseline is dropped here, and the applied
+            // flags with it (we have written nothing to the new object, so there is nothing to put back), so
+            // the new object is measured untouched and the adjustment lands on it once. Safe because it fires
+            // only on a resolved, live object whose id differs: a null/destroyed target returns above, an
+            // inactive one keeps its baseline while it is the same object, and the first capture has none.
+            if (entry.Baseline != null && entry.Baseline.InstanceId != rt.GetInstanceID())
+            {
+                entry.Baseline = null;
+                entry.AppliedPosition = false;
+                entry.AppliedScale = false;
+                entry.AppliedRotation = false;
+                entry.AppliedSize = false;
+                entry.PendingStreak = 0;
+                entry.PendingTotal = 0;
+            }
+
+            if (entry.Baseline == null)
             {
                 // Never capture from an object that is hidden: several of these are posed off-screen by an
                 // animator's "hidden" clip while inactive, and capturing that pose as the baseline would
@@ -322,7 +376,9 @@ namespace BarrkUI.Layout
 
             // Both are the capture pass's verdict: no transform, or one it declined to measure because the
             // object was hidden and would have baked its hidden pose in as its home.
-            if (rt == null || entry.Baseline == null) return;
+            // Third condition: a baseline measured on another object is not this one's (Capture drops it, but
+            // never write on the strength of it in the meantime - see Capture).
+            if (rt == null || !HasBaselineFor(entry, rt)) return;
 
             // Each channel is written ONLY while it is actually adjusted. An element the player has never
             // touched is never written to at all - which is not just an optimisation: it means VikingOS is
@@ -498,7 +554,7 @@ namespace BarrkUI.Layout
             if (!_byId.TryGetValue(target.Id, out Entry entry) || entry.Baseline == null) return;
 
             RectTransform rt = Resolve(entry);
-            if (rt == null || !rt.gameObject.activeInHierarchy) return;
+            if (rt == null || !rt.gameObject.activeInHierarchy || !HasBaselineFor(entry, rt)) return;
 
             Rect box = ScreenAabb(rt);
             if (!IsFinite(box)) return;
@@ -545,7 +601,7 @@ namespace BarrkUI.Layout
             if (!_byId.TryGetValue(target.Id, out Entry entry) || entry.Baseline == null) return;
 
             RectTransform rt = Resolve(entry);
-            if (rt == null || !rt.gameObject.activeInHierarchy) return;
+            if (rt == null || !rt.gameObject.activeInHierarchy || !HasBaselineFor(entry, rt)) return;
 
             Rect box = ScreenAabb(rt);
             if (!IsFinite(box)) return;
@@ -657,6 +713,7 @@ namespace BarrkUI.Layout
         public static void Resize(LayoutTarget target, Vector2 delta, Vector2 anchorCompensation)
         {
             if (!_byId.TryGetValue(target.Id, out Entry entry) || entry.Baseline == null) return;
+            if (!HasBaselineFor(entry, Resolve(entry))) return;     // measured on another object: stand down
 
             Vector2 wanted = ClampOffset(entry.Size + delta);
 
@@ -673,6 +730,28 @@ namespace BarrkUI.Layout
         public static Vector2 GetSize(LayoutTarget target)
         {
             return _byId.TryGetValue(target.Id, out Entry entry) ? entry.Size : Vector2.zero;
+        }
+
+        // Whether the engine has measured this element yet, which is the same as whether Resize and
+        // FitOnScreen can act on it: both stand down, silently, without a baseline.
+        //
+        // A baseline takes StableCaptureFrames passes from the first frame the element is ACTIVE (see
+        // Capture). For anything the game keeps hidden until it is used - the chat box is the one that
+        // matters - that is the first few frames it is on screen, which is exactly when code that reacts to
+        // "the box has appeared" runs. A caller that acts ONCE must ask this first, or it spends its one
+        // shot on a call that did nothing. Found in 0.11.3 as a chat box that never grew to its button bar.
+        public static bool IsMeasured(LayoutTarget target)
+        {
+            // False too while the path resolves to a different object than the baseline was measured on (a
+            // rebuilt panel waiting for its fresh capture): Resize and FitOnScreen stand down then as well.
+            return target != null && _byId.TryGetValue(target.Id, out Entry entry) && HasBaselineFor(entry, Resolve(entry));
+        }
+
+        // True when the entry holds a baseline AND it was measured on this very object. Unity's == null in the
+        // callers' checks handles destroyed objects; an id mismatch is the "different object, same path" case.
+        private static bool HasBaselineFor(Entry entry, RectTransform rt)
+        {
+            return rt != null && entry.Baseline != null && entry.Baseline.InstanceId == rt.GetInstanceID();
         }
 
         // The size adjustment for a transform we have only a reference to, rather than a target.

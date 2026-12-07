@@ -73,16 +73,17 @@ namespace BarrkUI.ChatOverhaul
             {
                 string shareId = match.Groups[1].Value;
 
+                // The inert fallback is plain 9L text, shown only on this machine ("vos_chat_shared_item").
                 if (!TryGetOriginId(shareId, out long originId))
                 {
                     Diagnostics.Trace(() => $"share \"{shareId}\" rejected: id carries no parseable origin.");
-                    return "[shared item]";
+                    return VosText.L("vos_chat_shared_item");
                 }
 
                 if (originId != senderId)
                 {
                     Diagnostics.Trace(() => $"share \"{shareId}\" rejected: minted by {originId:x} but the message came from {senderId:x} (replayed or spoofed).");
-                    return "[shared item]";
+                    return VosText.L("vos_chat_shared_item");
                 }
 
                 // A shared GIF travels the same road (see GifShareProtocol); its id says so, and its data is
@@ -109,7 +110,7 @@ namespace BarrkUI.ChatOverhaul
                 // before the display path is entered (ItemShareRpc.RPC_ChatItem). Reaching here means the
                 // message arrived by some OTHER route, so say so rather than silently degrading.
                 Diagnostics.Trace(() => $"share \"{shareId}\" has no cache entry - message did not arrive via VikingOS_ChatItem.");
-                return "[shared item]";
+                return VosText.L("vos_chat_shared_item");
             });
         }
 
@@ -133,7 +134,8 @@ namespace BarrkUI.ChatOverhaul
         {
             if (!NeedsOutputPass(text)) return text;
 
-            text = SentinelPattern.Replace(text, "[shared item]");
+            // An evaluator, not a replacement string: the words may hold a "$" and a replacement string would read it.
+            text = SentinelPattern.Replace(text, m => VosText.L("vos_chat_shared_item"));
             return text.Replace(EscapedOpen, '<').Replace(EscapedClose, '>');
         }
 
@@ -143,7 +145,7 @@ namespace BarrkUI.ChatOverhaul
         {
             if (!NeedsOutputPass(text)) return text;
 
-            text = SentinelPattern.Replace(text, "[shared item]");
+            text = SentinelPattern.Replace(text, m => VosText.L("vos_chat_shared_item"));
             return EscapedTagPattern.Replace(text, string.Empty);
         }
 

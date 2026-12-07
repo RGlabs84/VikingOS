@@ -5,8 +5,10 @@ using UnityEngine;
 
 namespace BarrkUI.HallOfArms
 {
-    // vikingos_slotstest [status|cells|guards]. 'status' reads only. 'cells' runs the pure cell map. 'guards' works on THROWAWAY
-    // inventories made for the test (never the player's), governed exactly like the player's, and counts every item before and after.
+    // vikingos_slotstest [status|cells|nopref|guards|migrate|arrows|all]. 'status' reads only. 'cells' runs the pure cell map. 'nopref'
+    // checks that a slot with no preferred cell leaves the quick slots their cells (pure, nothing registered). 'guards',
+    // 'migrate' and 'arrows' work on THROWAWAY inventories made for the test (never the player's), governed exactly like the
+    // player's, and count every item before and after. 'arrows' tries the arrow slots at every count without touching the setting.
     internal static class SlotsTest
     {
         private static int _pass, _fail;
@@ -21,7 +23,9 @@ namespace BarrkUI.HallOfArms
                 case "cells": Cells(); break;
                 case "guards": Guards(); break;
                 case "migrate": Migrate(); break;
-                case "all": Cells(); Guards(); Migrate(); break;
+                case "arrows": Arrows(); break;
+                case "nopref": NoPreference(); break;
+                case "all": Cells(); NoPreference(); Guards(); Migrate(); Arrows(); break;
                 default: Status(); return;
             }
             say($"slotstest: {_pass} passed, {_fail} failed.");
@@ -38,6 +42,7 @@ namespace BarrkUI.HallOfArms
         private static void Status()
         {
             _say($"Hall of Arms: setting {Configuration.ConfigManager.hallOfArmsEngine?.Value}, AzuEPI {(ArmsEngine.AzuEpiInstalled ? "installed (VikingOS only skins it)" : "not installed")}, wanted {ArmsEngine.Wanted}.");
+            _say($"Arrow slots: {ArrowSlots.Count} of {ArrowSlots.Max} (setting 'Arrow Slots').");
             Player p = Player.m_localPlayer;
             ArmsEngine.Box box = ArmsEngine.PlayerBox;
             if (p == null || box == null || ArmsEngine.CurrentPlayer != p)
@@ -77,6 +82,41 @@ namespace BarrkUI.HallOfArms
 
             var full = new SlotCells(1);   // 3 cells, the last 3 are quick, so no general cell at all
             Check(full.Assign("g", -1) == -1, "no free general cell gives -1");
+        }
+
+        // ---- a slot with no preferred cell (what a mod registers through VikingSlots) ---------------------------------------------
+
+        // The slot is never put in the player's registry: it is slipped into a copy of the registry's order (SlotRegistry.OrderedWith)
+        // and assigned on a throwaway cell map, the same call ArmsEngine.EnsureAssignments makes. Nothing to clean up afterwards.
+        private static void NoPreference()
+        {
+            var api = new SlotDef { Key = "test.nopref", Label = "Test", Kind = SlotKind.Holder, Priority = 20, Accepts = _ => false };   // as VikingSlots.RegisterSlot makes it
+            Check(api.PreferredCell == SlotDef.NoPreference && api.PreferredCellFor(24) == -1, "a slot that sets no cell has no preference");
+
+            var cells = new SlotCells(8);
+            SlotRegistry.AssignAll(cells, SlotRegistry.OrderedWith(api));   // what EnsureAssignments does
+
+            bool quick = true;
+            for (int i = 0; i < SlotCells.QuickCount; i++)
+            {
+                quick &= cells.TryGet("quick" + (i + 1), out int q) && q == cells.Count - (i + 1);
+            }
+            Check(quick, $"with a no-preference slot registered first, quick1..3 still take the last three cells ({cells.Count - 1}, {cells.Count - 2}, {cells.Count - 3})");
+            Check(cells.TryGet(api.Key, out int cell) && cell < cells.FirstQuickCell, $"the no-preference slot took a general cell, not a quick one (cell {cell})");
+
+            bool explicitOk = true;
+            foreach (SlotDef def in SlotRegistry.All)
+            {
+                if (def.PreferredCell < 0) continue;
+                explicitOk &= !cells.TryGet(def.Key, out int c) || c == def.PreferredCell;
+            }
+            Check(explicitOk, "every slot with an explicit cell still has exactly that cell");
+
+            // A character saved with the old bug: the API slot already sits in the last cell. Saved cells win, so it stays there.
+            var saved = SlotCells.Parse(api.Key + "=" + (cells.Count - 1), 8);
+            SlotRegistry.AssignAll(saved, SlotRegistry.OrderedWith(api));
+            Check(saved.TryGet(api.Key, out int kept) && kept == saved.Count - 1, "a saved layout keeps the slot in the cell it already had");
+            Check(SlotRegistry.Get(api.Key) == null, "the player's registry is unchanged (the test slot was never registered)");
         }
 
         // ---- the guards on throwaway inventories ---------------------------------------------------------------------------------
@@ -137,6 +177,159 @@ namespace BarrkUI.HallOfArms
             }
         }
 
+        // ---- the arrow slots, on a throwaway inventory ------------------------------------------------------------------------------
+
+        private static void Arrows()
+        {
+            if (ObjectDB.instance == null || Player.m_localPlayer == null) { _say("arrows: NOT ASSESSED, needs a world (ObjectDB)."); return; }
+
+            ArrowSlots.EnsureRegistered();
+            int? countBefore = ArrowSlots.TestCount;
+            Inventory inv = null;
+            try
+            {
+                // The setting as the player has it: that many slots are open, the rest registered but closed.
+                ArrowSlots.TestCount = null;
+                int setting = ArrowSlots.Count, open = 0, known = 0;
+                for (int i = 0; i < ArrowSlots.Max; i++)
+                {
+                    SlotDef def = SlotRegistry.Get(ArrowSlots.KeyOf(i));
+                    if (def == null) continue;
+                    known++;
+                    if (SlotRegistry.IsAvailable(def)) open++;
+                }
+                Check(known == ArrowSlots.Max && open == setting, $"the setting says {setting} arrow slot(s): {open} open of {known} registered");
+
+                // From here the count is the test's own; the player's setting is not touched.
+                ArrowSlots.TestCount = 2;
+                inv = NewBox(out ArmsEngine.Box box);
+                SlotDef a1 = SlotRegistry.Get("arrows1"), a2 = SlotRegistry.Get("arrows2"), a3 = SlotRegistry.Get("arrows3"), a4 = SlotRegistry.Get("arrows4");
+                bool c1 = box.Cells.TryGet("arrows1", out int cell1), c2 = box.Cells.TryGet("arrows2", out int cell2);
+                bool c3 = box.Cells.TryGet("arrows3", out int cell3), c4 = box.Cells.TryGet("arrows4", out int cell4);
+                bool distinct = new HashSet<int> { cell1, cell2, cell3, cell4 }.Count == 4;
+                bool general = cell1 < box.Cells.FirstQuickCell && cell2 < box.Cells.FirstQuickCell && cell3 < box.Cells.FirstQuickCell && cell4 < box.Cells.FirstQuickCell;
+                Check(c1 && c2 && c3 && c4 && distinct && general, $"all four arrow slots have a cell of their own, none a quick cell ({cell1}, {cell2}, {cell3}, {cell4})");
+                if (!(c1 && c2 && c3 && c4 && distinct)) return;
+                Check(SlotRegistry.IsAvailable(a1) && SlotRegistry.IsAvailable(a2) && !SlotRegistry.IsAvailable(a3) && !SlotRegistry.IsAvailable(a4), "at 2, Arrows 1 and 2 are open and 3 and 4 are closed");
+
+                ItemDrop.ItemData woodArrow = Make("ArrowWood", 20), wood = Make("Wood", 10);
+                // Five short of a full stack at most, so the five picked up below fit whatever a stack-size mod has made of arrows.
+                woodArrow.m_stack = Mathf.Max(1, Mathf.Min(20, woodArrow.m_shared.m_maxStackSize - 5));
+                int toppedUp = woodArrow.m_stack + 5;
+                Check(SlotRegistry.CanHold(a1, woodArrow) && SlotRegistry.CanHold(a2, woodArrow), "an arrow slot holds arrows");
+                Check(!SlotRegistry.CanHold(a1, wood) && !SlotRegistry.CanHold(a1, Make("HelmetLeather", 1)), "an arrow slot refuses wood and a helmet");
+                Check(!SlotRegistry.CanHold(a3, woodArrow), "a closed arrow slot holds nothing");
+                Check(SlotRegistry.HomeOf(woodArrow) == null, "arrows have no gear slot, so the keeper never moves them for being equipped");
+
+                // A stack placed in Arrows 1 (the way a drop onto that cell would put it).
+                Vector2i pos1 = box.PosOf(cell1), pos2 = box.PosOf(cell2);
+                inv.AddItem(woodArrow, pos1);
+                Check(ReferenceEquals(inv.GetItemAt(pos1.x, pos1.y), woodArrow) && ArmsEngine.StrayReason(box, woodArrow, out _) == null, "a stack of arrows sits in Arrows 1 and the keeper leaves it there");
+                Check(ArmsEngine.HolderFor(inv, box, Make("ArrowWood", 5)) == a1, "more of the same arrows are sent to the slot that holds them");
+                Check(ArmsEngine.HolderFor(inv, box, Make("ArrowFlint", 5)) == a2, "another kind of arrow is sent to the empty slot");
+
+                // Picking up: the same kind tops up the slot's stack, a new kind goes to the bag though Arrows 2 is empty.
+                inv.AddItem(Make("ArrowWood", 5));
+                Check(woodArrow.m_stack == toppedUp && Count(inv, "ArrowWood") == toppedUp, $"picked-up arrows of the same kind topped up the stack in the slot ({toppedUp})");
+                inv.AddItem(Make("ArrowBronze", 5));
+                Check(inv.GetItemAt(pos2.x, pos2.y) == null && inv.GetAllItems().Any(i => i.m_dropPrefab?.name == "ArrowBronze" && i.m_gridPos.y < box.BagRows), "a new kind of arrow went to the bag, not into the empty slot");
+
+                // Take-all from a 'tombstone': arrows saved in Arrows 2 go back there, wood aimed at an arrow slot goes to the bag.
+                var src = new Inventory("hoa-test-src", null, 8, box.BagRows + SlotCells.Rows);
+                src.AddItem(Make("ArrowFlint", 10), pos2);
+                src.AddItem(wood, pos1);
+                int before = Total(src) + Total(inv);
+                inv.MoveAll(src);
+                ItemDrop.ItemData flint = inv.GetItemAt(pos2.x, pos2.y);
+                Check(flint != null && flint.m_dropPrefab?.name == "ArrowFlint" && flint.m_stack == 10, "take-all puts arrows back in their arrow slot");
+                Check(ReferenceEquals(inv.GetItemAt(pos1.x, pos1.y), woodArrow) && inv.GetAllItems().Any(i => i.m_dropPrefab?.name == "Wood" && i.m_gridPos.y < box.BagRows), "wood aimed at an arrow slot went to the bag instead");
+                Check(Total(src) + Total(inv) == before && src.NrOfItems() == 0, $"take-all moved every item and lost none ({before} items)");
+                if (flint == null) return;
+
+                // Lowering the count with arrows in the slot that goes away: the slot keeps its cell, the stack moves to the bag.
+                int total = Total(inv), stacks = inv.NrOfItems();
+                ArrowSlots.TestCount = 1;
+                bool kept = box.Cells.TryGet("arrows2", out int cell2Now) && cell2Now == cell2;
+                Check(!SlotRegistry.IsAvailable(a2) && kept && ReferenceEquals(inv.GetItemAt(pos2.x, pos2.y), flint), "lowered to 1: Arrows 2 is closed, keeps its cell, and its arrows are still in the inventory");
+                Check(!SlotRegistry.CanHold(a2, flint) && ArmsEngine.StrayReason(box, flint, out _) != null, "the closed slot takes nothing more, and the keeper wants its arrows in the bag");
+                int moved = ArmsEngine.SweepStrays(inv, out int left);
+                Check(moved == 1 && left == 0 && flint.m_gridPos.y < box.BagRows && inv.GetItemAt(pos2.x, pos2.y) == null, "the keeper moved those arrows to the bag");
+                Check(ReferenceEquals(inv.GetItemAt(pos1.x, pos1.y), woodArrow) && woodArrow.m_stack == toppedUp, "the arrows in Arrows 1 were not touched");
+                Check(Total(inv) == total && inv.NrOfItems() == stacks, $"lowering the count lost nothing ({stacks} stacks, {total} items)");
+
+                // The same with a full bag: the stack stays where it is, and the slot comes back with it when the count is raised.
+                ArrowSlots.TestCount = 2;
+                Check(ArmsEngine.PlaceInSlot(inv, flint, "arrows2") && ReferenceEquals(inv.GetItemAt(pos2.x, pos2.y), flint), "raised to 2: Arrows 2 is back at the same cell and takes its arrows again");
+                int filled = 0;
+                while (filled < 64 && ArmsEngine.BagFreeCells(inv, box) > 0 && inv.AddItem(Make("Stone", int.MaxValue))) filled++;   // full stacks, one cell each
+                total = Total(inv);
+                stacks = inv.NrOfItems();
+                ArrowSlots.TestCount = 1;
+                moved = ArmsEngine.SweepStrays(inv, out left);
+                Check(ArmsEngine.BagFreeCells(inv, box) == 0 && moved == 0 && left == 1 && ReferenceEquals(inv.GetItemAt(pos2.x, pos2.y), flint), "with a full bag the arrows stay in the closed slot's cell");
+                Check(Total(inv) == total && inv.NrOfItems() == stacks && flint.m_stack == 10, $"lowering the count with a full bag lost nothing ({stacks} stacks, {total} items)");
+                ArrowSlots.TestCount = 2;
+                Check(SlotRegistry.IsAvailable(a2) && SlotRegistry.CanHold(a2, flint) && ArmsEngine.StrayReason(box, flint, out _) == null, "raised to 2 again: the slot is back with its arrows in it");
+
+                ArrowSlots.TestCount = 0;
+                Check(!SlotRegistry.IsAvailable(a1) && !SlotRegistry.IsAvailable(a2) && !SlotRegistry.IsAvailable(a3) && !SlotRegistry.IsAvailable(a4) && !SlotRegistry.CanHold(a1, Make("ArrowWood", 1)), "0 turns the arrow slots off");
+                ArrowSlots.TestCount = ArrowSlots.Max;
+                Check(SlotRegistry.IsAvailable(a3) && SlotRegistry.IsAvailable(a4) && SlotRegistry.CanHold(a4, Make("ArrowWood", 1)), "4 opens all four");
+
+                bool overlap = inv.GetAllItems().GroupBy(i => i.m_gridPos.x * 100 + i.m_gridPos.y).Any(g => g.Count() > 1);
+                Check(!overlap, "no two items share a cell");
+
+                ArrowsFirst();
+            }
+            finally
+            {
+                ArrowSlots.TestCount = countBefore;
+                if (inv != null) ArmsEngine.ForgetTest(inv);
+            }
+        }
+
+        // The bow shoots from the arrow slots first (the GetAmmoItem postfix), on a fresh throwaway inventory. Stacks are placed by cell,
+        // so nothing merges; the ammo type comes from the item itself.
+        private static void ArrowsFirst()
+        {
+            Inventory inv = NewBox(out ArmsEngine.Box box);
+            try
+            {
+                if (!box.Cells.TryGet("arrows1", out int cell1) || !box.Cells.TryGet("arrows2", out int cell2)) { Check(false, "ammo order: the arrow slots have no cells"); return; }
+                Vector2i pos1 = box.PosOf(cell1), pos2 = box.PosOf(cell2);
+                ItemDrop.ItemData bagStack = Make("ArrowBronze", 10), slot1 = Make("ArrowWood", 10), slot2 = Make("ArrowFlint", 10);
+                string ammo = slot1.m_shared.m_ammoType;
+                inv.AddItem(bagStack, new Vector2i(0, 0));
+                inv.AddItem(slot1, pos1);
+                inv.AddItem(slot2, pos2);
+                Check(slot1.m_gridPos == pos1 && slot2.m_gridPos == pos2 && bagStack.m_gridPos.y < box.BagRows, "ammo order: one stack in the bag, one in Arrows 1, one in Arrows 2");
+
+                ArrowSlots.TestCount = 2;
+                Check(ReferenceEquals(inv.GetAmmoItem(ammo), slot1), "ammo order: with arrows in the bag and in Arrows 1, the bow takes Arrows 1's stack");
+                inv.RemoveItem(slot1);
+                Check(ReferenceEquals(inv.GetAmmoItem(ammo), slot2), "ammo order: with Arrows 1 empty, the bow takes Arrows 2's stack before the bag's");
+                inv.AddItem(slot1, pos1);
+                Check(ReferenceEquals(inv.GetAmmoItem(ammo), slot1), "ammo order: with stacks in Arrows 1 and Arrows 2, Arrows 1's comes first");
+                Check(ReferenceEquals(inv.GetAmmoItem(ammo, "ArrowBronze"), bagStack), "ammo order: a kind only the bag holds is taken from the bag");
+                Check(ReferenceEquals(inv.GetAmmoItem(ammo, "ArrowFlint"), slot2), "ammo order: a kind only Arrows 2 holds is taken from Arrows 2");
+
+                ArrowSlots.TestCount = 1;
+                Check(ReferenceEquals(inv.GetAmmoItem(ammo), slot1), "ammo order: with one slot open, Arrows 1's stack still comes first");
+
+                ArrowSlots.TestCount = 0;
+                Check(ReferenceEquals(inv.GetAmmoItem(ammo), bagStack), "ammo order: with the arrow slots closed, the answer is the bag's stack (vanilla's)");
+
+                ArrowSlots.TestCount = 2;
+                inv.RemoveItem(slot1);
+                inv.RemoveItem(slot2);
+                Check(ReferenceEquals(inv.GetAmmoItem(ammo), bagStack), "ammo order: with the arrow slots empty, the answer is the bag's stack (vanilla's)");
+            }
+            finally
+            {
+                ArmsEngine.ForgetTest(inv);
+            }
+        }
+
         // ---- migration from AzuEPI's rows, on a throwaway inventory ----------------------------------------------------------------
 
         private static void Migrate()
@@ -189,10 +382,7 @@ namespace BarrkUI.HallOfArms
         {
             var inv = new Inventory("hoa-test", null, 8, 4 + SlotCells.Rows);
             var cells = new SlotCells(8);
-            foreach (SlotDef def in SlotRegistry.All)
-            {
-                cells.Assign(def.Key, def.PreferredCell < 0 ? cells.Count + def.PreferredCell : def.PreferredCell);
-            }
+            SlotRegistry.AssignAll(cells, SlotRegistry.All);
             box = new ArmsEngine.Box { BagRows = 4, Cells = cells };
             ArmsEngine.RegisterTest(inv, box);
             return inv;

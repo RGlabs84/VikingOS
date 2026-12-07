@@ -1,12 +1,13 @@
 using System.Collections.Generic;
 using UnityEngine;
 using BarrkUI.Configuration;
+using BarrkUI.UI;
 using SharedUI;
 
 namespace BarrkUI.Layout
 {
-    // The VikingOS layout menu, built to the same pattern as TortalPortal's portal window: gilt frame,
-    // a search row across the top, an inset scrolling list, a details pane, and a footer of hints.
+    // The VikingOS layout menu (F10): a search row across the top, the presets and the frame picker, an inset scrolling list, a
+    // details pane, and a footer of hints.
     //
     // WHY A MENU AS WELL AS THE OVERLAY. Direct manipulation is the right tool for "put that over there"
     // and the wrong one for everything else. There are several hundred adjustable elements; finding one
@@ -16,8 +17,20 @@ namespace BarrkUI.Layout
     // one place, and type numbers.
     //
     // Both drive the same LayoutEngine, so neither is a second implementation of anything.
+    //
+    // 0.11.4 (menus schema v2 + 9L): the menu is a VosWindow (UI/VosWindow.cs), registered with the VosWindows registry as
+    // "VikingOS.LayoutMenu". The window class now does what this file used to do by hand - the frame and title, dragging by any
+    // empty part, remembering and clamping the place, the Close button and the footer, the floating tooltips - and the registry
+    // does the cursor, the game's input, the wheel, Esc and the vanilla-menu close. What stays here is the CONTENT, now laid out
+    // with GUILayout so that a button is as wide as its words (German and Russian run about a third longer than English).
+    //
+    // EVERY WAY OF CLOSING IT IS THE SAME WAY OUT. Closing the window IS leaving edit mode (the window is the editor's face), so
+    // the Close button, Esc, the pause menu, the editor key, the player dying and a cutscene all end in LayoutEditor.SetActive(false):
+    // the one exit path, which commits whatever the editor had pending, lets go of the text focus and closes this window.
     internal static class LayoutMenu
     {
+        public const string WindowId = "VikingOS.LayoutMenu";
+
         // Every IMGUI control this menu names starts with ControlPrefix, and HasTextFocus below decides
         // "is the player typing in our menu" purely by testing for it - so the prefix, the search field
         // and the numeric fields all have to agree. One constant rather than three literals, which is
@@ -26,6 +39,7 @@ namespace BarrkUI.Layout
         private const string SearchFieldName = ControlPrefix + "LayoutSearch";
         private const string PresetFieldName = ControlPrefix + "PresetName";
         private const int MaxRows = 160;      // filtered rows drawn before we ask for a narrower search
+        private const float RollButtonWidth = 36f;
 
         // ---- presets ---------------------------------------------------------------------------------
         //
@@ -60,16 +74,34 @@ namespace BarrkUI.Layout
 
         public static LayoutTarget Selected => _selected;
 
+        // ---- what the controls were built for (menus schema v2, rule 11) ---------------------------------
+        //
+        // GUILayout needs the same controls in every pass of a frame: the Layout pass counts them, the passes after it draw and
+        // click against that count. Four things in this menu add or remove controls - which element is selected (the details pane
+        // is a different shape with none), the "not on screen" notice, the line that reports a Save or Load, and the rolled-up
+        // state - and each is asked for from the middle of a pass: by a click in this window, or by the editor, which selects the
+        // element under the mouse in the OnGUI that is about to draw this window. So each is only REQUESTED when it happens and
+        // taken up at the next Layout pass, BEFORE anything is laid out (LatchAtLayout, from Draw).
+        //
+        // That is what VosWindow.Queue would do, with one difference that matters here: the rolled-up state also decides the
+        // status line and the footer, which Draw is handed BEFORE it runs a queue. A queued flip would leave those one pass behind
+        // the body, and the control count of that pass would not match the next. So the roll-up is applied here, the same way.
+        private static LayoutTarget _pendingSelect;
+        private static bool _hasPendingSelect;
+        private static bool _rollPending;
+        private static string _shownMessage;
+        private static string _shownNotice;
+
         // Called by the EDITOR when the player clicks an element in the world: the details pane follows
         // the click, and nothing else happens - the mouse is already on the thing, so it needs no pin,
         // no outline and no halo to be found.
         public static void Select(LayoutTarget target)
         {
-            if (_selected == target) return;
+            LayoutTarget current = _hasPendingSelect ? _pendingSelect : _selected;
+            if (current == target) return;
 
-            _selected = target;
-            _fieldText.Clear();
-            _fieldOwnerId = target?.Id;
+            _pendingSelect = target;
+            _hasPendingSelect = true;
         }
 
         // Called when a row in the LIST is clicked, which is the opposite situation: the player is asking
@@ -81,7 +113,8 @@ namespace BarrkUI.Layout
         // "where is it?" a second time.
         private static void SelectFromList(LayoutTarget target)
         {
-            Select(target);
+            _pendingSelect = target;
+            _hasPendingSelect = true;
             LayoutEditor.OnMenuSelected(target);
         }
 
@@ -94,13 +127,16 @@ namespace BarrkUI.Layout
         // LayoutEditor.ClearMenuSelection so there is one definition of nothing-selected.
         private static void Deselect()
         {
-            Select(null);
+            _pendingSelect = null;
+            _hasPendingSelect = true;
             LayoutEditor.ClearMenuSelection();
         }
 
         public static void Reset()
         {
             _selected = null;
+            _pendingSelect = null;
+            _hasPendingSelect = false;
             _search = string.Empty;
             _changedOnly = false;
             _scroll = Vector2.zero;
@@ -110,6 +146,34 @@ namespace BarrkUI.Layout
             // in by hand, or copied one from somebody else, since the last time the menu was open.
             LayoutPresets.Refresh();
             _presetMessage = null;
+            _shownMessage = null;
+            _shownNotice = null;
+        }
+
+        // At the Layout pass - the first of a frame - the requests above are taken up and the lines that come and go are decided
+        // once; the passes after it draw exactly what was counted.
+        private static void LatchAtLayout()
+        {
+            Event e = Event.current;
+            if (e == null || e.type != EventType.Layout) return;
+
+            if (_rollPending)
+            {
+                _rollPending = false;
+                Expanded = !Expanded;
+            }
+
+            if (_hasPendingSelect)
+            {
+                _selected = _pendingSelect;
+                _fieldText.Clear();
+                _fieldOwnerId = _selected?.Id;
+                _hasPendingSelect = false;
+                _pendingSelect = null;
+            }
+
+            _shownMessage = _presetMessage != null && Time.unscaledTime < _presetMessageUntil ? _presetMessage : null;
+            _shownNotice = Notice();
         }
 
         // True while one of this menu's text fields holds the keyboard. The editor's own single-key
@@ -145,37 +209,78 @@ namespace BarrkUI.Layout
             _hasTextFocus = false;
         }
 
-        // ---- window frame ----------------------------------------------------------------------------
+        // ---- the window -----------------------------------------------------------------------------
         //
-        // Draggable and collapsible, following Fatty's FeastLedgerGui: a GUI.Window for the drag, a toggle
-        // in the title band, and a DragWindow region that deliberately EXCLUDES that toggle so the two
-        // never fight over the same click. Rolled up it becomes a title pill you can still drag.
+        // Menus schema v2 (libs-Tools/IMPLEMENTATIONS/MENUS-SCHEMA-V2.md): a VosWindow, so it is dragged by any empty part, kept on
+        // the screen, never taller than it, closed by its own Close button and by Esc, and its place is saved ONCE when the mouse
+        // is let go (ConfigManager.layoutMenuX / Y, pixels, 24 by default) - not on every dragged frame, which rewrites the whole
+        // .cfg (the bug this workspace found shipped in Fatty on 2026-08-04).
         //
-        // The position is written to config only once the mouse is released - see CommitPositionIfSettled.
-        // Writing it during the drag would rewrite the whole .cfg every frame, which is the bug this
-        // workspace found shipped in Fatty itself on 2026-08-04.
+        // It rolls up to a title, a button and Close: Expanded is the config entry, and the size is a FUNCTION of it, so the window
+        // is asked for its size again on every draw.
+        private static readonly VosWindow _window =
+            new VosWindow(WindowId, DesignSize, () => ConfigManager.layoutMenuX, () => ConfigManager.layoutMenuY);
 
-        private static readonly int GuiWindowId = "VikingOS_LayoutMenu".GetStableHashCode();
+        private static bool _registered;
+        private static bool _wantOpen;
 
-        private const float ToggleButtonWidth = 30f;
+        // Called once, from LayoutEditor's static constructor, so the registry knows the window before the first F10.
+        public static void EnsureRegistered()
+        {
+            if (_registered) return;
+            _registered = true;
 
-        private static Rect _rect;
-        private static Vector2 _committedPos = new Vector2(float.NaN, float.NaN);
-        private static bool _rectInitialised;
+            // withInventory and withMap are TRUE, and they are the one place in VikingOS where that is the point: this is the window
+            // that arranges the game's own screens, and the inventory and the map are among them. It stays up over both so that the
+            // player can open them and move them with the menu beside them. The pause menu still closes it (the registry's rule 9
+            // has no exception for that), and so does every other VikingOS window that opens (rule 10).
+            //
+            // Closing is leaving edit mode: see CloseFromRegistry.
+            VosWindows.Register(WindowId, () => _window.IsOpen || _wantOpen, CloseFromRegistry,
+                modal: true, withInventory: true, withMap: true);
+        }
 
-        public static Rect CurrentRect => _rect;
+        // The registry's way of closing it (Esc, the pause menu, another window opening). Leaving edit mode is how this window
+        // closes: SetActive(false) commits what the editor holds and ends in CloseWindow below.
+        private static void CloseFromRegistry()
+        {
+            if (LayoutEditor.Active) LayoutEditor.SetActive(false);
+            else CloseWindow();
+        }
 
-        private static bool Open
+        // From LayoutEditor.SetActive(true). The window itself opens at the next draw, in OnGUI: its size is measured with the
+        // theme's styles, which only exist after the first draw of a theme.
+        public static void Open()
+        {
+            EnsureRegistered();
+            _wantOpen = true;
+        }
+
+        // From LayoutEditor.SetActive(false), the one way out of edit mode.
+        public static void CloseWindow()
+        {
+            _wantOpen = false;
+            _window.Close();
+        }
+
+        public static bool IsWindowOpen => _window.IsOpen;
+
+        // Where the window is, for the editor: a click that lands on it is the window's, not the world's.
+        public static Rect CurrentRect => _window.Rect;
+
+        private static bool Expanded
         {
             get => ConfigManager.layoutMenuOpen == null || ConfigManager.layoutMenuOpen.Value;
             set { if (ConfigManager.layoutMenuOpen != null) ConfigManager.layoutMenuOpen.Value = value; }
         }
 
+        private static Vector2 DesignSize() => Expanded ? ExpandedSize() : CollapsedSize();
+
         private static Vector2 ExpandedSize()
         {
             float margin = GiltFrameTheme.S(24f);
 
-            // Never narrower than the collapsed pill, which is sized to its title: at a large UI font on a
+            // Never narrower than the rolled-up window, which is sized to its title: at a large UI font on a
             // small screen the 45%-of-width cap can come in under what the title needs, and Title clips
             // rather than wraps.
             return new Vector2(
@@ -185,133 +290,119 @@ namespace BarrkUI.Layout
 
         // The version is read from the plugin rather than typed here, so it cannot drift from what is
         // actually running - which matters when someone reports a bug from a screenshot.
-        private static string TitleText => "Viking OS v" + Plugin.PluginVersion;
+        private static string TitleText => VosText.L("vos_layout_title", Plugin.PluginVersion);
 
         private static Vector2 CollapsedSize()
         {
             // Measured, not guessed. GiltFrameTheme.Title has wordWrap off and TextClipping.Clip, so a
             // window too narrow for its title does not wrap or overflow - it silently cuts the text off,
             // which is exactly how the title ended up unreadable twice already. The font also grows with
-            // UIFontSizeDelta, so no fixed width is safe.
+            // UIFontSizeDelta, so no fixed width is safe. The same for the button row: Close is as wide as its words.
             float titleW = GiltFrameTheme.Title.CalcSize(new GUIContent(TitleText)).x;
+            float closeW = Mathf.Max(GiltFrameTheme.S(140f), GiltFrameTheme.Button.CalcSize(new GUIContent(VosText.L("vos_ui_close"))).x + 16f);
+            float rowW = 2f * (GiltFrameTheme.Band + GiltFrameTheme.Pad) + GiltFrameTheme.S(RollButtonWidth) + closeW + GiltFrameTheme.S(12f);
+
+            float rowH = GiltFrameTheme.Button.CalcSize(new GUIContent("Xg")).y + GiltFrameTheme.S(14f);
 
             return new Vector2(
-                GiltFrameTheme.Band * 2f + 14f + titleW + GiltFrameTheme.S(ToggleButtonWidth) + 22f,
-                GiltFrameTheme.Band * 2f + GiltFrameTheme.TitleHeight - 8f);
+                Mathf.Max(GiltFrameTheme.Band * 2f + 28f + titleW + 12f, rowW),
+                GiltFrameTheme.Band * 2f + GiltFrameTheme.TitleHeight + GiltFrameTheme.FooterHeight + rowH);
         }
 
         public static void Draw()
         {
-            Vector2 size = Open ? ExpandedSize() : CollapsedSize();
+            LatchAtLayout();
 
-            if (!_rectInitialised)
+            // Opens here rather than from SetActive, which runs in Update: see Open.
+            if (_wantOpen && !_window.IsOpen)
             {
-                _rectInitialised = true;
-                _rect = new Rect(ConfigManager.layoutMenuX.Value, ConfigManager.layoutMenuY.Value, size.x, size.y);
+                _wantOpen = false;
+                _window.Open();
             }
 
-            _rect.width = size.x;
-            _rect.height = size.y;
+            bool expanded = Expanded;
 
-            _rect = GUI.Window(GuiWindowId, _rect, DrawWindow, GUIContent.none, GUIStyle.none);
-
-            ClampToScreen();
-            CommitPositionIfSettled();
+            // Close is read AFTER Draw returns (the window's rule 10b); LayoutEditor.SetActive(false) is the one way out of edit mode.
+            bool closeClicked = _window.Draw(
+                TitleText,
+                DrawHeader,
+                DrawBody,
+                expanded ? HintText() : null,
+                DrawButtons,
+                "vos_ui_close",
+                expanded ? "vos_layout_footer" : "vos_layout_footer_small");
 
             // After the window has drawn, so the focus IMGUI reports is this frame's.
             SampleTextFocus();
+
+            if (closeClicked) LayoutEditor.SetActive(false);
         }
 
-        // A window dragged mostly off screen, or left behind by a resolution change, has to come back or it
-        // is unreachable - and unlike a vanilla element this one is the thing you would use to fix it.
-        //
-        // ⚠️ A minimised or mid-resize screen can report 0 for a frame, and clamping against it is worse
-        // than skipping it: hand Mathf.Clamp min > max and it does not settle, it ALTERNATES between the
-        // two bounds on successive calls - so the exact-equality gate in CommitPositionIfSettled can never
-        // match and the whole .cfg is serialised on every OnGUI pass. Found in Fatty 2026-08-14
-        // (CHECK-ON-THIS.md §3); the Mathf.Max keeps the y bounds ordered at every real screen size too.
-        private static void ClampToScreen()
+        // The editor's own usage lines, in the status line under the list. They were the footer: the footer is now the window's.
+        // The edit-mode key is the player's own (it can be rebound), so it is a word in the sentence.
+        private static string HintText()
         {
-            if (Screen.width < 1 || Screen.height < 1) return;   // minimised: nothing real to clamp to
-
-            float margin = GiltFrameTheme.S(28f);
-
-            _rect.x = Mathf.Clamp(_rect.x, -_rect.width + margin, Screen.width - margin);
-            _rect.y = Mathf.Clamp(_rect.y, 0f, Mathf.Max(0f, Screen.height - margin));
+            bool sections = ConfigManager.layoutSectionMode == null || ConfigManager.layoutSectionMode.Value;
+            return VosText.L(sections ? "vos_layout_hint_whole" : "vos_layout_hint_piece", ConfigManager.layoutEditorKey.Value);
         }
 
-        private static void CommitPositionIfSettled()
+        // ---- the bottom row ---------------------------------------------------------------------------
+
+        private static void DrawButtons()
         {
-            if (Input.GetMouseButton(0)) return;                            // still dragging
-            if (_committedPos.x == _rect.x && _committedPos.y == _rect.y) return;
+            bool expanded = Expanded;
 
-            _committedPos = new Vector2(_rect.x, _rect.y);
-            ConfigManager.layoutMenuX.Value = _rect.x;
-            ConfigManager.layoutMenuY.Value = _rect.y;
-        }
-
-        private static void DrawWindow(int id)
-        {
-            float w = _rect.width;
-            float h = _rect.height;
-            var win = new Rect(0f, 0f, w, h);
-
-            GiltFrameTheme.DrawPanelFill(win);
-            Skin.ValtimaTrim.DrawFrame(win);
-
-            float toggleW = GiltFrameTheme.S(ToggleButtonWidth);
-
-            // Drawn piece by piece rather than through DrawWindow(): that helper centres the title across
-            // the FULL width, which would run it underneath the collapse button.
-            var titleRect = new Rect(GiltFrameTheme.Band + 14f, GiltFrameTheme.Band + 8f,
-                w - GiltFrameTheme.Band * 2f - 14f - toggleW - 10f, GiltFrameTheme.TitleHeight - 20f);
-
-            GiltFrameTheme.DrawShadowed(titleRect, TitleText, GiltFrameTheme.Title);
-
-            if (GUI.Button(new Rect(w - GiltFrameTheme.Band - toggleW - 6f, GiltFrameTheme.Band + 10f,
-                    toggleW, GiltFrameTheme.TitleHeight - 20f),
-                Open ? "▼" : "▲", GiltFrameTheme.Button))
+            GUIContent roll = VosWindow.Tip(expanded ? "▼" : "▲", L(expanded ? "vos_layout_rollup_tip" : "vos_layout_rolldown_tip"));
+            if (GUILayout.Button(roll, GiltFrameTheme.Button, GUILayout.Width(GiltFrameTheme.S(RollButtonWidth))))
             {
-                Open = !Open;
+                // Rule 11: this adds and removes every control above it, so it is only requested here and done at the next Layout
+                // pass (LatchAtLayout), never inside the callback.
+                _rollPending = true;
             }
-
-            // The drag region is the title band minus the toggle, so dragging always moves and the button
-            // always toggles.
-            GUI.DragWindow(new Rect(0f, 0f, w - GiltFrameTheme.Band - toggleW - 10f,
-                GiltFrameTheme.Band + GiltFrameTheme.TitleHeight));
-
-            if (!Open) return;
-
-            GiltFrameTheme.DrawRule(new Rect(GiltFrameTheme.Band + GiltFrameTheme.Pad,
-                GiltFrameTheme.Band + GiltFrameTheme.TitleHeight - 12f,
-                w - 2f * (GiltFrameTheme.Band + GiltFrameTheme.Pad), 1f));
-
-            DrawContents(win);
         }
 
-        // ---- contents --------------------------------------------------------------------------------
+        // ---- the header: search, presets, frame ----------------------------------------------------------
 
-        private static void DrawContents(Rect win)
+        private static float RowH => GiltFrameTheme.S(26f);
+        private static float Gap => GiltFrameTheme.S(8f);
+
+        private static string L(string key, params object[] words) => VosText.L(key, words);
+
+        private static void DrawHeader()
         {
-            Rect body = GiltFrameTheme.Body(win);
-            float rowH = GiltFrameTheme.S(26f);
-            float gap = GiltFrameTheme.S(8f);
+            if (!Expanded) return;
 
-            float y = body.y;
-
-            // ---- search row --------------------------------------------------------------------------
+            // One label column for the three rows, as wide as the widest of the three words in this language.
+            GUIStyle header = GiltFrameTheme.Header;
             float labelW = GiltFrameTheme.S(56f);
-            float toggleW = GiltFrameTheme.S(112f);
+            labelW = Mathf.Max(labelW, header.CalcSize(new GUIContent(L("vos_layout_search"))).x + 6f);
+            labelW = Mathf.Max(labelW, header.CalcSize(new GUIContent(L("vos_layout_preset"))).x + 6f);
+            labelW = Mathf.Max(labelW, header.CalcSize(new GUIContent(L("vos_layout_frame"))).x + 6f);
+            labelW = Mathf.Ceil(labelW);
 
-            GUI.Label(new Rect(body.x, y, labelW, rowH), "Search", GiltFrameTheme.Header);
+            DrawSearchRow(labelW);
+            GUILayout.Space(Gap);
+            DrawPresetRows(labelW);
+            DrawFrameRow(labelW);
+            GUILayout.Space(Gap);
+        }
+
+        private static void DrawSearchRow(float labelW)
+        {
+            GUILayout.BeginHorizontal();
+
+            GUILayout.Label(VosWindow.Tip(L("vos_layout_search"), L("vos_layout_search_tip")), GiltFrameTheme.Header,
+                GUILayout.Width(labelW), GUILayout.Height(RowH));
 
             GUI.SetNextControlName(SearchFieldName);
-            _search = GUI.TextField(
-                new Rect(body.x + labelW, y, body.width - labelW - toggleW - gap, rowH),
-                _search ?? string.Empty, 40, GiltFrameTheme.Field);
+            _search = GUILayout.TextField(_search ?? string.Empty, 40, GiltFrameTheme.Field,
+                GUILayout.ExpandWidth(true), GUILayout.MinWidth(GiltFrameTheme.S(60f)), GUILayout.Height(RowH));
 
-            bool changedOnly = GUI.Toggle(
-                new Rect(body.xMax - toggleW, y, toggleW, rowH), _changedOnly, "  Changed only", GiltFrameTheme.Note);
+            GUILayout.Space(Gap);
+
+            GUIContent changedContent = VosWindow.Tip("  " + L("vos_layout_changed_only"), L("vos_layout_changed_only_tip"));
+            bool changedOnly = GUILayout.Toggle(_changedOnly, changedContent, GiltFrameTheme.Note,
+                GUILayout.Width(Mathf.Ceil(GiltFrameTheme.Note.CalcSize(changedContent).x) + GiltFrameTheme.S(24f)), GUILayout.Height(RowH));
 
             if (changedOnly != _changedOnly)
             {
@@ -319,151 +410,43 @@ namespace BarrkUI.Layout
                 _scroll = Vector2.zero;
             }
 
-            y += rowH + gap;
-
-            // ---- preset row --------------------------------------------------------------------------
-            y = DrawPresetRow(new Rect(body.x, y, body.width, rowH), rowH, gap);
-
-            // ---- frame row ---------------------------------------------------------------------------
-            y = DrawFrameRow(new Rect(body.x, y, body.width, rowH), rowH, gap);
-
-            // ---- element list ------------------------------------------------------------------------
-            //
-            // The notice is measured and its height reserved BEFORE the list is sized, rather than being
-            // drawn over the details pane afterwards. Drawing it without reserving room is what made the
-            // "not on screen" message land on top of the element name and its path: IMGUI has no z-order
-            // and no collision detection, so two rects at the same y just both draw.
-            string notice = Notice();
-            float noticeH = notice == null
-                ? 0f
-                : GiltFrameTheme.Note.CalcHeight(new GUIContent(notice), body.width) + gap;
-
-            float detailsH = DetailsHeight(rowH, gap) + noticeH;
-            float listH = Mathf.Max(GiltFrameTheme.S(120f), body.height - (y - body.y) - detailsH - gap);
-            var listRect = new Rect(body.x, y, body.width, listH);
-
-            GiltFrameTheme.DrawInset(listRect);
-            DrawList(listRect, rowH);
-
-            y += listH + gap;
-
-            // ---- details -----------------------------------------------------------------------------
-            DrawDetails(new Rect(body.x, y, body.width, detailsH), rowH, gap, notice, noticeH);
-
-            // ---- footer ------------------------------------------------------------------------------
-            // The footer is the only documentation edit mode has, so it names the two modifiers as well as
-            // the gestures: without that, "Ctrl reaches the piece inside a panel" is a setting description
-            // nobody reads and a behaviour that looks like the editor refusing to select anything small.
-            bool sections = ConfigManager.layoutSectionMode == null || ConfigManager.layoutSectionMode.Value;
-
-            GiltFrameTheme.DrawShadowed(GiltFrameTheme.FooterLine(win),
-                (sections
-                    ? "Drag moves the whole panel  ·  Shift+drag the piece inside it"
-                    : "Drag moves a piece  ·  Shift+drag the whole panel  ·  red borders too")
-                + $"  ·  gold corners resize  ·  Ctrl drags freehand  ·  click empty space to deselect  ·  {ConfigManager.layoutEditorKey.Value} closes",
-                GiltFrameTheme.Footer);
+            GUILayout.EndHorizontal();
         }
 
-        // ---- the frame picker --------------------------------------------------------------------------
-        //
-        // IN THE MENU AS WELL AS IN THE CONFIG, because a frame is the one setting whose whole value is
-        // seeing it. Reading "Serpent" in a list of twenty entries tells you nothing; clicking through four
-        // of them while the window you are clicking in wears each one tells you everything, and the window
-        // repaints in the new carving on the very next frame.
-        //
-        // Same arrows-and-a-name idiom as the preset row directly above it, on purpose: they are the same
-        // gesture (step through a short list of named things), so they should not be two different controls.
-        private static readonly FrameStyle[] FrameStyles =
+        // A button as wide as its words (with the window's own slack), sharing the row with the others that are.
+        private static bool FlexButton(GUIContent content, GUIStyle style)
         {
-            FrameStyle.Gilt, FrameStyle.Runic, FrameStyle.Serpent, FrameStyle.Ironbound
-        };
+            return GUILayout.Button(content, style, GUILayout.MinWidth(FlexMinW(content, style)), GUILayout.ExpandWidth(true), GUILayout.Height(RowH));
+        }
 
-        private static readonly string[] FrameBlurbs =
+        private static float FlexMinW(GUIContent content, GUIStyle style) => Mathf.Ceil(style.CalcSize(content).x) + 8f;
+
+        // Two rows: the name with its arrows, then the four things to do with it. Four words and two arrows will not share one row
+        // with a name box once the words are German.
+        private static void DrawPresetRows(float labelW)
         {
-            "polished rails, acanthus corners",
-            "chiselled band, cut bind-runes",
-            "braided strands, beast heads",
-            "riveted straps, shield boss"
-        };
-
-        private static float DrawFrameRow(Rect area, float rowH, float gap)
-        {
-            if (ConfigManager.frameStyle == null) return area.y;
-
-            float labelW = GiltFrameTheme.S(56f);
             float arrowW = GiltFrameTheme.S(26f);
             float small = GiltFrameTheme.S(4f);
-
-            GUI.Label(new Rect(area.x, area.y, labelW, rowH), "Frame", GiltFrameTheme.Header);
-
-            float x = area.x + labelW;
-
-            int index = System.Array.IndexOf(FrameStyles, ConfigManager.frameStyle.Value);
-            if (index < 0) index = 0;
-
-            if (GUI.Button(new Rect(x, area.y, arrowW, rowH), "◀", GiltFrameTheme.Button))
-            {
-                Step(index, -1);
-            }
-            x += arrowW + small;
-
-            // The name and what it looks like, because "Ironbound" is a word and not a picture. Written into
-            // the button itself so the whole plate is the target rather than a label beside a small arrow.
-            float nameW = area.xMax - x - arrowW - small;
-            string label = $"{FrameStyles[index]}  -  {FrameBlurbs[index]}";
-
-            if (GUI.Button(new Rect(x, area.y, nameW, rowH), label, GiltFrameTheme.Button))
-            {
-                Step(index, 1);   // clicking the plate walks forward, so the common case is one target
-            }
-            x += nameW + small;
-
-            if (GUI.Button(new Rect(x, area.y, arrowW, rowH), "▶", GiltFrameTheme.Button))
-            {
-                Step(index, 1);
-            }
-
-            return area.y + rowH + gap;
-        }
-
-        // Wraps both ways, so the list has no ends to get stuck against. Written to config on the click,
-        // which is safe here in a way it is not during a drag: this is one discrete act, not sixty a second.
-        private static void Step(int index, int by)
-        {
-            int next = ((index + by) % FrameStyles.Length + FrameStyles.Length) % FrameStyles.Length;
-            ConfigManager.frameStyle.Value = FrameStyles[next];
-        }
-
-        // Returns the y the next section starts at, because the row is one line tall or two depending on
-        // whether there is a message to show, and the list below has to be sized around whichever it is.
-        private static float DrawPresetRow(Rect area, float rowH, float gap)
-        {
-            float y = area.y;
-
-            float labelW = GiltFrameTheme.S(56f);
-            float arrowW = GiltFrameTheme.S(26f);
-            float buttonW = GiltFrameTheme.S(64f);
-            float small = GiltFrameTheme.S(4f);
-
-            GUI.Label(new Rect(area.x, y, labelW, rowH), "Preset", GiltFrameTheme.Header);
-
-            float x = area.x + labelW;
 
             // The arrows walk the saved list. Disabled with nothing saved, rather than hidden, so the
             // control keeps its shape and the row does not reflow the first time a preset is written.
             IReadOnlyList<string> names = LayoutPresets.Names;
 
+            GUILayout.BeginHorizontal();
+
+            GUILayout.Label(VosWindow.Tip(L("vos_layout_preset"), L("vos_layout_preset_tip")), GiltFrameTheme.Header,
+                GUILayout.Width(labelW), GUILayout.Height(RowH));
+
             GUI.enabled = names.Count > 0;
-
-            if (GUI.Button(new Rect(x, y, arrowW, rowH), "◀", GiltFrameTheme.Button)) CyclePreset(-1);
-            x += arrowW + small;
-
-            float fieldW = area.xMax - x - arrowW - small - (buttonW + small) * 4f;
-
+            if (GUILayout.Button(VosWindow.Tip("◀", L("vos_layout_preset_prev_tip")), GiltFrameTheme.Button, GUILayout.Width(arrowW), GUILayout.Height(RowH)))
+                CyclePreset(-1);
             GUI.enabled = true;
 
+            GUILayout.Space(small);
+
             GUI.SetNextControlName(PresetFieldName);
-            string typed = GUI.TextField(new Rect(x, y, fieldW, rowH), _presetName ?? string.Empty, 48, GiltFrameTheme.Field);
+            string typed = GUILayout.TextField(_presetName ?? string.Empty, LayoutPresets.MaxNameLength, GiltFrameTheme.Field,
+                GUILayout.ExpandWidth(true), GUILayout.MinWidth(GiltFrameTheme.S(60f)), GUILayout.Height(RowH));
 
             // Typing breaks the link to the cycler's position: the name in the box is no longer "the preset
             // the arrows are pointing at", so the next ◀ or ▶ starts from the top rather than from wherever
@@ -474,44 +457,67 @@ namespace BarrkUI.Layout
                 _presetIndex = -1;
             }
 
-            x += fieldW + small;
+            GUILayout.Space(small);
 
             GUI.enabled = names.Count > 0;
-            if (GUI.Button(new Rect(x, y, arrowW, rowH), "▶", GiltFrameTheme.Button)) CyclePreset(1);
-            x += arrowW + small;
+            if (GUILayout.Button(VosWindow.Tip("▶", L("vos_layout_preset_next_tip")), GiltFrameTheme.Button, GUILayout.Width(arrowW), GUILayout.Height(RowH)))
+                CyclePreset(1);
             GUI.enabled = true;
+
+            GUILayout.EndHorizontal();
+            GUILayout.Space(small);
 
             bool named = !string.IsNullOrWhiteSpace(_presetName);
             bool exists = named && LayoutPresets.Exists(_presetName);
 
+            // What was clicked is only noted while the row is open and acted on once it is closed: these touch the disk and the
+            // whole layout, and a fault in them must not leave a GUILayout group open.
+            bool doSave = false, doLoad = false, doDelete = false, doDefault = false;
+
             // Save doubles as overwrite, and says so rather than refusing - the name is right there in the
             // box, and a player who typed an existing name meant that one.
+            GUIContent saveContent = exists
+                ? VosWindow.Tip(L("vos_layout_update"), L("vos_layout_update_tip"))
+                : VosWindow.Tip(L("vos_layout_save"), L("vos_layout_save_tip"));
+            GUIContent loadContent = VosWindow.Tip(L("vos_layout_load"), L("vos_layout_load_tip"));
+            GUIContent deleteContent = VosWindow.Tip(L("vos_layout_delete"), L("vos_layout_delete_tip"));
+            GUIContent defaultContent = VosWindow.Tip(L("vos_layout_default"), L("vos_layout_default_tip", LayoutDefaults.OverridePresetName));
+
+            // Four words share the row only while they fit it. In a language whose words run long (Russian's "По умолчанию" was
+            // cut short at 1280 wide, 2026-12-07) the row becomes two rows of two, so no word is ever clipped: a player's own
+            // translation file can be any length.
+            float need = FlexMinW(saveContent, GiltFrameTheme.Button) + FlexMinW(loadContent, GiltFrameTheme.Primary)
+                         + FlexMinW(deleteContent, GiltFrameTheme.Button) + FlexMinW(defaultContent, GiltFrameTheme.Button)
+                         + 3f * small + 3f * Mathf.Max(GiltFrameTheme.Button.margin.left, GiltFrameTheme.Button.margin.right);
+            float avail = _window.Rect.width - 2f * (GiltFrameTheme.Band + GiltFrameTheme.Pad);
+            bool twoRows = need > avail;
+
+            GUILayout.BeginHorizontal();
+
             GUI.enabled = named;
-            if (GUI.Button(new Rect(x, y, buttonW, rowH), exists ? "Update" : "Save", GiltFrameTheme.Button))
-            {
-                Say(LayoutPresets.Save(_presetName, out string saved), saved);
-            }
-            x += buttonW + small;
+            if (FlexButton(saveContent, GiltFrameTheme.Button)) doSave = true;
+            GUILayout.Space(small);
 
             // Load is the destructive one - it resets every element the preset does not name - so it is
             // Primary-styled to read as the deliberate action, and LayoutStore.Backup() underneath it makes
             // an accidental click undoable by renaming one file. Same bargain as "Reset all".
             GUI.enabled = exists;
-            if (GUI.Button(new Rect(x, y, buttonW, rowH), "Load", GiltFrameTheme.Primary))
+            if (FlexButton(loadContent, GiltFrameTheme.Primary)) doLoad = true;
+            if (twoRows)
             {
-                Say(LayoutPresets.Load(_presetName, out string loaded), loaded);
-
-                // The details pane's number boxes are holding the OUTGOING layout's values as text.
-                _fieldText.Clear();
+                GUI.enabled = true;
+                GUILayout.EndHorizontal();
+                GUILayout.Space(small);
+                GUILayout.BeginHorizontal();
+                GUI.enabled = exists;
             }
-            x += buttonW + small;
-
-            if (GUI.Button(new Rect(x, y, buttonW, rowH), "Delete", GiltFrameTheme.Button))
+            else
             {
-                Say(LayoutPresets.Delete(_presetName, out string deleted), deleted);
-                _presetIndex = -1;
+                GUILayout.Space(small);
             }
-            x += buttonW + small;
+
+            if (FlexButton(deleteContent, GiltFrameTheme.Button)) doDelete = true;
+            GUILayout.Space(small);
 
             // The way back to the shipped screen, and it lives on the PRESET row rather than beside "Reset
             // all" for two reasons: that row needs an element selected before it is drawn at all, and this
@@ -519,30 +525,49 @@ namespace BarrkUI.Layout
             // button applies. Says which of the two it used, because "Default arrangement" meaning the
             // built-in one and meaning your own saved screen are worth telling apart.
             GUI.enabled = true;
-            if (GUI.Button(new Rect(x, y, buttonW, rowH), "Default", GiltFrameTheme.Button))
+            if (FlexButton(defaultContent, GiltFrameTheme.Button)) doDefault = true;
+
+            GUI.enabled = true;
+            GUILayout.EndHorizontal();
+
+            if (doSave)
+            {
+                Say(LayoutPresets.Save(_presetName, out string saved), saved);
+            }
+
+            if (doLoad)
+            {
+                Say(LayoutPresets.Load(_presetName, out string loaded), loaded);
+
+                // The details pane's number boxes are holding the OUTGOING layout's values as text.
+                _fieldText.Clear();
+            }
+
+            if (doDelete)
+            {
+                Say(LayoutPresets.Delete(_presetName, out string deleted), deleted);
+                _presetIndex = -1;
+            }
+
+            if (doDefault)
             {
                 bool own = LayoutDefaults.OverridePresetPresent();
                 LayoutDefaults.Reapply();
                 _fieldText.Clear();
 
                 Say(true, own
-                    ? $"Applying your saved \"{LayoutDefaults.OverridePresetName}\" preset."
-                    : "Applying the shipped arrangement. Save a preset named \"Default\" to use your own instead.");
+                    ? L("vos_layout_default_own", LayoutDefaults.OverridePresetName)
+                    : L("vos_layout_default_shipped", LayoutDefaults.OverridePresetName));
             }
 
-            GUI.enabled = true;
-
-            y += rowH + gap;
-
-            // The message line, while it lasts.
-            if (_presetMessage != null && Time.unscaledTime < _presetMessageUntil)
+            // The message line, while it lasts. Decided at the Layout pass (LatchAtLayout), so the controls stay the same count.
+            if (_shownMessage != null)
             {
-                float h = GiltFrameTheme.Note.CalcHeight(new GUIContent(_presetMessage), area.width);
-                GUI.Label(new Rect(area.x, y, area.width, h), _presetMessage, GiltFrameTheme.Note);
-                y += h + gap;
+                GUILayout.Space(small);
+                GUILayout.Label(_shownMessage, GiltFrameTheme.Note);
             }
 
-            return y;
+            GUILayout.Space(Gap);
         }
 
         // Walks the saved list and writes the name into the field. Wraps at both ends, and starts from the
@@ -577,10 +602,133 @@ namespace BarrkUI.Layout
             _presetMessageUntil = Time.unscaledTime + (ok ? 5f : 10f);
         }
 
-        private static float DetailsHeight(float rowH, float gap)
+        // ---- the frame picker --------------------------------------------------------------------------
+        //
+        // IN THE MENU AS WELL AS IN THE CONFIG, because a frame is the one setting whose whole value is
+        // seeing it. Reading "Serpent" in a list of twenty entries tells you nothing; clicking through four
+        // of them while the window you are clicking in wears each one tells you everything, and the window
+        // repaints in the new carving on the very next frame.
+        //
+        // Same arrows-and-a-name idiom as the preset row directly above it, on purpose: they are the same
+        // gesture (step through a short list of named things), so they should not be two different controls.
+        private static readonly FrameStyle[] FrameStyles =
         {
-            // Name, four property rows, and a button row.
-            return rowH * 6f + gap * 5f;
+            FrameStyle.Gilt, FrameStyle.Runic, FrameStyle.Serpent, FrameStyle.Ironbound
+        };
+
+        // The words for each style, in the order above: its name and what it looks like.
+        private static readonly string[] FrameNameKeys =
+        {
+            "vos_layout_frame_gilt", "vos_layout_frame_runic", "vos_layout_frame_serpent", "vos_layout_frame_ironbound"
+        };
+
+        private static readonly string[] FrameBlurbKeys =
+        {
+            "vos_layout_frame_gilt_blurb", "vos_layout_frame_runic_blurb", "vos_layout_frame_serpent_blurb", "vos_layout_frame_ironbound_blurb"
+        };
+
+        private static void DrawFrameRow(float labelW)
+        {
+            if (ConfigManager.frameStyle == null) return;
+
+            float arrowW = GiltFrameTheme.S(26f);
+            float small = GiltFrameTheme.S(4f);
+
+            int index = System.Array.IndexOf(FrameStyles, ConfigManager.frameStyle.Value);
+            if (index < 0) index = 0;
+
+            // The name and what it looks like, because "Ironbound" is a word and not a picture. Written into
+            // the button itself so the whole plate is the target rather than a label beside a small arrow. It wraps: the blurb
+            // is the longest line in the menu once it is translated.
+            string plate = L("vos_layout_frame_plate", L(FrameNameKeys[index]), L(FrameBlurbKeys[index]));
+            GUIContent plateContent = VosWindow.Tip(plate, L("vos_layout_frame_plate_tip"));
+
+            float plateW = Mathf.Max(GiltFrameTheme.S(80f),
+                _window.Rect.width - 2f * (GiltFrameTheme.Band + GiltFrameTheme.Pad) - labelW - 2f * (arrowW + small));
+            float plateH = Mathf.Max(RowH, PlateStyle().CalcHeight(plateContent, plateW));
+
+            GUILayout.BeginHorizontal();
+
+            GUILayout.Label(VosWindow.Tip(L("vos_layout_frame"), L("vos_layout_frame_tip")), GiltFrameTheme.Header,
+                GUILayout.Width(labelW), GUILayout.Height(RowH));
+
+            if (GUILayout.Button(VosWindow.Tip("◀", L("vos_layout_frame_prev_tip")), GiltFrameTheme.Button, GUILayout.Width(arrowW), GUILayout.Height(plateH)))
+            {
+                Step(index, -1);
+            }
+            GUILayout.Space(small);
+
+            if (GUILayout.Button(plateContent, PlateStyle(), GUILayout.ExpandWidth(true), GUILayout.MinWidth(0f), GUILayout.Height(plateH)))
+            {
+                Step(index, 1);   // clicking the plate walks forward, so the common case is one target
+            }
+            GUILayout.Space(small);
+
+            if (GUILayout.Button(VosWindow.Tip("▶", L("vos_layout_frame_next_tip")), GiltFrameTheme.Button, GUILayout.Width(arrowW), GUILayout.Height(plateH)))
+            {
+                Step(index, 1);
+            }
+
+            GUILayout.EndHorizontal();
+        }
+
+        // Wraps both ways, so the list has no ends to get stuck against. Written to config on the click,
+        // which is safe here in a way it is not during a drag: this is one discrete act, not sixty a second.
+        private static void Step(int index, int by)
+        {
+            int next = ((index + by) % FrameStyles.Length + FrameStyles.Length) % FrameStyles.Length;
+            ConfigManager.frameStyle.Value = FrameStyles[next];
+        }
+
+        // ---- styles of our own, rebuilt when the theme rebuilds its own ---------------------------------------
+
+        private static GUIStyle _plate, _plateSource;
+        private static GUIStyle _idLine, _idLineSource;
+        private static GUIStyle _inset;
+
+        private static GUIStyle PlateStyle()
+        {
+            if (_plate == null || !ReferenceEquals(_plateSource, GiltFrameTheme.Button))
+            {
+                _plateSource = GiltFrameTheme.Button;
+                _plate = new GUIStyle(GiltFrameTheme.Button) { wordWrap = true };
+            }
+            return _plate;
+        }
+
+        // The element's path is one long word with no spaces: wrapped it would be cut in the middle, so it is a clipped line.
+        private static GUIStyle IdLineStyle()
+        {
+            if (_idLine == null || !ReferenceEquals(_idLineSource, GiltFrameTheme.Note))
+            {
+                _idLineSource = GiltFrameTheme.Note;
+                _idLine = new GUIStyle(GiltFrameTheme.Note) { wordWrap = false, clipping = TextClipping.Clip };
+            }
+            return _idLine;
+        }
+
+        // The list's well: a dark panel under the rows, the same 45% black the inset of the other panels is.
+        private static GUIStyle InsetStyle()
+        {
+            if (_inset == null || _inset.normal.background == null)
+            {
+                var tex = new Texture2D(1, 1) { hideFlags = HideFlags.HideAndDontSave };
+                tex.SetPixel(0, 0, new Color(0f, 0f, 0f, 0.45f));
+                tex.Apply();
+                _inset = new GUIStyle { padding = new RectOffset(4, 4, 4, 4), normal = { background = tex } };
+            }
+            return _inset;
+        }
+
+        // ---- the body: the list, then the details --------------------------------------------------------
+
+        private static void DrawBody()
+        {
+            if (!Expanded) return;
+
+            DrawList();
+            GUILayout.Space(Gap);
+            DrawDetails();
         }
 
         // Selection can outlive a world change, and the element it named may simply not be there any more -
@@ -591,23 +739,59 @@ namespace BarrkUI.Layout
             if (_selected == null) return null;
             if (LayoutEngine.TryGetScreenRect(_selected, out _, out _)) return null;
 
-            return $"{_selected.Label} is not on screen right now. Open the panel it belongs to and it will come back - your settings for it are kept either way.";
+            return L("vos_layout_not_on_screen", DisplayName(_selected));
         }
 
-        private static void DrawList(Rect area, float rowH)
+        // The element's name for the player. Its Label (and its Id, the key everything is saved under) stay English: the console
+        // command and the log find an element by Label. A name the game gave it that we have no friendly word for shows as the
+        // game's own.
+        public static string DisplayName(LayoutTarget target)
+        {
+            if (target == null) return string.Empty;
+            if (target.Leaf != null && ElementKeys.TryGetValue(target.Leaf, out string key)) return VosText.L(key);
+            return target.Label;
+        }
+
+        // One key for each name LayoutDiscovery gives a friendly label (LayoutTarget.cs, FriendlyNames), looked up by the object's own name.
+        private static readonly Dictionary<string, string> ElementKeys = new Dictionary<string, string>
+        {
+            { "healthpanel", "vos_layout_el_healthpanel" },
+            { "staminapanel", "vos_layout_el_staminapanel" },
+            { "eitrpanel", "vos_layout_el_eitrpanel" },
+            { "adrenalinepanel", "vos_layout_el_adrenalinepanel" },
+            { "StatusEffects", "vos_layout_el_statuseffects" },
+            { "HotKeyBar", "vos_layout_el_hotkeybar" },
+            { "MiniMap", "vos_layout_el_minimap" },
+            { "small", "vos_layout_el_small" },
+            { "large", "vos_layout_el_large" },
+            { "crosshair", "vos_layout_el_crosshair" },
+            { "GuardianPower", "vos_layout_el_guardianpower" },
+            { "EventBar", "vos_layout_el_eventbar" },
+            { "action_progress", "vos_layout_el_action_progress" },
+            { "BuildHud", "vos_layout_el_buildhud" },
+            { "ShipHud", "vos_layout_el_shiphud" },
+            { "MountHud", "vos_layout_el_mounthud" },
+            { "Player", "vos_layout_el_player" },
+            { "Crafting", "vos_layout_el_crafting" },
+            { "Info", "vos_layout_el_info" },
+            { "Container", "vos_layout_el_container" },
+            { "root", "vos_layout_el_root" }
+        };
+
+        // The list is long by nature (several hundred elements), so it keeps a scroll view of its own: it takes the room the header
+        // and the details leave, and at least 120 design pixels. Its rows are GUILayout buttons.
+        private static void DrawList()
         {
             BuildFiltered();
 
-            var inner = new Rect(area.x + 4f, area.y + 4f, area.width - 8f, area.height - 8f);
-            GUILayout.BeginArea(inner);
-            _scroll = GUILayout.BeginScrollView(_scroll);
+            float rowH = RowH;
+
+            _scroll = GUILayout.BeginScrollView(_scroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar, InsetStyle(),
+                GUILayout.ExpandHeight(true), GUILayout.MinHeight(GiltFrameTheme.S(120f)));
 
             if (_filtered.Count == 0)
             {
-                GUILayout.Label(_changedOnly
-                        ? "Nothing changed yet. Move something, or clear the filter."
-                        : "Nothing matches that search.",
-                    GiltFrameTheme.Note);
+                GUILayout.Label(_changedOnly ? L("vos_layout_nothing_changed") : L("vos_layout_nothing_matches"), GiltFrameTheme.Note);
             }
 
             int shown = Mathf.Min(_filtered.Count, MaxRows);
@@ -627,7 +811,7 @@ namespace BarrkUI.Layout
                     : isChanged ? GiltFrameTheme.Value
                     : GiltFrameTheme.Row;
 
-                if (GUILayout.Button(prefix + target.Label + suffix, style, GUILayout.Height(rowH)))
+                if (GUILayout.Button(prefix + DisplayName(target) + suffix, style, GUILayout.Height(rowH)))
                 {
                     SelectFromList(target);
                 }
@@ -635,11 +819,14 @@ namespace BarrkUI.Layout
 
             if (_filtered.Count > shown)
             {
-                GUILayout.Label($"...and {_filtered.Count - shown} more. Narrow the search.", GiltFrameTheme.Note);
+                GUILayout.Label(L("vos_layout_more", _filtered.Count - shown), GiltFrameTheme.Note);
             }
 
             GUILayout.EndScrollView();
-            GUILayout.EndArea();
+
+            // The well's edge. Drawn over the scroll view's rect once it has closed; only a repaint draws anything.
+            Rect well = GUILayoutUtility.GetLastRect();
+            GiltFrameTheme.DrawOutline(well, new Color(GiltFrameTheme.Gold.r, GiltFrameTheme.Gold.g, GiltFrameTheme.Gold.b, 0.32f), 1f);
         }
 
         private static void BuildFiltered()
@@ -658,9 +845,11 @@ namespace BarrkUI.Layout
 
                 if (needle != null)
                 {
-                    // Matched against the id as well as the label, so a path fragment typed out of the
-                    // dump or out of layout.json finds its element.
-                    bool hit = target.Label.ToLowerInvariant().Contains(needle)
+                    // Matched against the name the player sees, the English name and the id, so a path fragment typed
+                    // out of the dump or out of layout.json finds its element - and so does the English name the
+                    // guides and the forum use, whatever language the game is in.
+                    bool hit = DisplayName(target).ToLowerInvariant().Contains(needle)
+                               || target.Label.ToLowerInvariant().Contains(needle)
                                || target.Id.ToLowerInvariant().Contains(needle);
                     if (!hit) continue;
                 }
@@ -669,22 +858,22 @@ namespace BarrkUI.Layout
             }
         }
 
-        private static void DrawDetails(Rect area, float rowH, float gap, string notice, float noticeH)
+        private static void DrawDetails()
         {
             if (_selected == null)
             {
-                GUI.Label(area, "Pick an element from the list, or click one in the world.", GiltFrameTheme.Note);
+                GUILayout.Label(L("vos_layout_pick"), GiltFrameTheme.Note);
                 return;
             }
 
-            float y = area.y;
+            float rowH = RowH;
+            float gap = Gap;
 
-            // Deselect and Whole panel sit on the NAME row rather than in the button row below, which is
-            // already three wide: two more columns there would squeeze "Reset all 137" until the theme's
-            // clipping ate it, and this is the more discoverable place for both anyway - right beside the
-            // thing they act on.
-            float deselectW = GiltFrameTheme.S(96f);
-            float sectionW = GiltFrameTheme.S(112f);
+            // One label column for the six number boxes, as wide as the widest word.
+            float labelW = GiltFrameTheme.S(46f);
+            foreach (string word in new[] { "X", "Y", "W", "H", L("vos_layout_scale"), L("vos_layout_turn") })
+                labelW = Mathf.Max(labelW, GiltFrameTheme.Key.CalcSize(new GUIContent(word)).x + 6f);
+            labelW = Mathf.Ceil(labelW);
 
             // ⚠️ THE PANEL BUTTON IS THE LIST'S HALF OF "grab whole sections".
             //
@@ -693,58 +882,71 @@ namespace BarrkUI.Layout
             // inside the health panel, and drag one number away from the bar it belongs to. This promotes
             // whatever is selected to the outermost panel it is part of, which is the same answer the
             // world gives - one definition of "section", reached two ways.
+            //
+            // Deselect and Whole panel sit on the NAME row, right beside the thing they act on.
             LayoutTarget section = LayoutEditor.SectionOf(_selected);
             bool canPromote = section != null && section != _selected;
 
-            GiltFrameTheme.DrawShadowed(
-                new Rect(area.x, y, area.width - deselectW - sectionW - gap * 2f, rowH),
-                _selected.Label, GiltFrameTheme.Header);
+            GUILayout.BeginHorizontal();
 
+            ShadowLabel(DisplayName(_selected), GiltFrameTheme.Header,
+                GUILayout.ExpandWidth(true), GUILayout.MinWidth(GiltFrameTheme.S(40f)), GUILayout.Height(rowH));
+
+            GUIContent promote = VosWindow.Tip(
+                "▣ " + (canPromote ? Shorten(DisplayName(section), 12) : L("vos_layout_whole_panel")),
+                L("vos_layout_whole_panel_tip"));
             GUI.enabled = canPromote;
-            if (GUI.Button(new Rect(area.xMax - deselectW - sectionW - gap, y, sectionW, rowH),
-                    canPromote ? "▣ " + Shorten(section.Label, 12) : "▣ Whole panel", GiltFrameTheme.Button))
+            if (GUILayout.Button(promote, GiltFrameTheme.Button,
+                    GUILayout.Width(Mathf.Max(GiltFrameTheme.S(112f), GiltFrameTheme.Button.CalcSize(promote).x + 8f)), GUILayout.Height(rowH)))
             {
                 SelectFromList(section);
-                GUI.enabled = true;
-                return;
             }
             GUI.enabled = true;
 
-            if (GUI.Button(new Rect(area.xMax - deselectW, y, deselectW, rowH), "Deselect", GiltFrameTheme.Button))
+            GUILayout.Space(gap);
+
+            GUIContent deselect = VosWindow.Tip(L("vos_layout_deselect"), L("vos_layout_deselect_tip"));
+            if (GUILayout.Button(deselect, GiltFrameTheme.Button,
+                    GUILayout.Width(Mathf.Max(GiltFrameTheme.S(96f), GiltFrameTheme.Button.CalcSize(deselect).x + 8f)), GUILayout.Height(rowH)))
             {
                 Deselect();
-                return;
             }
 
-            y += rowH;
+            GUILayout.EndHorizontal();
 
-            if (notice != null)
+            if (_shownNotice != null)
             {
-                GUI.Label(new Rect(area.x, y, area.width, noticeH - gap), notice, GiltFrameTheme.Note);
-                y += noticeH;
+                GUILayout.Label(_shownNotice, GiltFrameTheme.Note);
             }
 
-            GUI.Label(new Rect(area.x, y, area.width, rowH), _selected.Id, GiltFrameTheme.Note);
-            y += rowH + gap;
+            GUILayout.Label(_selected.Id, IdLineStyle(), GUILayout.ExpandWidth(true), GUILayout.MinWidth(0f), GUILayout.Height(rowH));
+            GUILayout.Space(gap);
 
             Vector2 offset = LayoutEngine.GetOffset(_selected);
             Vector2 size = LayoutEngine.GetSize(_selected);
             float scale = LayoutEngine.GetScale(_selected);
             float rotation = LayoutEngine.GetRotation(_selected);
 
-            float half = (area.width - gap) * 0.5f;
+            GUILayout.BeginHorizontal();
+            float nx = Field("X", L("vos_layout_x_tip"), offset.x, "x", labelW);
+            GUILayout.Space(gap);
+            float ny = Field("Y", L("vos_layout_y_tip"), offset.y, "y", labelW);
+            GUILayout.EndHorizontal();
+            GUILayout.Space(gap);
 
-            float nx = Field(new Rect(area.x, y, half, rowH), "X", offset.x, "x");
-            float ny = Field(new Rect(area.x + half + gap, y, half, rowH), "Y", offset.y, "y");
-            y += rowH + gap;
+            GUILayout.BeginHorizontal();
+            float nw = Field("W", L("vos_layout_w_tip"), size.x, "w", labelW);
+            GUILayout.Space(gap);
+            float nh = Field("H", L("vos_layout_h_tip"), size.y, "h", labelW);
+            GUILayout.EndHorizontal();
+            GUILayout.Space(gap);
 
-            float nw = Field(new Rect(area.x, y, half, rowH), "W", size.x, "w");
-            float nh = Field(new Rect(area.x + half + gap, y, half, rowH), "H", size.y, "h");
-            y += rowH + gap;
-
-            float ns = Field(new Rect(area.x, y, half, rowH), "Scale", scale, "s");
-            float nr = Field(new Rect(area.x + half + gap, y, half, rowH), "Turn", rotation, "r");
-            y += rowH + gap;
+            GUILayout.BeginHorizontal();
+            float ns = Field(L("vos_layout_scale"), L("vos_layout_scale_tip"), scale, "s", labelW);
+            GUILayout.Space(gap);
+            float nr = Field(L("vos_layout_turn"), L("vos_layout_turn_tip"), rotation, "r", labelW);
+            GUILayout.EndHorizontal();
+            GUILayout.Space(gap);
 
             if (nx != offset.x || ny != offset.y)
             {
@@ -773,45 +975,63 @@ namespace BarrkUI.Layout
             }
 
             // ---- buttons -----------------------------------------------------------------------------
-            float third = (area.width - gap * 2f) / 3f;
+            // Noted while the row is open, acted on once it is closed (see the preset row).
+            bool doResetThis = false, doTurn = false, doResetAll = false;
+
+            GUILayout.BeginHorizontal();
 
             GUI.enabled = LayoutEngine.IsCustomised(_selected);
-            if (GUI.Button(new Rect(area.x, y, third, rowH), "Reset this", GiltFrameTheme.Button))
+            if (FlexButton(VosWindow.Tip(L("vos_layout_reset_this"), L("vos_layout_reset_this_tip")), GiltFrameTheme.Button)) doResetThis = true;
+            GUI.enabled = true;
+
+            GUILayout.Space(gap);
+
+            if (FlexButton(VosWindow.Tip(L("vos_layout_turn90"), L("vos_layout_turn90_tip")), GiltFrameTheme.Button)) doTurn = true;
+
+            GUILayout.Space(gap);
+
+            int changed = LayoutEngine.CustomisedCount;
+            GUI.enabled = changed > 0;
+            if (FlexButton(VosWindow.Tip(L("vos_layout_reset_all", changed), L("vos_layout_reset_all_tip")), GiltFrameTheme.Button)) doResetAll = true;
+            GUI.enabled = true;
+
+            GUILayout.EndHorizontal();
+
+            if (doResetThis)
             {
                 LayoutEngine.Reset(_selected);
                 _fieldText.Clear();
                 Commit();
             }
-            GUI.enabled = true;
 
-            if (GUI.Button(new Rect(area.x + third + gap, y, third, rowH), "Turn 90°", GiltFrameTheme.Button))
+            if (doTurn)
             {
                 LayoutEngine.SetRotation(_selected, rotation + 90f);
                 _fieldText.Clear();
                 Commit();
             }
 
-            int changed = LayoutEngine.CustomisedCount;
-            GUI.enabled = changed > 0;
-            if (GUI.Button(new Rect(area.xMax - third, y, third, rowH), $"Reset all {changed}", GiltFrameTheme.Button))
+            if (doResetAll)
             {
                 LayoutEngine.ResetAll();
                 _fieldText.Clear();
             }
-            GUI.enabled = true;
         }
 
-        // A labelled number field that only writes back a value it can actually parse.
+        // A label in the shadowed Header look, laid out as a GUILayout control.
+        private static void ShadowLabel(string text, GUIStyle style, params GUILayoutOption[] options)
+        {
+            Rect r = GUILayoutUtility.GetRect(new GUIContent(text), style, options);
+            GiltFrameTheme.DrawShadowed(r, text, style);
+        }
+
+        // A labelled number field that only writes back a value it can actually parse. It fills the half of the row it is given.
         //
         // The text lives in _fieldText while it is being edited so that intermediate states - "-", "1.",
         // an empty box mid-retype - are left alone instead of being read as a number. Anything unparseable
         // simply returns the current value, so the element does not move until the text means something.
-        private static float Field(Rect rect, string label, float current, string key)
+        private static float Field(string label, string tip, float current, string key, float labelW)
         {
-            float labelW = GiltFrameTheme.S(46f);
-
-            GUI.Label(new Rect(rect.x, rect.y, labelW, rect.height), label, GiltFrameTheme.Key);
-
             // A change made anywhere else - dragging in the world, the arrow keys - has to show up here, so
             // the stored text is dropped whenever it no longer agrees with the engine.
             string fieldKey = key;
@@ -835,9 +1055,15 @@ namespace BarrkUI.Layout
                 }
             }
 
+            GUILayout.BeginHorizontal(GUILayout.ExpandWidth(true));
+
+            GUILayout.Label(VosWindow.Tip(label, tip), GiltFrameTheme.Key, GUILayout.Width(labelW), GUILayout.Height(RowH));
+
             GUI.SetNextControlName(ControlPrefix + "Field." + fieldKey);
-            string edited = GUI.TextField(
-                new Rect(rect.x + labelW, rect.y, rect.width - labelW, rect.height), text, 10, GiltFrameTheme.Field);
+            string edited = GUILayout.TextField(text, 10, GiltFrameTheme.Field,
+                GUILayout.ExpandWidth(true), GUILayout.MinWidth(GiltFrameTheme.S(40f)), GUILayout.Height(RowH));
+
+            GUILayout.EndHorizontal();
 
             _fieldText[fieldKey] = edited;
 

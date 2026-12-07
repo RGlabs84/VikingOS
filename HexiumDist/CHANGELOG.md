@@ -1,8 +1,65 @@
 # Changelog — VikingOS
 
-## Unreleased
+## [0.11.4] — 2026-12-07
 
-- Website link moved to https://wubarrk.rossgilsonlabs.dev.
+### ✨ Added
+- **Compact, a fourth arrangement for the Hall of Arms, and the default for a new profile.** No figure, no doorway: every slot is a cell the size of your bag's own, four to a column, on an oak panel that sits flush against the bag inside the bag's own gold frame, with the armour and weight roundels on it. More slots add a column, so every slot always has its cell. The rune stones sit in a small row beneath, and Stats, Wardrobe and Loadouts open beside it. A profile that already has an **Arrangement** keeps it: set it to *Compact* to switch. *UO Body*, *Strip* and *Grid* are unchanged.
+- **Arrow slots.** **Arrow Slots** (0 to 4, 2 unless you change it) gives your arrows and bolts slots of their own. Your bow shoots from them first (Arrows 1, then Arrows 2, and so on), then from the bag. Right-click a stack to make it the one in use and it stays in its slot; picking up more of a kind that is already there tops the stack up. Lower the number and the arrows in a slot that goes away move to your bag. A turret loaded from your inventory also takes from the slots first.
+- **A quiver bar on the HUD,** beside the pouch: one cell per arrow slot, with a gold rim on the stack in use.
+- **The pouch and the quiver can be dragged straight with the mouse** whenever the cursor is free, the way the clock and the compass can, with the same snapping. **F10** still moves and scales them.
+- **Hover text on every empty slot:** its name and what goes there ("Helm: Your helmet goes here."). The runes stay.
+- **VikingOS now speaks ten languages.** English, German, French, Spanish, Brazilian Portuguese, Russian, Polish, Simplified Chinese, Korean and Japanese. Every word VikingOS itself shows (windows, buttons, tooltips, messages, the Hall of Arms, the HUD words) follows the language chosen in the game's own settings. **The nine translations were made by machine** and are labelled as such until a native speaker corrects them; corrections are welcome.
+- **Fix a word, or add your language, with no new download.** Put a JSON file in `BepInEx/config/VikingOS/Translations/<Language>/` (the folder name is Valheim's own name for the language, for example `German`, `Portuguese_Brazilian`, `Chinese`) with only the keys you want to change. `TEMPLATE-English.json` in `BepInEx/config/VikingOS/Translations/` lists every key with its English text and is rewritten when the English changes. A broken file is skipped with a warning in the log, and unknown keys are ignored.
+- Setting names and descriptions (the config file and Configuration Manager), console commands and the log stay English: they are file keys.
+- **Lines that travel between players** (an item share, a GIF line, a trade's cancel reason) are sent in English and shown to each player in their own language, so a player on another language reads them correctly. A player still on 0.11.3 sees them in English, as before; a 0.11.3 client cannot join a 0.11.4 server at all, so this only matters for chat text relayed outside the game.
+
+### 🐛 Fixed
+- **The Hall of Arms no longer stays lit over Skills, Trophies, Achievements or the Compendium.** The panel was drawn on top of every dialog that opens over the inventory, as if the inventory were stuck open.
+- **The inventory's frames no longer stay drawn over the Achievements page.**
+- **The chat box now grows to its button bar on first use.** Where nothing shows the chat at login (the arrival shout switched off, as AzuMiscPatches does by default), the box stayed its vanilla width under a wider bar and frame for the whole session. It also grows back after its size is reset in **F10**. A box you made narrower on purpose is left alone.
+- **The Share Item box no longer sits on top of the Hall of Arms.** It docks beyond the panel, or under the bag.
+- **A slot another mod registers through VikingOS's slot API without naming a cell no longer takes the first quick slot's cell** (nor the helm's).
+- **An element moved in F10 no longer jumps by its own offset when its panel is rebuilt in place.** Fixed in the code by reading it; this one has not been seen in game.
+- **Elements under the second and later "Messages" and "Menus" roots can be moved and keep their place:** closed captions, the tutorial, the join code, popups and the connection panel. Fixed in the code by reading it; this one has not been seen in game.
+
+### 🔧 Changed
+- **Every VikingOS window now behaves the same way** (the studio's window standard). This covers the trade window, the quest dialog and journal, the F10 layout menu, the Hall of Arms on its own (**P**) and the chat's emoji, GIF and player pickers.
+  - Drag a window by any empty part, not only its title.
+  - It remembers where you put it and is always pulled back onto the screen.
+  - It is never taller than the screen: the middle scrolls, with the mouse wheel too, and the wheel no longer zooms the camera while a window is open.
+  - It has a Close button. **Esc** closes it (one press closes one window and does not also open the pause menu), and a line at the bottom says so.
+  - Controls have tooltips at the cursor.
+  - **Trade window:** the bottom-right button and **Esc** cancel the trade (the button says what it does in each phase), and nothing else can cancel it: opening another VikingOS window during a trade is refused. A trade request that arrives while the map or the pause menu is open waits until you close it.
+  - **F10 layout menu:** **Esc** now leaves edit mode (it used to open the pause menu with edit mode still on), and the menu's roll-up button moved to its bottom row.
+  - **Hall of Arms on P:** it shows a Close button and closes when the map opens.
+  - **Chat pickers:** opening one closes the other two.
+- **Panel Scale** applies to the three figure arrangements (*UO Body*, *Strip*, *Grid*). Compact is always drawn at the bag's own cell size.
+- `vikingos_slotstest` gained the modes `arrows` and `nopref`.
+- The package now carries `VikingOS.pdb` beside the DLL, so an error in the log names the file and the line it came from.
+
+> ⚠️ **Versions must match.** A server on `0.11.3` will not accept a client on `0.11.4`. Update the server and its players together.
+
+## [0.11.3] — 2026-11-18
+
+### 🐛 Fixed
+- **Moved elements no longer jump the first time you open your inventory.** Opening the inventory builds the Hall of Arms, which makes the layout engine look for elements again; the elements it already knew were then measured where VikingOS had moved them, and their offset was added a second time. Every element moved with **F10** jumped by its own offset (the health panel moved 100 right went 200 right, a Runic spell bar moved 300 left went 600 left). They now keep their place: within a session an element is measured once, and only an element the game rebuilt is measured again.
+
+> ⚠️ **Versions must match.** A server on `0.11.1` or `0.11.2` will not accept a client on `0.11.3`. Update the server and its players together.
+
+## [0.11.2] — 2026-11-12
+
+### 🔧 Changed
+- Store page only: one README for every store, with no store-specific links; the website link now goes to https://ravenirongames.com/.
+- No change to the mod: `VikingOS.dll` is the same file as in 0.11.1, so 0.11.1 and 0.11.2 play together.
+
+## [0.11.1] — 2026-11-01
+
+### 🔧 Changed
+- Rebuilt and checked against Valheim 1.0.21 (network version 41). Nothing VikingOS hooks changed in a way that needs a code fix.
+- Website link moved to https://www.rossgilsonlabs.dev.
+- Now depends on BepInExPack Valheim 5.4.2360.
+
+> ⚠️ **Versions must match.** A server on `0.11.0` will not accept a client on `0.11.1`. Update the server and its players together.
 
 ## [0.11.0]
 

@@ -125,7 +125,10 @@ namespace BarrkUI.ChatOverhaul
                 ZPackage payload = WritePayload(shareId, prefabName, item.m_quality, item.m_variant,
                     item.m_durability, item.m_crafterName ?? string.Empty);
 
-                string text = "shared " + ItemShareProtocol.Wrap(shareId);
+                // English on the wire (9L): "shared <sentinel+id>". The sentinel is protocol and its bytes are untouched;
+                // the receiver turns the sentence into its own language in RPC_ChatItem (VosText.FromWire), and the
+                // transcript (ChatRelay) keeps reading the English line.
+                string text = VosText.En("vos_wire_chat_shared", ItemShareProtocol.Wrap(shareId));
                 Vector3 pos = Player.m_localPlayer.GetHeadPoint();
                 int channel = (int)type;
 
@@ -176,6 +179,11 @@ namespace BarrkUI.ChatOverhaul
                     Diagnostics.Trace(() => $"share message from {sender:x} cached but not displayed: out of {channel} range.");
                     return;
                 }
+
+                // 9L: the sender's English "shared <link>" is shown in this player's language. Only this line is touched
+                // (what other players typed is not ours to translate), and anything FromWire does not recognise comes
+                // back exactly as it arrived.
+                text = VosText.FromWire(text);
 
                 // `go` is null exactly as vanilla's own routed chat passes it (RPC_ChatMessage, 34558), so
                 // the floating world text sits at the speaker's head point rather than tracking them.

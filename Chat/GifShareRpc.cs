@@ -32,8 +32,9 @@ namespace BarrkUI.ChatOverhaul
         private const string RpcName = "VikingOS_ChatGif";
         private const int PayloadVersion = 1;
 
-        // The chat line, rebuilt on both ends. The sentinel id after it becomes the clickable title.
-        private const string LinePrefix = "sent a GIF ";
+        // The chat line is rebuilt on both ends ("vos_wire_chat_gif_sent": the sentence, then the sentinel id that becomes the
+        // clickable title). 9L: it goes out in ENGLISH, so a transcript or a player on another build reads it as ever, and the
+        // receiver rebuilds it in its own language (see RPC_ChatGif: what the sender wrote is deliberately ignored).
 
         private const float SendCooldown = 2f;
         private const float ReceiveCooldown = 1.5f;
@@ -80,28 +81,29 @@ namespace BarrkUI.ChatOverhaul
 
             try
             {
+                // The refusals are shown on this machine only (the GIF panel's footer): plain 9L text, not wire text.
                 if (result == null || !GifUrlGuard.TryMedia(result.ShareUrl, ".gif", out string url))
                 {
-                    refusal = "That GIF has no usable address.";
+                    refusal = VosText.L("vos_chat_gif_no_address");
                     return false;
                 }
 
                 if (!ChatFeatures.Enabled || !GifSearch.AllowedByServer)
                 {
-                    refusal = "This server has turned GIF sharing off.";
+                    refusal = VosText.L("vos_chat_gif_server_off");
                     return false;
                 }
 
                 if (ZNet.instance == null || ZRoutedRpc.instance == null || Player.m_localPlayer == null
                     || ZNet.instance.LocalPlayerCharacterID == ZDOID.None)
                 {
-                    refusal = "Not in a world yet.";
+                    refusal = VosText.L("vos_chat_gif_no_world");
                     return false;
                 }
 
                 if (Time.unscaledTime - _lastSentAt < SendCooldown)
                 {
-                    refusal = "Easy - one GIF every couple of seconds.";
+                    refusal = VosText.L("vos_chat_gif_cooldown");
                     return false;
                 }
 
@@ -117,7 +119,9 @@ namespace BarrkUI.ChatOverhaul
 
                 ZPackage payload = WritePayload(id, url, slug, title, result.ShareWidth, result.ShareHeight);
 
-                string text = LinePrefix + ItemShareProtocol.Wrap(id);
+                // English on the wire (9L): the receiver ignores this text and rebuilds the line in its own language, but the
+                // transcript (ChatRelay) and any peer that does read it get the sentence they always did.
+                string text = VosText.En("vos_wire_chat_gif_sent", ItemShareProtocol.Wrap(id));
                 Vector3 pos = Player.m_localPlayer.GetHeadPoint();
                 int channel = (int)type;
 
@@ -140,7 +144,7 @@ namespace BarrkUI.ChatOverhaul
             catch (Exception ex)
             {
                 Log.LogError($"{nameof(Send)} failed - GIF not shared. Reason: {ex}");
-                refusal = "Something went wrong sending that.";
+                refusal = VosText.L("vos_chat_gif_send_failed");
                 return false;
             }
         }
@@ -175,8 +179,10 @@ namespace BarrkUI.ChatOverhaul
                     return;
                 }
 
-                // Rebuilt here and not taken from the wire - see the header.
-                string line = LinePrefix + ItemShareProtocol.Wrap(entry.Id);
+                // Rebuilt here and not taken from the wire - see the header. In THIS player's language: the same sentence the
+                // sender put on the wire in English (VosText.FromWire would give the same words; the text is ignored, so
+                // the line is built from the key directly).
+                string line = VosText.L("vos_wire_chat_gif_sent", ItemShareProtocol.Wrap(entry.Id));
                 Chat.instance.OnNewChatMessage(null, sender, pos, channel, user, line);
 
                 GifPeek.Notify(entry);

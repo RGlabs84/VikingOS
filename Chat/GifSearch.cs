@@ -35,7 +35,19 @@ namespace BarrkUI.ChatOverhaul
         private const string BuiltInKey = "WOh5vWL0UxvnQ2VaRDI2lKGK9pV3EMd7zr86Bzt9bQjLqaG4Zp3t5ntxesaIVCW5";
 
         public static Phase State { get; private set; }
-        public static string Error { get; private set; }
+
+        // 9L: held as a key and its words, and worded when it is read, so an error that is on screen follows a change of
+        // language instead of staying in the language it happened in.
+        private static string _errorKey;
+        private static object[] _errorWords;
+
+        public static string Error => _errorKey == null ? null : VosText.L(_errorKey, _errorWords);
+
+        private static void SetError(string key, params object[] words)
+        {
+            _errorKey = key;
+            _errorWords = words;
+        }
 
         public static readonly List<GifResult> Results = new List<GifResult>();
 
@@ -161,7 +173,7 @@ namespace BarrkUI.ChatOverhaul
             if (!GifUrlGuard.IsKey(key))
             {
                 State = Phase.Error;
-                Error = "No KLIPY API key is set.";
+                SetError("vos_chat_gif_err_nokey");
                 return;
             }
 
@@ -172,7 +184,7 @@ namespace BarrkUI.ChatOverhaul
             int id = ++_requestId;
             Requested = query;
             State = Phase.Loading;
-            Error = null;
+            SetError(null);
 
             string url = query.Length == 0
                 ? GifKlipy.TrendingUrl(key, page, CustomerId, Locale, ContentFilter)
@@ -198,15 +210,16 @@ namespace BarrkUI.ChatOverhaul
                               || (said != null && said.IndexOf("api key", StringComparison.OrdinalIgnoreCase) >= 0);
 
                 State = Phase.Error;
-                Error = Friendly(status, said);
+                SetFriendly(status, said);
                 Diagnostics.Trace(() => $"gif: search \"{query}\" failed ({status}{(said != null ? ": " + said : "")}).");
                 return;
             }
 
             if (!GifKlipy.TryParse(Encoding.UTF8.GetString(bytes), out List<GifResult> results, out bool hasNext, out string parseError))
             {
+                // parseError is a technical detail in English (GifKlipy.TryParse is pure and has no language); it goes in as a word.
                 State = Phase.Error;
-                Error = "KLIPY sent something unexpected (" + parseError + ").";
+                SetError("vos_chat_gif_err_unexpected", parseError);
                 return;
             }
 
@@ -222,27 +235,31 @@ namespace BarrkUI.ChatOverhaul
             Diagnostics.Trace(() => $"gif: \"{query}\" page {page} -> {results.Count} result(s), more={hasNext}.");
         }
 
-        private static string Friendly(string status, string said)
+        // Which words to show for a failed request (the keys are in English.Chat.cs; "GIF Search API Key" inside them is the
+        // config entry's own name and stays English). `said` is KLIPY's own message and `status` the HTTP status: data.
+        private static void SetFriendly(string status, string said)
         {
             if (KeyRejected)
             {
-                return UsingBuiltInKey
-                    ? "KLIPY did not accept the GIF key that comes with VikingOS. Put your own free key in GIF Search API Key (see the README)."
-                    : "KLIPY did not accept the API key. Check GIF Search API Key in the settings.";
+                SetError(UsingBuiltInKey ? "vos_chat_gif_err_builtin_key" : "vos_chat_gif_err_key");
+                return;
             }
 
             switch (status)
             {
                 case "HTTP 429":
                     // The key that ships with the mod has one hourly allowance for everybody who uses it.
-                    return UsingBuiltInKey
-                        ? "The shared GIF allowance for this hour is used up - try again later, or put your own free key in GIF Search API Key."
-                        : "Too many searches just now - wait a moment and try again.";
+                    SetError(UsingBuiltInKey ? "vos_chat_gif_err_allowance" : "vos_chat_gif_err_rate");
+                    return;
                 case "HTTP 404":
-                    return said != null ? "KLIPY says: " + said : "KLIPY could not find that.";
+                    if (said != null) SetError("vos_chat_gif_err_says", said);
+                    else SetError("vos_chat_gif_err_notfound");
+                    return;
                 default:
-                    if (status != null && status.StartsWith("HTTP 5", StringComparison.Ordinal)) return "KLIPY is having trouble right now.";
-                    return said != null ? "KLIPY says: " + said : "Could not reach KLIPY (" + status + ").";
+                    if (status != null && status.StartsWith("HTTP 5", StringComparison.Ordinal)) SetError("vos_chat_gif_err_server");
+                    else if (said != null) SetError("vos_chat_gif_err_says", said);
+                    else SetError("vos_chat_gif_err_reach", status);
+                    return;
             }
         }
 
@@ -255,7 +272,7 @@ namespace BarrkUI.ChatOverhaul
             Requested = null;
             HasNext = false;
             State = Phase.Idle;
-            Error = null;
+            SetError(null);
             KeyRejected = false;
             _page = 0;
         }

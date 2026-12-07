@@ -53,8 +53,10 @@ namespace BarrkUI.Quests
                     else b.More++;
                 }
 
-                if (q.IsReady) b.Status = q.TurnInName.Length > 0 ? "Ready - hand in to " + q.TurnInName : "Ready to hand in";
-                else if (q.TimeLeftS >= 0) b.Status = "Time left: " + QuestText.Duration(q.TimeLeftS);
+                // VikingOS's own words around the quest's data (the hand-in name is the other mod's); in the player's language, so the
+                // blocks are rebuilt when the language changes (QuestWindows.PinnedBlocks).
+                if (q.IsReady) b.Status = q.TurnInName.Length > 0 ? QuestText.Say("vos_quest_track_ready_to", q.TurnInName) : QuestText.Say("vos_quest_ready_to_hand_in");
+                else if (q.TimeLeftS >= 0) b.Status = QuestText.Say("vos_quest_time_left", QuestText.Duration(q.TimeLeftS));
 
                 blocks.Add(b);
             }

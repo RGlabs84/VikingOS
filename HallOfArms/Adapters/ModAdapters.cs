@@ -61,14 +61,14 @@ namespace BarrkUI.HallOfArms
 
             SlotRegistry.Register(new SlotDef
             {
-                Key = "jc.neck", Label = "Neck", Rune = "ᚾ", Anatomy = Anatomy.Neck, Kind = SlotKind.Gear, Owner = "Jewelcrafting",
+                Key = "jc.neck", Label = "Neck", LabelKey = "vos_hall_slot_neck", Rune = "ᚾ", Anatomy = Anatomy.Neck, Kind = SlotKind.Gear, Owner = "Jewelcrafting",
                 PreferredCell = 8, Priority = Priority,
                 Accepts = item => NameStarts(item, "$jc_necklace_"),
                 Available = () => IsOn(neck)
             });
             SlotRegistry.Register(new SlotDef
             {
-                Key = "jc.finger", Label = "Finger", Rune = "ᚱ", Anatomy = Anatomy.Finger, Kind = SlotKind.Gear, Owner = "Jewelcrafting",
+                Key = "jc.finger", Label = "Finger", LabelKey = "vos_hall_slot_finger", Rune = "ᚱ", Anatomy = Anatomy.Finger, Kind = SlotKind.Gear, Owner = "Jewelcrafting",
                 PreferredCell = 9, Priority = Priority,
                 Accepts = item => NameStarts(item, "$jc_ring_"),
                 Available = () => IsOn(ring)
@@ -90,7 +90,7 @@ namespace BarrkUI.HallOfArms
 
             SlotRegistry.Register(new SlotDef
             {
-                Key = "bp.backpack", Label = "Backpack", Rune = "ᛈ", Anatomy = Anatomy.Pack, Kind = SlotKind.Gear, Owner = "Backpacks",
+                Key = "bp.backpack", Label = "Backpack", LabelKey = "vos_hall_slot_backpack", Rune = "ᛈ", Anatomy = Anatomy.Pack, Kind = SlotKind.Gear, Owner = "Backpacks",
                 PreferredCell = 10, Priority = Priority,
                 Accepts = item => item != null && accepts(item)
             });
@@ -111,7 +111,7 @@ namespace BarrkUI.HallOfArms
 
             SlotRegistry.Register(new SlotDef
             {
-                Key = "bbh.quiver", Label = "Quiver", Rune = "ᛇ", Anatomy = Anatomy.Quiver, Kind = SlotKind.Gear, Owner = "BowsBeforeHoes",
+                Key = "bbh.quiver", Label = "Quiver", LabelKey = "vos_hall_slot_quiver", Rune = "ᛇ", Anatomy = Anatomy.Quiver, Kind = SlotKind.Gear, Owner = "BowsBeforeHoes",
                 PreferredCell = 11, Priority = Priority,
                 Accepts = item => item != null && accepts(item)
             });

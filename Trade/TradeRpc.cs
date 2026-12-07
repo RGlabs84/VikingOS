@@ -147,10 +147,11 @@ namespace BarrkUI.Trading
 
         public static void ResetSession()
         {
-            Reset("left the world");
+            Reset("vos_trade_left_world");
         }
 
-        private static void Reset(string reason)
+        // 9L: the status is a KEY (and its words), composed and shown on this client, so plain VosText.L.
+        private static void Reset(string key, params object[] words)
         {
             State = Phase.Idle;
             PartnerId = 0L;
@@ -165,7 +166,7 @@ namespace BarrkUI.Trading
             _lastHeard = 0f;
             _nextPing = 0f;
 
-            if (!string.IsNullOrEmpty(reason)) Status = reason;
+            if (!string.IsNullOrEmpty(key)) Status = VosText.L(key, words);
         }
 
         // Stamped by every inbound message from the partner. Called from a fresh trade too, so the timeout
@@ -201,7 +202,7 @@ namespace BarrkUI.Trading
         {
             if (Busy)
             {
-                Say("You are already in a trade.");
+                Say("vos_trade_already");
                 return;
             }
 
@@ -214,7 +215,7 @@ namespace BarrkUI.Trading
             HeardFromPartner();     // start the clock now, or the first tick writes them off instantly
 
             ZRoutedRpc.instance.InvokeRoutedRPC(uid, RpcInvite, Player.m_localPlayer.GetPlayerName());
-            Say($"Asked {PartnerName} to trade...");
+            Say("vos_trade_asked", PartnerName);
         }
 
         public static void AcceptInvite()
@@ -223,7 +224,7 @@ namespace BarrkUI.Trading
 
             State = Phase.Open;
             ZRoutedRpc.instance.InvokeRoutedRPC(PartnerId, RpcReply, Player.m_localPlayer.GetPlayerName(), 1);
-            Say($"Trading with {PartnerName}.");
+            Say("vos_trade_trading_with", PartnerName);
             SendMyState();
         }
 
@@ -232,12 +233,21 @@ namespace BarrkUI.Trading
             if (State != Phase.Invited) return;
 
             ZRoutedRpc.instance.InvokeRoutedRPC(PartnerId, RpcReply, Player.m_localPlayer.GetPlayerName(), 0);
-            Reset("Declined.");
+            Reset("vos_trade_declined");
         }
 
         // Sent to the partner as well as applied locally, so their window closes too rather than hanging on
         // a trade that no longer exists on this end.
-        public static void Cancel(string reason)
+        //
+        // THE TRADE WINDOW'S CLOSE IS THIS METHOD (TradeWindow.CloseAndCancel): the Close button, Esc, a vanilla menu
+        // or the map coming up, and rule 12 (death, a cutscene) all end here. It is safe to reach more than once: the first
+        // call leaves the state Idle and every later one returns on the first line, so the partner is told once and nothing
+        // is left half-done.
+        //
+        // 9L: the reason is a KEY of a vos_wire_trade_why_* sentence (and its words). It travels to the partner as the
+        // ENGLISH sentence, because it is composed here and shown on their machine (their client turns it back into their
+        // language, RPC_Cancel); it is shown here in this player's language. Same text, one key, two languages.
+        public static void Cancel(string reasonKey = null, params object[] words)
         {
             if (State == Phase.Idle) return;
 
@@ -246,16 +256,18 @@ namespace BarrkUI.Trading
             // situation is escrow, which will either complete the swap or hand everything back.
             if (State == Phase.Settling)
             {
-                Say("Too late to cancel - the server has both sides and is completing the swap.");
+                Say("vos_trade_too_late");
                 return;
             }
 
             if (PartnerId != 0L && ZRoutedRpc.instance != null)
             {
-                ZRoutedRpc.instance.InvokeRoutedRPC(PartnerId, RpcCancel, reason ?? "cancelled");
+                string wire = string.IsNullOrEmpty(reasonKey) ? VosText.En("vos_wire_trade_why_cancelled") : VosText.En(reasonKey, words);
+                ZRoutedRpc.instance.InvokeRoutedRPC(PartnerId, RpcCancel, wire);
             }
 
-            Reset(string.IsNullOrEmpty(reason) ? "Trade cancelled." : "Trade cancelled: " + reason);
+            if (string.IsNullOrEmpty(reasonKey)) Reset("vos_trade_cancelled");
+            else Reset("vos_trade_cancelled_why", VosText.L(reasonKey, words));
         }
 
         // ---- editing the offer -------------------------------------------------------------------------
@@ -266,19 +278,19 @@ namespace BarrkUI.Trading
 
             if (item.m_dropPrefab == null)
             {
-                Say("That item cannot be traded - it has no prefab to identify it by.");
+                Say("vos_trade_no_prefab");
                 return;
             }
 
             if (MyOffer.Count >= 16)
             {
-                Say("That is as much as one trade will carry.");
+                Say("vos_trade_full");
                 return;
             }
 
             if (MyOfferSources.Contains(item))
             {
-                Say("That one is already on the table.");
+                Say("vos_trade_already_on_table");
                 return;
             }
 
@@ -379,7 +391,7 @@ namespace BarrkUI.Trading
             // is still going to complete or refund itself.
             if (State == Phase.Settling) return;
 
-            Reset($"{PartnerName} disconnected - the trade was called off. Nothing left your inventory.");
+            Reset("vos_trade_disconnected", PartnerName);
             Diagnostics.Trace(() => "trade: partner went quiet before settlement; cancelled with nothing moved.");
         }
 
@@ -427,7 +439,7 @@ namespace BarrkUI.Trading
             if (!PartnerIsLive())
             {
                 _settled = false;
-                Reset($"{PartnerName} dropped just before the swap. Nothing left your inventory.");
+                Reset("vos_trade_dropped", PartnerName);
                 return;
             }
 
@@ -436,7 +448,7 @@ namespace BarrkUI.Trading
 
             if (inventory == null)
             {
-                Cancel("no inventory");
+                Cancel("vos_wire_trade_why_no_inventory");
                 return;
             }
 
@@ -447,7 +459,7 @@ namespace BarrkUI.Trading
                 if (!inventory.ContainsItem(source))
                 {
                     _settled = false;
-                    Cancel("one of your items is no longer in your inventory");
+                    Cancel("vos_wire_trade_why_item_gone");
                     return;
                 }
             }
@@ -464,7 +476,7 @@ namespace BarrkUI.Trading
                     // completing would mean accepting something this client cannot represent, and the item
                     // would be destroyed rather than received.
                     _settled = false;
-                    Cancel($"\"{offered.PrefabName}\" does not exist on your client - you may be missing a mod they have");
+                    Cancel("vos_wire_trade_why_missing_item", offered.PrefabName);
                     return;
                 }
 
@@ -477,7 +489,7 @@ namespace BarrkUI.Trading
             if (!HasRoomFor(inventory, incoming, MyOfferSources.Count))
             {
                 _settled = false;
-                Cancel("your inventory has no room for what they are offering");
+                Cancel("vos_wire_trade_why_no_room");
                 return;
             }
 
@@ -503,7 +515,7 @@ namespace BarrkUI.Trading
             }
 
             State = Phase.Settling;
-            Say("Both confirmed - the server is completing the swap.");
+            Say("vos_trade_swapping");
 
             ZRoutedRpc.instance.InvokeRoutedRPC(RpcDeposit, PartnerId, player.GetPlayerName(), TradeItem.Write(MyOffer));
         }
@@ -556,7 +568,7 @@ namespace BarrkUI.Trading
                 PartnerId = sender;
                 PartnerName = name;
                 HeardFromPartner();
-                Say($"{name} wants to trade.");
+                Say("vos_trade_wants", name);
             }
             catch (Exception ex)
             {
@@ -574,12 +586,12 @@ namespace BarrkUI.Trading
 
                 if (accepted == 0)
                 {
-                    Reset($"{Sanitise(fromName)} declined.");
+                    Reset("vos_trade_they_declined", Sanitise(fromName));
                     return;
                 }
 
                 State = Phase.Open;
-                Say($"Trading with {PartnerName}.");
+                Say("vos_trade_trading_with", PartnerName);
                 SendMyState();
             }
             catch (Exception ex)
@@ -599,7 +611,7 @@ namespace BarrkUI.Trading
                 List<TradeItem> items = TradeItem.Read(payload);
                 if (items == null)
                 {
-                    Cancel("their offer could not be read");
+                    Cancel("vos_wire_trade_why_unreadable");
                     return;
                 }
 
@@ -617,7 +629,7 @@ namespace BarrkUI.Trading
                 if (changed && MyReady)
                 {
                     MyReady = false;
-                    Say("They changed their offer - confirm again.");
+                    Say("vos_trade_they_changed");
                     SendMyState();
                 }
             }
@@ -637,7 +649,8 @@ namespace BarrkUI.Trading
                 // the server's to finish or refund. A late cancel from the partner cannot undo that.
                 if (State == Phase.Settling) return;
 
-                Reset($"{PartnerName} cancelled: {Sanitise(reason)}");
+                // The reason is the partner's English sentence (composed on their machine): shown in this player's language.
+                Reset("vos_trade_partner_cancelled", PartnerName, ReasonFromWire(reason));
             }
             catch (Exception ex)
             {
@@ -665,7 +678,7 @@ namespace BarrkUI.Trading
                     Diagnostics.Trace(() => $"trade: delivery \"{deliveryId}\" was already applied; re-acknowledging without adding anything.");
                     ZRoutedRpc.instance.InvokeRoutedRPC(RpcAck, fromUid);
 
-                    if (State == Phase.Settling) Reset("Trade complete.");
+                    if (State == Phase.Settling) Reset("vos_trade_complete");
                     return;
                 }
 
@@ -675,7 +688,7 @@ namespace BarrkUI.Trading
                     // NOT acknowledged, so the server keeps holding it. Better a stuck trade an admin can
                     // see in trades.json than a silent deletion.
                     Log.LogError("trade: a delivery from the server could not be read. It has NOT been acknowledged and remains in escrow.");
-                    Say("A trade delivery arrived damaged and was left with the server. Report this.");
+                    Say("vos_trade_damaged");
                     return;
                 }
 
@@ -691,7 +704,7 @@ namespace BarrkUI.Trading
                     }
 
                     Log.LogError($"trade: cannot rebuild \"{item.PrefabName}\" on this client, so the whole delivery is left in escrow.");
-                    Say($"A trade contained \"{item.PrefabName}\", which does not exist on your client. It is still held by the server.");
+                    Say("vos_trade_missing_held", item.PrefabName);
                     return;
                 }
 
@@ -712,9 +725,15 @@ namespace BarrkUI.Trading
 
                 long me = ZNet.instance != null ? ZNet.instance.LocalPlayerCharacterID.UserID : 0L;
 
-                Say(fromUid == me
-                    ? $"Returned to you: {rebuilt.Count} item(s) from a trade that did not complete."
-                    : $"Received {rebuilt.Count} item(s) from {Sanitise(fromName)}.");
+                // Composed and shown on this client: plain VosText. The count picks the _one / _many wording; the trace stays English.
+                int count = rebuilt.Count;
+                string giver = Sanitise(fromName);
+                if (fromUid == me)
+                    SayText(VosText.Count("vos_trade_returned", count),
+                        VosText.En(count == 1 ? "vos_trade_returned_one" : "vos_trade_returned_many", count));
+                else
+                    SayText(VosText.Count("vos_trade_received", count, giver),
+                        VosText.En(count == 1 ? "vos_trade_received_one" : "vos_trade_received_many", count, giver));
 
                 // Only now. The acknowledgement is what lets escrow let go, so it is sent after the items
                 // are demonstrably in an inventory (or on the ground in front of us), never before.
@@ -727,7 +746,7 @@ namespace BarrkUI.Trading
                 // next claim.
                 ZRoutedRpc.instance.InvokeRoutedRPC(RpcAck, fromUid);
 
-                if (State == Phase.Settling) Reset("Trade complete.");
+                if (State == Phase.Settling) Reset("vos_trade_complete");
             }
             catch (Exception ex)
             {
@@ -851,18 +870,41 @@ namespace BarrkUI.Trading
         // whole attack surface - the same treatment WhisperRpc gives them, for the same reason.
         private static string Sanitise(string value)
         {
-            if (string.IsNullOrEmpty(value)) return "someone";
+            if (string.IsNullOrEmpty(value)) return VosText.L("vos_trade_someone");
 
             string cleaned = value.Replace('<', ' ').Replace('>', ' ').Trim();
             if (cleaned.Length > 40) cleaned = cleaned.Substring(0, 40);
 
-            return cleaned.Length == 0 ? "someone" : cleaned;
+            return cleaned.Length == 0 ? VosText.L("vos_trade_someone") : cleaned;
         }
 
-        private static void Say(string text)
+        // A cancel reason off the wire, ready to show. The partner's client composed it in ENGLISH (Cancel above): a sentence this
+        // build knows is shown in this player's language, anything else (an older or modified client) as sent, cleaned like a name.
+        // Angle brackets go before the match, and the length is capped before it, so the match cannot be handed markup or a
+        // megabyte; a recognised sentence is NOT cut to Sanitise's 40 characters, which would cut the translation mid-word.
+        private static string ReasonFromWire(string raw)
+        {
+            string text = (raw ?? string.Empty).Replace('<', ' ').Replace('>', ' ').Trim();
+            if (text.Length > 200) text = text.Substring(0, 200);
+
+            string shown = VosText.FromWire(text);
+            return string.Equals(shown, text, StringComparison.Ordinal) ? Sanitise(text) : shown;
+        }
+
+        // The status line and the English trace of it. The key's words are composed and shown on this client (VosText.L); the trace
+        // is a developer log line and stays English.
+        private static void Say(string key, params object[] words)
+        {
+            Status = VosText.L(key, words);
+            string english = VosText.En(key, words);
+            Diagnostics.Trace(() => "trade: " + english);
+        }
+
+        // For a line whose key was picked by a count (VosText.Count): the player's text and its English twin for the trace.
+        private static void SayText(string text, string english)
         {
             Status = text ?? string.Empty;
-            Diagnostics.Trace(() => "trade: " + Status);
+            Diagnostics.Trace(() => "trade: " + english);
         }
 
         // ---- test hook ---------------------------------------------------------------------------------
@@ -884,6 +926,20 @@ namespace BarrkUI.Trading
             public static void SendDeposit(long partner, string partyName, List<TradeItem> items)
             {
                 ZRoutedRpc.instance.InvokeRoutedRPC(RpcDeposit, partner, partyName, TradeItem.Write(items));
+            }
+
+            // A trade session with nobody on the other end, so a test driver can open the trade window and press its buttons: no RPC
+            // is sent and nothing moves. `phase` is Invited, Inviting or Open. Give the LOCAL player's own user id as the partner
+            // (ZNet.instance.LocalPlayerCharacterID.UserID): the peer list then holds it, and the heartbeat's pings to oneself keep
+            // the session alive - any other id is "gone" at the next Tick and the session is called off, which is what a real
+            // partner dropping does. Close it with TradeWindow.CloseAndCancel().
+            public static void Begin(Phase phase, string partnerName, long partnerId)
+            {
+                Reset(null);
+                State = phase;
+                PartnerId = partnerId;
+                PartnerName = partnerName ?? string.Empty;
+                HeardFromPartner();
             }
         }
     }

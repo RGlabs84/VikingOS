@@ -34,14 +34,14 @@ namespace BarrkUI.HallOfArms
         {
             SlotRegistry.Register(new SlotDef
             {
-                Key = "wishbone", Label = "Wishbone", Rune = "ᚠ", Anatomy = Anatomy.Satchel, Kind = SlotKind.Gear,
+                Key = "wishbone", Label = "Wishbone", LabelKey = "vos_hall_slot_wishbone", Rune = "ᚠ", Anatomy = Anatomy.Satchel, Kind = SlotKind.Gear,
                 PreferredCell = 6, Priority = 50,
                 Accepts = item => IsPrefab(item, "Wishbone"),
                 Available = Enabled
             });
             SlotRegistry.Register(new SlotDef
             {
-                Key = "demister", Label = "Demister", Rune = "ᛋ", Anatomy = Anatomy.Satchel, Kind = SlotKind.Gear,
+                Key = "demister", Label = "Demister", LabelKey = "vos_hall_slot_demister", Rune = "ᛋ", Anatomy = Anatomy.Satchel, Kind = SlotKind.Gear,
                 PreferredCell = 7, Priority = 50,
                 Accepts = item => IsPrefab(item, "Demister"),
                 Available = Enabled

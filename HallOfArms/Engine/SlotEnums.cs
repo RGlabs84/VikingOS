@@ -4,7 +4,7 @@ namespace BarrkUI.HallOfArms
     internal enum SlotKind
     {
         Gear,   // holds one equipped item; an item in a gear cell is always equipped (ArmsEngine.Reconcile keeps it so)
-        Holder, // holds only its own items (a spellbook), and nothing is equipped by being there
+        Holder, // holds only its own items (a spellbook, arrows), and nothing is equipped by being there
         Quick   // holds anything; nothing is equipped by being there
     }
 

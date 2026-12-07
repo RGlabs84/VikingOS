@@ -18,10 +18,19 @@
          constants in lockstep yields a silently empty emoji library. -->
     <RootNamespace>BarrkUI</RootNamespace>
     <Description>VikingOS - rebuild Valheim's interface. Move, resize and rotate any UI element, plus chat fixes and item sharing.</Description>
-    <Version>0.11.0</Version>
+    <Version>0.11.4</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <LangVersion>latest</LangVersion>
     <NoWarn>CS8632</NoWarn>
+    <!-- Studio rule (owner, 2026-11-20): every package ships the PDB that matches its DLL, so a player's error has file and
+         line numbers. Deterministic + PathMap: no builder's home path in the DLL or the PDB, and a rebuild of unchanged
+         source is byte-identical. PathMap covers the project, ../libs-Tools (its files are compiled in) and the NuGet root.
+         No SourceLink: it would embed the local repo path and the git commit. Checked at the fold by libs-Tools/pdb_match.py. -->
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildProjectDirectory)=VikingOS,$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../libs-Tools'))=libs-Tools,$(NuGetPackageRoot)=nuget/</PathMap>
+    <DebugType>portable</DebugType>
+    <EnableSourceLink>false</EnableSourceLink>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
   </PropertyGroup>
 
   <!-- compat-against/ holds decompiled reference dumps of other mods (read-only research material, see
@@ -31,6 +40,8 @@
   <ItemGroup>
     <Compile Remove="compat-against\**\*.cs" />
     <Compile Remove="HELPER\**\*.cs" />
+    <!-- tools\ holds the test rigs (the offline SlotMap test, the client autotest driver): their own projects, never part of the plugin. -->
+    <Compile Remove="tools\**\*.cs" />
   </ItemGroup>
 
   <!-- The embedded emoji library: the full Twemoji v15.1.0 static set (CC-BY 4.0, 3,838 PNGs at 72px,
@@ -52,6 +63,12 @@
        launch procedure for each. See Layout/ShippedLayout.cs. -->
   <ItemGroup>
     <EmbeddedResource Include="Presets\*.json" />
+  </ItemGroup>
+
+  <!-- 9L (0.11.4): the built-in languages, embedded as VikingOS.Translations.<Language>.json (Localization/VosLocalization.cs).
+       One file per language, Translations\<Language>\vikingos.json; the folder names are Valheim's own language names. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Translations\**\vikingos.json" LogicalName="VikingOS.Translations.$([System.String]::Copy('%(RecursiveDir)').Replace('\','').Replace('/','')).json" />
   </ItemGroup>
 
   <!-- Shared cross-project source lives in libs-Tools and is pulled in by reference, never copied
@@ -189,7 +206,7 @@
        a verdict that cannot be believed is worse than none. MakeDir/Copy run identically on both OSes. -->
   <Target Name="PostBuild" AfterTargets="PostBuildEvent">
     <MakeDir Directories="$(ProjectDir)HexiumDist\plugins" />
-    <Copy SourceFiles="$(TargetDir)$(TargetName).dll" DestinationFiles="$(ProjectDir)HexiumDist\plugins\$(TargetName).dll" />
+    <Copy SourceFiles="$(TargetDir)$(TargetName).dll;$(TargetDir)$(TargetName).pdb" DestinationFolder="$(ProjectDir)HexiumDist\plugins" />
   </Target>
 
 </Project>

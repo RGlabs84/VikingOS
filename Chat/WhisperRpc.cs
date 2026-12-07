@@ -124,9 +124,10 @@ namespace BarrkUI.ChatOverhaul
         // are online. Anything else would make one of those two players unreachable.
         private static void SendToTypedName(string rest)
         {
+            // 9L: every Notice below is composed and shown on THIS machine only, so it is plain VosText.L (never wire text).
             if (string.IsNullOrEmpty(rest))
             {
-                Notice("Usage: /w <player> <message>   ·   /r <message> replies to the last whisper you got.");
+                Notice(VosText.L("vos_chat_whisper_usage"));
                 return;
             }
 
@@ -135,13 +136,13 @@ namespace BarrkUI.ChatOverhaul
                 // The typed name is echoed back rather than a bare "not found": nine times out of ten the
                 // player has mistyped it or the target has logged off, and seeing what we read tells them.
                 string attempted = rest.Split(' ')[0];
-                Notice($"No player called \"{attempted}\" is online. Whisper reaches players on this server only.");
+                Notice(VosText.L("vos_chat_whisper_no_player", attempted));
                 return;
             }
 
             if (string.IsNullOrWhiteSpace(text))
             {
-                Notice($"Say something to {name}.");
+                Notice(VosText.L("vos_chat_whisper_say_something", name));
                 return;
             }
 
@@ -152,13 +153,13 @@ namespace BarrkUI.ChatOverhaul
         {
             if (!CanReply)
             {
-                Notice("Nobody has whispered you yet, so there is nobody to reply to.");
+                Notice(VosText.L("vos_chat_reply_nobody"));
                 return;
             }
 
             if (string.IsNullOrWhiteSpace(text))
             {
-                Notice($"Usage: /r <message>   ·   replies to {_lastFromName}.");
+                Notice(VosText.L("vos_chat_reply_usage", _lastFromName));
                 return;
             }
 
@@ -176,24 +177,26 @@ namespace BarrkUI.ChatOverhaul
 
                 if (targetUid == 0L)
                 {
-                    Notice("That player cannot be reached.");
+                    Notice(VosText.L("vos_chat_whisper_unreachable"));
                     return;
                 }
 
                 string from = Player.m_localPlayer.GetPlayerName();
 
+                // Only the sender's NAME and the message itself travel (no composed English sentence), so a whisper has
+                // no wire text to keep in English: each end writes its own "[you -> name]" / "[name -> you]" tag below.
                 ZRoutedRpc.instance.InvokeRoutedRPC(targetUid, RpcName, from, text);
 
                 // The sender's own copy, echoed locally. The RPC is addressed to ONE peer and does not come
                 // back around, so without this the player would type into what looks like a void.
-                Show($"[you → {targetName}]", text);
+                Show(VosText.L("vos_chat_whisper_tag_out", targetName), text);
 
                 Diagnostics.Trace(() => $"whisper -> {targetName} ({targetUid:x}): {text.Length} chars.");
             }
             catch (Exception ex)
             {
                 Log.LogError($"{nameof(Send)} failed - whisper not sent. Reason: {ex}");
-                Notice("That whisper could not be sent.");
+                Notice(VosText.L("vos_chat_whisper_failed"));
             }
         }
 
@@ -213,7 +216,7 @@ namespace BarrkUI.ChatOverhaul
                 if (string.IsNullOrEmpty(safeText)) return;
 
                 _lastFromId = sender;
-                _lastFromName = string.IsNullOrEmpty(safeName) ? "someone" : safeName;
+                _lastFromName = string.IsNullOrEmpty(safeName) ? VosText.L("vos_chat_someone") : safeName;
 
                 // What actually survived the sanitiser, kept only so vikingos_whispertest can assert on the
                 // received end rather than on what it hoped was received. Costs one reference.
@@ -221,7 +224,7 @@ namespace BarrkUI.ChatOverhaul
                 ForTesting.LastReceivedFrom = sender;
                 ForTesting.ReceivedCount++;
 
-                Show($"[{_lastFromName} → you]", safeText);
+                Show(VosText.L("vos_chat_whisper_tag_in", _lastFromName), safeText);
 
                 Diagnostics.Trace(() => $"whisper <- {_lastFromName} ({sender:x}): {safeText.Length} chars.");
             }

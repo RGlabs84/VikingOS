@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using BepInEx.Configuration;
 using HarmonyLib;
 using TMPro;
@@ -24,15 +25,35 @@ namespace BarrkUI.HallOfArms
     // Hierarchy, and what F10 sees (the walker skips anything whose name starts with "VikingOS"):
     //   root/Hall of Arms                                   the whole panel (movable, scalable)
     //     Hall of Arms - UO Body                            one container per arrangement, so F10 offsets are kept per arrangement
-    //       Socket Helm, Socket Neck, ...                   each socket
+    //       Socket Helm, Socket Neck, ...                   each socket (named by SlotDef.Label, the English identifier, in every language)
     //       Figure, Plaque, Main Hand, Off Hand, Rune Stones, Stats
+    //       VikingOS hall window chrome                     the Close button and the footer: on only while the panel is on its own (P)
     // Positions come from SlotMap once, when the arrangement or the set of slots changes (the container is rebuilt, so the layout
     // engine takes fresh baselines); every frame after that the layout engine owns them like any other element.
+    //
+    // The Compact arrangement is another panel altogether, under its own name, so F10 keeps the two apart:
+    //   root/Hall of Arms Compact                           sockets only, at the bag's cell size, hung on the bag (see CompactSpot)
+    //     Hall of Arms - Compact
+    //       Socket Helm, ..., Rune Stones
+    // It has no fixed size (as wide as its columns), no figure, plaque, hands, stats or title, and its pages open in a box outside it.
     internal static class HallOfArmsPanel
     {
         private const string PanelName = "Hall of Arms";
+        private const string CompactPanelName = "Hall of Arms Compact";
+
+        // What an object is renamed to on its way out, so nothing finds it by its old path in the frame it has left to live. The
+        // layout engine's walker skips every name that starts with "VikingOS".
+        private const string RetiredName = "VikingOS hall (retired)";
 
         private static RectTransform _panel;
+
+        // Which of the two panels _panel is, and, for Compact, the plan (slots, look, the bag's cell size) it was sized and hung for.
+        private static bool _compact;
+        private static string _panelFor;
+
+        // True from Retire until the next Build: the frame in which there is no panel. See Retire.
+        private static bool _between;
+
         private static RectTransform _arrangement;
         private static RectTransform _spare;
         private static Image _bg;
@@ -50,11 +71,23 @@ namespace BarrkUI.HallOfArms
         private static readonly CharacterPreview _camera = new CharacterPreview();
         private static RectTransform _pageHost;
 
-        // For the pages (HallPage): where they open, and the game's font.
-        internal static RectTransform PageHost => _pageHost;
+        // For the pages (HallPage): the game's font, and where a page opens (OpenPageHost, further down).
         internal static TMP_FontAsset Font => _font;
         internal static Material FontMaterial => _fontMaterial;
         internal static bool Leather => Look() == HallLook.Leather;
+
+        // For UI.PanelFrame, which frames the bag and tells the share box where it may dock. Read only: nothing here moves or
+        // builds anything.
+        //   ShownPanel     the panel as it stands inside the inventory right now; null while it is hidden, away, or on its own (P).
+        //   ShownCompact   which of the two panels that is.
+        //   ShownPage      Compact only: the box of an open page, which hangs outside the panel (OpenPageHost); null otherwise.
+        //   BetweenPanels  the one frame in which a panel has been taken away and its replacement is not built yet (Retire).
+        internal static RectTransform ShownPanel =>
+            _panel != null && !_standalone && _panel.gameObject.activeInHierarchy ? _panel : null;
+        internal static bool ShownCompact => _compact;
+        internal static RectTransform ShownPage =>
+            _compact && !_standalone && _pageHost != null && _pageHost.childCount > 0 && _pageHost.gameObject.activeInHierarchy ? _pageHost : null;
+        internal static bool BetweenPanels => _between;
 
         private sealed class Socket
         {
@@ -65,7 +98,8 @@ namespace BarrkUI.HallOfArms
             public Image Outline;
             public Image Glow;
             public Image Icon;        // the item, drawn by us when the panel is on its own (P); the grid's cell draws it in the inventory
-            public float Size;
+            public float Size;        // the width the grid's cell is fitted to; 0 in Compact, where the cell keeps the size it has in the bag
+            public string Hint;       // what goes in the slot, in words: the hover text (SlotHints)
         }
 
         private sealed class Hand
@@ -103,23 +137,58 @@ namespace BarrkUI.HallOfArms
             _moved.Clear();
             _knots.Clear();
             _builtFor = null;
+            _panelFor = null;
+            _plan = null;
+            _underBag = false;
+            _gutterFrames = 0;
+            _between = false;
+            _bagBoxes.Clear();
+            _otherBoxes.Clear();
+            _boxesAt = -1f;
+            _driftFrames = 0;
+            _redocks = 0;
         }
 
         // The grid sizes its scroll content to the whole inventory, rows included; the rows' cells live in our sockets, so the bag's
-        // panel would otherwise scroll into empty space.
+        // panel would otherwise scroll into empty space. Kept up through the one frame between two panels (_between) as well: the
+        // bag's first cell is what the Compact panel is hung level with, and it must not shift for a frame because the panel is away.
         [HarmonyPatch(typeof(InventoryGrid), "UpdateGui")]
         [HarmonyPostfix]
         private static void InventoryGrid_UpdateGui_Postfix(InventoryGrid __instance)
         {
             try
             {
-                if (_panel == null || _standalone || InventoryGui.instance == null || __instance != InventoryGui.instance.m_playerGrid) return;
+                if ((_panel == null && !_between) || _standalone || InventoryGui.instance == null || __instance != InventoryGui.instance.m_playerGrid) return;
                 if (!ArmsEngine.Governs(__instance.GetInventory(), out ArmsEngine.Box box)) return;
                 __instance.m_gridRoot.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, box.BagRows * __instance.m_elementSpace);
+                HintEmptyCells(__instance, box);
             }
             catch (Exception)
             {
                 // cosmetic only
+            }
+        }
+
+        // The hover text of an EMPTY slot: its name and what goes there ("Helm: Your helmet goes here."). The well under each cell has
+        // carried that tooltip since 0.11.0, but the grid's own cell lies over the well and takes the pointer, so nobody ever saw it
+        // (owner, 2026-12-06: "runes are nice and all, but sometimes is hard to figure what should go where"). The words go on the
+        // cell's own tooltip instead. Vanilla blanks an empty cell's tooltip every time it redraws the grid (InventoryGrid.UpdateGui),
+        // so they are put back here, in the postfix of that very call: the cell is never left without them for the pointer to find.
+        // A cell with an item in it keeps the item's own tooltip.
+        private static void HintEmptyCells(InventoryGrid grid, ArmsEngine.Box box)
+        {
+            Inventory inv = grid.GetInventory();
+            if (inv == null || _sockets.Count == 0) return;
+            int width = inv.GetWidth();
+            foreach (Socket s in _sockets.Values)
+            {
+                if (!box.Cells.TryGet(s.Def.Key, out int cell)) continue;
+                Vector2i pos = box.PosOf(cell);
+                if (inv.GetItemAt(pos.x, pos.y) != null) continue;
+                InventoryElement element = grid.GetElement(pos.x, pos.y, width);
+                if (element == null || element.m_tooltip == null) continue;
+                element.m_tooltip.m_topic = s.Def.DisplayLabel;   // the name in the player's language (Label is the English identifier)
+                element.m_tooltip.m_text = s.Hint ?? "";
             }
         }
 
@@ -137,10 +206,21 @@ namespace BarrkUI.HallOfArms
 
                 if (!Wanted)
                 {
+                    _between = false;
                     if (_panel != null && _panel.gameObject.activeSelf) Hide(gui);
                     return;
                 }
-                if (_panel == null) Build(gui);
+
+                // The Compact panel and the figure panel are two objects (another size, another place, another name): one built for
+                // the other kind goes, and the next frame builds the right one.
+                ArmsPreset preset = Configuration.ConfigManager.hallOfArmsArrangement?.Value ?? ArmsPreset.UoBody;
+                if (_panel != null && _compact != (preset == ArmsPreset.Compact))
+                {
+                    Retire(gui);
+                    return;
+                }
+
+                if (_panel == null) Build(gui, preset);
                 if (_panel == null) return;
                 if (!_panel.gameObject.activeSelf) _panel.gameObject.SetActive(true);
 
@@ -148,10 +228,19 @@ namespace BarrkUI.HallOfArms
                 bool alone = HallOfArmsWindow.Open;
                 if (alone != _standalone) SetStandalone(gui, alone);
 
-                if (!alone && !InventoryGui.IsVisible()) return;
+                if (!alone && !InventoryGui.IsVisible())
+                {
+                    _redocks = 0;
+                    return;
+                }
 
-                RebuildIfChanged(gui);
-                if (!alone) AdoptCells(gui, p);
+                if (!RebuildIfChanged(gui, Survey(gui, preset))) return;
+                if (!alone)
+                {
+                    if (_compact && Redock(gui)) return;
+                    KeepBelowDialogs(gui);
+                    AdoptCells(gui, p);
+                }
                 Refresh(gui, p);
             }
             catch (Exception ex)
@@ -162,15 +251,144 @@ namespace BarrkUI.HallOfArms
 
         private static bool _standalone;
 
+        // ---- the window's own chrome (menus schema v2 rule 6) ---------------------------------------------------------------------
+        //
+        // On its own (P) the panel is a window, and a window shows how it closes: a Close button and a one-line footer, in a box that
+        // hangs just under the panel's bottom edge (above its top edge when the screen has no room below). It is a child of the
+        // arrangement container, so it is rebuilt with it (a new look, a new set of slots, a new language) and follows the panel when
+        // the layout engine moves or scales it; it is switched on only while the panel is standalone. It lies outside every box SlotMap
+        // lays out (the panel's size is untouched; the layout test compares exact boxes) and every object in it is named "VikingOS ...",
+        // so the layout engine's walker skips it.
+        private const float ChromeMinW = 190f, ChromeH = 62f, ChromeGap = 6f;
+        private static RectTransform _chrome;
+        private static bool _chromeUp;   // True while it hangs above the panel's top edge instead of below the bottom one.
+
+        // For a test driver: the chrome, while it is on screen (the panel is standalone); null otherwise. Its children are
+        // "VikingOS hall window chrome bg", "VikingOS button hall window close" (with the text "Close") and "VikingOS hall window footer".
+        internal static RectTransform WindowChrome => _chrome != null && _chrome.gameObject.activeInHierarchy ? _chrome : null;
+
+        private static void BuildWindowChrome(RectTransform host)
+        {
+            bool leather = Look() == HallLook.Leather;
+            float w = Mathf.Max(ChromeMinW, _panel.sizeDelta.x);
+
+            _chrome = NewRect("VikingOS hall window chrome", host);
+            _chrome.anchorMin = _chrome.anchorMax = new Vector2(0.5f, 0f);
+            _chrome.pivot = new Vector2(0.5f, 1f);
+            _chrome.anchoredPosition = new Vector2(0f, -ChromeGap);
+            _chrome.sizeDelta = new Vector2(w, ChromeH);
+            _chromeUp = false;
+
+            Image bg = NewImage("VikingOS hall window chrome bg", _chrome, leather ? null : NorseArt.Slim(), true);
+            bg.type = Image.Type.Sliced;
+            Stretch(bg.rectTransform);
+            if (leather) bg.color = new Color(0.91f, 0.85f, 0.7f, 0.97f);
+
+            // The same stone buttons the pages use; the word sizes itself down to its button in a longer language.
+            Button close = HallPage.Button(_chrome, (w - 88f) / 2f, 8f, 88f, 24f, VosText.L("vos_ui_close"), HallOfArmsWindow.Close, "hall window close");
+            Tooltip(close.gameObject, VosText.L("vos_ui_close"), VosText.L("vos_ui_close_tip"));
+
+            TextMeshProUGUI footer = HallPage.Text(_chrome, 8f, 38f, w - 16f, 18f, 12f, TextAlignmentOptions.Center, HallPage.Ink(false),
+                VosText.L("vos_hall_footer", HallOfArmsWindow.KeyName()));
+            footer.gameObject.name = "VikingOS hall window footer";
+            HallPage.Fit(footer, wrap: true);
+
+            _chrome.gameObject.SetActive(_standalone);
+        }
+
+        // Below the panel's bottom edge, or above its top edge when the screen ends first. Looked at every frame the panel is
+        // standalone (it may have been moved), and the box is only touched when the side changes.
+        private static void PlaceChrome()
+        {
+            if (_chrome == null || _panel == null || !(_panel.parent is RectTransform parent)) return;
+            Rect screen = parent.rect, box = RectIn(parent, _panel);
+            float need = (ChromeGap + ChromeH) * Mathf.Max(0.01f, Mathf.Abs(_panel.localScale.x));
+            bool below = box.yMin - need >= screen.yMin + ScreenMargin;
+            bool above = box.yMax + need <= screen.yMax - ScreenMargin;
+            bool up = !below && above;
+            if (up == _chromeUp) return;
+
+            _chromeUp = up;
+            _chrome.anchorMin = _chrome.anchorMax = new Vector2(0.5f, up ? 1f : 0f);
+            _chrome.pivot = new Vector2(0.5f, up ? 0f : 1f);
+            _chrome.anchoredPosition = new Vector2(0f, up ? ChromeGap : -ChromeGap);
+        }
+
+        // The dialogs that open over the inventory (Skills, Trophies, Achievements, the Compendium, item variants, the split box) are
+        // children of the same inventory root as this panel, each with its own full-screen darkening layer. The panel is built long
+        // after them, so as the LAST child it was drawn on top of every one: the Hall of Arms stayed lit over an open Skills page, as
+        // if the inventory were stuck open (0.11.3 report). It now sits just under the first of them in the draw order, which is
+        // still above the bag, the chest, the info and the crafting panels. Looked at every frame (a handful of index reads): Unity
+        // gives no event for a sibling being added, and another mod may hang a dialog of its own here later.
+        private static void KeepBelowDialogs(InventoryGui gui)
+        {
+            Transform root = gui.m_inventoryRoot;
+            if (root == null || _panel == null || _panel.parent != root) return;
+
+            int first = int.MaxValue;
+            Under(root, gui.m_skillsDialog, ref first);
+            Under(root, gui.m_textsDialog, ref first);
+            Under(root, gui.m_variantDialog, ref first);
+            Under(root, gui.m_splitDialog, ref first);
+            Under(root, gui.m_achievementsPanel, ref first);
+            Under(root, gui.m_trophiesPanel != null ? gui.m_trophiesPanel.transform : null, ref first);
+
+            // A Compact panel with a gutter (see MeasureGutter) reaches back over the bag's wood, and the bag's roundels stand on its
+            // oak: the roundels are children of the bag, so the panel is drawn BEFORE the bag (just under it, and above everything
+            // that is before it today: the full-screen backdrop, the drop button), and the bag, roundels and all, is drawn over the
+            // gutter. Nothing of the bag lies over the columns (they start right of the roundels), and the panels after the bag
+            // (chest, info, crafting) are the ones CompactSpot keeps clear of the columns. The rule only ever moves the panel DOWN,
+            // like the dialogs' rule below (the lower of the two wins), so the two cannot fight; it moves it back to the top only
+            // when it stops applying (_underBag): while a page is open, because the page hangs outside the panel and, from under the
+            // bag, would be drawn beneath the crafting and info panels it may lie over; and in the window (P).
+            int bag = BranchIndex(root, gui.m_player);
+            bool pageOpen = _pageHost != null && _pageHost.childCount > 0;
+            bool underBag = _compact && !_standalone && _plan != null && _plan.Map.Gutter > 0f && bag >= 0 && !pageOpen;
+            if (!underBag && _underBag)
+            {
+                _underBag = false;
+                _panel.SetAsLastSibling();
+            }
+            if (underBag)
+            {
+                _underBag = true;
+                first = Mathf.Min(first, bag);
+            }
+
+            if (first != int.MaxValue && _panel.GetSiblingIndex() > first) _panel.SetSiblingIndex(first);
+        }
+
+        // Whether the panel sits under the bag in the draw order (KeepBelowDialogs).
+        private static bool _underBag;
+
+        // The index, among root's children, of the child that holds this rect; -1 when it is not under root (or is the panel).
+        private static int BranchIndex(Transform root, Component member)
+        {
+            Transform t = member != null ? member.transform : null;
+            while (t != null && t.parent != root) t = t.parent;
+            return t == null || t == _panel ? -1 : t.GetSiblingIndex();
+        }
+
+        // The index, among root's children, of the child that holds this dialog (the dialog itself when it hangs directly off root).
+        private static void Under(Transform root, Component dialog, ref int first)
+        {
+            Transform t = dialog != null ? dialog.transform : null;
+            while (t != null && t.parent != root) t = t.parent;
+            if (t == null || t == _panel) return;
+            first = Mathf.Min(first, t.GetSiblingIndex());
+        }
+
         // On its own (P): lifted onto the window's canvas, the grid's cells handed back, our own icons on. Back in the inventory: the
         // reverse. The panel keeps its anchored position, so it opens where the player put it.
         private static void SetStandalone(InventoryGui gui, bool alone)
         {
             _standalone = alone;
+            _underBag = false;   // a new parent: the order among the inventory's children no longer applies
             ReturnCells(gui);
             Transform parent = alone ? HallOfArmsWindow.CanvasTransform : gui.m_inventoryRoot;
             if (parent != null && _panel.parent != parent) _panel.SetParent(parent, false);
             foreach (Socket s in _sockets.Values) if (s.Icon != null) s.Icon.enabled = false;
+            if (_chrome != null) _chrome.gameObject.SetActive(alone);   // the Close button and the footer: only while the panel is a window
         }
 
         private static void Hide(InventoryGui gui)
@@ -179,68 +397,85 @@ namespace BarrkUI.HallOfArms
             _panel.gameObject.SetActive(false);
         }
 
-        // ---- building --------------------------------------------------------------------------------------------------------------
-
-        private static void Build(InventoryGui gui)
+        // Takes the whole panel away; the next frame builds it again (LateUpdate: no panel, so Build). A full frame apart on purpose.
+        // The layout engine (F10) keys an element by its path and keeps the position it measured for the object it last found there
+        // (its baseline); it measures afresh only once it has seen the path EMPTY, or found a different object there and watched it
+        // hold still for a few frames. And in those few frames it still writes "old baseline + the player's offset" to whatever the
+        // path resolves to. A new panel put at the same path in the same frame would therefore be moved to the old panel's place plus
+        // the offset, be measured THERE, and then get the offset a second time. With the path empty for one engine pass (the engine
+        // runs before this class each frame) the old measurement is dropped, the new panel is measured where Build put it, and the
+        // player's saved offset is applied to that once. Only a panel or a socket moved in F10 is affected, but it must not jump.
+        private static void Retire(InventoryGui gui)
         {
-            Transform root = gui.m_inventoryRoot;
-            if (root == null) return;
-            Transform existing = root.Find(PanelName);
-            if (existing != null) UnityEngine.Object.Destroy(existing.gameObject);
-
-            if (gui.m_containerName != null)
+            ReturnCells(gui);
+            HallPage.Close();
+            if (_panel != null)
             {
-                _font = gui.m_containerName.font;
-                _fontMaterial = gui.m_containerName.fontSharedMaterial;
+                _panel.name = RetiredName;
+                UnityEngine.Object.Destroy(_panel.gameObject);
             }
-
-            _panel = NewRect(PanelName, root);
-            _panel.anchorMin = _panel.anchorMax = new Vector2(1f, 0.5f);
-            _panel.pivot = new Vector2(1f, 0.5f);
-            _panel.anchoredPosition = new Vector2(-30f, 20f);
-            _panel.sizeDelta = new Vector2(SlotMap.Width, SlotMap.Height);
-            float scale = Configuration.ConfigManager.hallOfArmsScale?.Value ?? 0.85f;
-            _panel.localScale = new Vector3(scale, scale, 1f);
-            PlaceClear(gui, root as RectTransform, scale);
-
-            // The background catches clicks, so an item released over the panel is never dropped into the world (vanilla drops on the
-            // invisible full-screen button behind the panels).
-            _bg = NewImage("VikingOS hall background", _panel, null, true);
-            Stretch(_bg.rectTransform);
-            _bg.type = Image.Type.Sliced;
-
+            _panel = null;
+            _arrangement = null;
+            _spare = null;
+            _bg = null;
+            _pageHost = null;
+            _title = null;
+            _titleRunes = null;
+            _sockets.Clear();
             _knots.Clear();
-            for (int i = 0; i < 4; i++)
-            {
-                // Corner knots, mirrored into each corner around their own centre.
-                Image k = NewImage("VikingOS hall knot", _panel, NorseArt.Knot(), false);
-                RectTransform rt = k.rectTransform;
-                rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
-                rt.pivot = new Vector2(0.5f, 0.5f);
-                rt.sizeDelta = new Vector2(48f, 48f);
-                rt.anchoredPosition = new Vector2(i % 2 == 0 ? 32f : SlotMap.Width - 32f, -(i < 2 ? 32f : SlotMap.Height - 32f));
-                rt.localScale = new Vector3(i % 2 == 0 ? 1f : -1f, i < 2 ? 1f : -1f, 1f);
-                _knots.Add(k);
-            }
+            _builtFor = null;
+            _panelFor = null;
+            _underBag = false;
+            _driftFrames = 0;
+            _standalone = false;   // the new panel is built inside the inventory; LateUpdate lifts it out again if P is still open
+            _between = true;
+        }
 
-            _title = NewText("VikingOS hall title", _panel, 22f, TextAlignmentOptions.Center, NorseArt.Gold);
-            Place(_title.rectTransform, 60f, 14f, SlotMap.Width - 120f, 28f);
-            _title.characterSpacing = 8f;
-            _titleRunes = NewImage("VikingOS hall title runes", _panel, NorseArt.RuneLine(RuneStrokes.Title, 40, NorseArt.RuneRed), false);
-            _titleRunes.preserveAspect = true;
-            Place(_titleRunes.rectTransform, SlotMap.Width / 2f - 110f, 40f, 220f, 18f);
-
-            _spare = NewRect("VikingOS hall spare cells", _panel);
-            _spare.gameObject.SetActive(false);
-
-            ApplyLook();
+        // The same for the arrangement container alone (the figure panel itself stays): its sockets come back under the same paths,
+        // so they too are built a frame after the old ones left.
+        private static void RetireArrangement(InventoryGui gui)
+        {
+            ReturnCells(gui);
+            HallPage.Close();
+            _arrangement.name = RetiredName;
+            UnityEngine.Object.Destroy(_arrangement.gameObject);
+            _arrangement = null;
+            _pageHost = null;
+            _sockets.Clear();
             _builtFor = null;
         }
 
-        // The arrangement container and everything in it, for the current preset and slots.
-        private static void RebuildIfChanged(InventoryGui gui)
+        // ---- building --------------------------------------------------------------------------------------------------------------
+
+        // What the panel is to show, worked out from the settings, the slots and (for Compact) the bag's cells. The layout itself is
+        // only computed when one of those changes.
+        private sealed class Plan
         {
-            ArmsPreset preset = Configuration.ConfigManager.hallOfArmsArrangement?.Value ?? ArmsPreset.UoBody;
+            public ArmsPreset Preset;
+            public List<SlotDef> Defs;
+            public SlotMap.Result Map;
+            public string Signature;
+            public string BaseSignature;   // the signature without the gutter: what the gutter is measured against
+            public float Gutter;           // Compact only, a whole number of units (see MeasureGutter)
+        }
+
+        private static Plan _plan;
+
+        // The gutter wanted but not yet in the plan, and for how many frames in a row it has been wanted (Survey).
+        private static float _gutterSeen;
+        private static int _gutterFrames;
+
+        // For a test driver: the empty oak the shown Compact panel has to the left of its sockets (0 when there is none), and
+        // whether it is drawn under the bag (see KeepBelowDialogs).
+        internal static float Gutter => _compact && _plan != null ? _plan.Map.Gutter : 0f;
+        internal static bool UnderBag => _underBag;
+
+        // Survey is asked every frame the inventory is open. settle is true when a panel is about to be built from the answer, which
+        // takes the measured gutter at once; otherwise a gutter that differs from the plan's must hold for DriftFrames frames in a row
+        // before the plan changes (the inventory slides open, an F10 drag of the bag passes through every place), so one change is
+        // one rebuild and a gutter that jitters never rebuilds at all.
+        private static Plan Survey(InventoryGui gui, ArmsPreset preset, bool settle = false)
+        {
             ArmsEngine.Box box = ArmsEngine.PlayerBox;
 
             var slots = new List<SlotMap.SlotIn>();
@@ -251,64 +486,247 @@ namespace BarrkUI.HallOfArms
                 slots.Add(new SlotMap.SlotIn(def.Key, def.Anatomy, def.Kind));
                 defs.Add(def);
             }
-            string signature = preset + "|" + string.Join(",", slots.ConvertAll(s => s.Key)) + "|" + ApplyLookKey();
-            if (signature == _builtFor && _arrangement != null) return;
+            // The language is part of the signature (9L): the panel's words are built once (the labels, the hover texts, the rune
+            // stones, the window's footer), so a language change is a new plan and the panel is rebuilt once, the way a new look is.
+            string signature = preset + "|" + string.Join(",", slots.ConvertAll(s => s.Key)) + "|" + ApplyLookKey() + "|" + VosText.Language;
 
-            ReturnCells(gui);
-            if (_arrangement != null) UnityEngine.Object.Destroy(_arrangement.gameObject);
+            // Compact is cut to the bag's own cells: the distance from one to the next, and the width of one.
+            float pitch = SlotMap.BagPitch, cell = SlotMap.BagCell;
+            if (preset == ArmsPreset.Compact)
+            {
+                BagCells(gui, out pitch, out cell);
+                signature += "|" + pitch.ToString("0.##", CultureInfo.InvariantCulture) + "/" + cell.ToString("0.##", CultureInfo.InvariantCulture);
+            }
+
+            // Compact's left gutter, measured against the bag. The panel's height, its first row and its width without the gutter do
+            // not depend on it, so the plan already built answers for them, and a layout with no gutter is made only when there is none.
+            string baseSignature = signature;
+            float gutter = 0f;
+            if (preset == ArmsPreset.Compact)
+            {
+                bool known = _plan != null && _plan.BaseSignature == baseSignature;
+                if (known && _standalone)
+                {
+                    gutter = _plan.Gutter;   // the window (P) has no bag: the panel keeps the shape it was built with
+                }
+                else
+                {
+                    SlotMap.Result bare = known ? _plan.Map : SlotMap.Layout(preset, slots, pitch, cell);
+                    gutter = MeasureGutter(gui, gui.m_inventoryRoot as RectTransform, bare.CellTop, bare.PanelH, bare.PanelW - bare.Gutter);
+                    if (known && !settle && gutter != _plan.Gutter)
+                    {
+                        if (gutter == _gutterSeen) _gutterFrames++;
+                        else
+                        {
+                            _gutterSeen = gutter;
+                            _gutterFrames = 1;
+                        }
+                        if (_gutterFrames < DriftFrames) gutter = _plan.Gutter;
+                    }
+                    else _gutterFrames = 0;
+                }
+                signature += "|g" + gutter.ToString("0", CultureInfo.InvariantCulture);
+            }
+
+            if (_plan == null || _plan.Signature != signature)
+            {
+                _gutterFrames = 0;
+                _plan = new Plan { Preset = preset, Signature = signature, BaseSignature = baseSignature, Gutter = gutter, Map = SlotMap.Layout(preset, slots, pitch, cell, gutter) };
+            }
+            _plan.Defs = defs;   // a slot registered again under the same key is a new object with the same place
+            return _plan;
+        }
+
+        // The bag grid's own measures, in its own units: the panel is built at scale 1 beside it, so they are the panel's units too.
+        private static void BagCells(InventoryGui gui, out float pitch, out float cell)
+        {
+            pitch = SlotMap.BagPitch;
+            cell = SlotMap.BagCell;
+            InventoryGrid grid = gui.m_playerGrid;
+            if (grid == null) return;
+            if (grid.m_elementSpace > 1f) pitch = grid.m_elementSpace;
+            RectTransform prefab = grid.m_elementPrefab != null ? grid.m_elementPrefab.transform as RectTransform : null;
+            float width = prefab != null ? prefab.rect.width * Mathf.Abs(prefab.localScale.x) : 0f;
+            cell = width > 1f && width <= pitch ? width : pitch * SlotMap.BagCell / SlotMap.BagPitch;
+        }
+
+        private static void Build(InventoryGui gui, ArmsPreset preset)
+        {
+            Transform root = gui.m_inventoryRoot;
+            if (root == null) return;
+            Sweep(root, PanelName);
+            Sweep(root, CompactPanelName);
+
+            if (gui.m_containerName != null)
+            {
+                _font = gui.m_containerName.font;
+                _fontMaterial = gui.m_containerName.fontSharedMaterial;
+            }
+
+            _compact = preset == ArmsPreset.Compact;
+            _between = false;
+
+            // The size and the default spot, set here, before the layout engine first sees the panel: F10 moves are offsets from this.
+            Vector2 size;
+            Placement spot;
+            if (_compact)
+            {
+                // As wide as its columns, at the bag's own scale ("Panel Scale" is for the figure arrangements), hung on the bag.
+                Plan plan = Survey(gui, preset, settle: true);
+                size =new Vector2(plan.Map.PanelW, plan.Map.PanelH);
+                spot = CompactSpot(gui, root as RectTransform, plan.Map, out _);
+                _panelFor = plan.Signature;
+            }
+            else
+            {
+                size = new Vector2(SlotMap.Width, SlotMap.Height);
+                spot = ClearSpot(gui, root as RectTransform, Configuration.ConfigManager.hallOfArmsScale?.Value ?? 0.85f, size.x, size.y);
+                _panelFor = null;
+            }
+
+            _underBag = false;   // a new panel is the last child; KeepBelowDialogs puts it under the bag
+            _panel = NewRect(_compact ? CompactPanelName : PanelName, root);
+            _panel.anchorMin = _panel.anchorMax = spot.Anchor;
+            _panel.pivot = spot.Pivot;
+            _panel.sizeDelta = size;
+            _panel.anchoredPosition = spot.Position;
+            _panel.localScale = new Vector3(spot.Scale, spot.Scale, 1f);
+            _placed = spot;
+            _driftFrames = 0;
+
+            // The background catches clicks, so an item released over the panel is never dropped into the world (vanilla drops on the
+            // invisible full-screen button behind the panels).
+            _bg = NewImage("VikingOS hall background", _panel, null, true);
+            Stretch(_bg.rectTransform);
+            _bg.type = Image.Type.Sliced;
+
+            _knots.Clear();
+            if (!_compact)
+            {
+                for (int i = 0; i < 4; i++)
+                {
+                    // Corner knots, mirrored into each corner around their own centre.
+                    Image k = NewImage("VikingOS hall knot", _panel, NorseArt.Knot(), false);
+                    RectTransform rt = k.rectTransform;
+                    rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
+                    rt.pivot = new Vector2(0.5f, 0.5f);
+                    rt.sizeDelta = new Vector2(48f, 48f);
+                    rt.anchoredPosition = new Vector2(i % 2 == 0 ? 32f : SlotMap.Width - 32f, -(i < 2 ? 32f : SlotMap.Height - 32f));
+                    rt.localScale = new Vector3(i % 2 == 0 ? 1f : -1f, i < 2 ? 1f : -1f, 1f);
+                    _knots.Add(k);
+                }
+
+                _title = NewText("VikingOS hall title", _panel, 22f, TextAlignmentOptions.Center, NorseArt.Gold);
+                Place(_title.rectTransform, 60f, 14f, SlotMap.Width - 120f, 28f);
+                _title.characterSpacing = 8f;
+                _titleRunes = NewImage("VikingOS hall title runes", _panel, NorseArt.RuneLine(RuneStrokes.Title, 40, NorseArt.RuneRed), false);
+                _titleRunes.preserveAspect = true;
+                Place(_titleRunes.rectTransform, SlotMap.Width / 2f - 110f, 40f, 220f, 18f);
+            }
+
+            _spare = NewRect("VikingOS hall spare cells", _panel);
+            _spare.gameObject.SetActive(false);
+
+            ApplyLook();
+            _builtFor = null;
+        }
+
+        // A panel of ours left under the inventory by an earlier build (a plugin reload): gone before a new one takes its name.
+        private static void Sweep(Transform root, string name)
+        {
+            Transform existing = root.Find(name);
+            if (existing == null) return;
+            existing.name = RetiredName;
+            UnityEngine.Object.Destroy(existing.gameObject);
+        }
+
+        // The arrangement container and everything in it, for the current plan. False when there is nothing to draw this frame:
+        // what was there has just been taken away, and its replacement is built on the next frame (see Retire).
+        private static bool RebuildIfChanged(InventoryGui gui, Plan plan)
+        {
+            if (plan.Signature == _builtFor && _arrangement != null) return true;
+
+            // In Compact the panel's own size and place come from the plan (how many columns, how big a cell), so a new plan is a new
+            // panel. A figure panel stays, and only what is on it is replaced.
+            if (_compact && plan.Signature != _panelFor)
+            {
+                Retire(gui);
+                return false;
+            }
+            if (_arrangement != null)
+            {
+                RetireArrangement(gui);
+                return false;
+            }
+
             _sockets.Clear();
             ApplyLook();
 
-            SlotMap.Result map = SlotMap.Layout(preset, slots);
+            ArmsPreset preset = plan.Preset;
+            SlotMap.Result map = plan.Map;
             _arrangement = NewRect($"{PanelName} - {PresetName(preset)}", _panel);
             Stretch(_arrangement);
+            BuildWindowChrome(_arrangement);   // first in the container, so a page (the last child) is drawn over it
 
-            foreach (SlotDef def in defs)
+            foreach (SlotDef def in plan.Defs)
             {
                 if (!map.Sockets.TryGetValue(def.Key, out SlotMap.Box b)) continue;
-                _sockets[def.Key] = NewSocket(def, b);
+                _sockets[def.Key] = NewSocket(def, b, !map.Figure);
             }
-            int unplaced = defs.Count - _sockets.Count;
+            int unplaced = plan.Defs.Count - _sockets.Count;
             if (unplaced != _unplacedLogged)
             {
                 _unplacedLogged = unplaced;
-                if (unplaced > 0) Log.LogWarning($"Hall of Arms: {unplaced} slot(s) have no room on the {PresetName(preset)} panel; their items stay safe in their cells but have no socket. Try the Grid arrangement.");
+                if (unplaced > 0) Log.LogWarning($"Hall of Arms: {unplaced} slot(s) have no room on the {PresetName(preset)} panel; their items stay safe in their cells but have no socket. Try the Compact arrangement, which has a socket for every slot.");
             }
             foreach (string problem in SlotMap.Problems(map)) Log.LogWarning("Hall of Arms layout: " + problem);
 
             HallPage.Close();
-            BuildFigure(map.Doll);
-            _pageHost = NewRect("VikingOS page host", _arrangement);
-            Place(_pageHost, map.Doll.X - 6f, map.Doll.Y - 4f, map.Doll.W + 12f, map.Doll.H + 8f);
-            BuildPlaque(map.Plaque);
-            _main = BuildHand("Main Hand", map.MainHand, 'ᛏ', left: false);
-            _off = BuildHand("Off Hand", map.OffHand, 'ᛉ', left: true);
-            BuildRunes(map.Runes);
+            if (map.Figure)
+            {
+                BuildFigure(map.Doll);
+                _pageHost = NewRect("VikingOS page host", _arrangement);
+                Place(_pageHost, map.Doll.X - 6f, map.Doll.Y - 4f, map.Doll.W + 12f, map.Doll.H + 8f);
+                BuildPlaque(map.Plaque);
+                _main = BuildHand("Main Hand", map.MainHand, 'ᛏ', left: false);
+                _off = BuildHand("Off Hand", map.OffHand, 'ᛉ', left: true);
+                BuildRunes(map.Runes, row: false);
 
-            _stats = NewText("Stats", _arrangement, 15f, TextAlignmentOptions.TopRight, NorseArt.Bone);
-            if (map.Stats.W > 0f) Place(_stats.rectTransform, map.Stats.X, map.Stats.Y, map.Stats.W, map.Stats.H);
-            else _stats.gameObject.SetActive(false);
+                _stats = NewText("Stats", _arrangement, 15f, TextAlignmentOptions.TopRight, NorseArt.Bone);
+                if (map.Stats.W > 0f) Place(_stats.rectTransform, map.Stats.X, map.Stats.Y, map.Stats.W, map.Stats.H);
+                else _stats.gameObject.SetActive(false);
 
-            _satchelLabel = NewText("VikingOS hall satchel label", _arrangement, 13f, TextAlignmentOptions.Left, NorseArt.Bone * 0.8f);
-            _satchelLabel.text = "SATCHEL";
-            _satchelLabel.characterSpacing = 6f;
-            Place(_satchelLabel.rectTransform, 22f, Math.Max(0f, map.SatchelLabelY - 8f), 76f, 18f);
-            _satchelLabel.gameObject.SetActive(map.SatchelLabelY >= 0f);
-            _pouchLabel = NewText("VikingOS hall pouch label", _arrangement, 13f, TextAlignmentOptions.Left, NorseArt.Bone * 0.8f);
-            _pouchLabel.text = "POUCH";
-            _pouchLabel.characterSpacing = 6f;
-            Place(_pouchLabel.rectTransform, 22f, map.PouchLabelY - 8f, 76f, 18f);
+                _satchelLabel = NewText("VikingOS hall satchel label", _arrangement, 13f, TextAlignmentOptions.Left, NorseArt.Bone * 0.8f);
+                _satchelLabel.text = VosText.L("vos_hall_satchel");
+                _satchelLabel.characterSpacing = 6f;
+                Place(_satchelLabel.rectTransform, 22f, Math.Max(0f, map.SatchelLabelY - 8f), 76f, 18f);
+                _satchelLabel.gameObject.SetActive(map.SatchelLabelY >= 0f);
+                _pouchLabel = NewText("VikingOS hall pouch label", _arrangement, 13f, TextAlignmentOptions.Left, NorseArt.Bone * 0.8f);
+                _pouchLabel.text = VosText.L("vos_hall_pouch");
+                _pouchLabel.characterSpacing = 6f;
+                Place(_pouchLabel.rectTransform, 22f, map.PouchLabelY - 8f, 76f, 18f);
+            }
+            else
+            {
+                // Compact: the sockets and one row of small rune stones. A page has no figure to open over, so its box hangs outside
+                // the panel; OpenPageHost picks the side each time a page opens (the panel may have been moved since).
+                BuildRunes(map.Runes, row: true);
+                _pageHost = NewRect("VikingOS page host", _arrangement);
+                Place(_pageHost, map.PanelW + FlyoutGap, 0f, SlotMap.PageW, SlotMap.PageH);
+            }
 
-            _builtFor = signature;
+            _builtFor = plan.Signature;
             Outlines.Clear();
 
             // New objects for F10: the layout engine walks again next frame (saved positions are kept, keyed by path).
             Layout.LayoutEngine.RediscoverSoon();
+            return true;
         }
 
-        private static Socket NewSocket(SlotDef def, SlotMap.Box b)
+        private static Socket NewSocket(SlotDef def, SlotMap.Box b, bool compact)
         {
-            var s = new Socket { Def = def, Size = b.W };
+            var s = new Socket { Def = def, Size = compact ? 0f : b.W };
+            s.Hint = SlotHints.For(def, def.Kind == SlotKind.Quick ? QuickKeyLabel(def) : null);
             s.Root = NewRect("Socket " + def.Label, _arrangement);
             Place(s.Root, b.X, b.Y, b.W, b.H);
             s.Group = s.Root.gameObject.AddComponent<CanvasGroup>();
@@ -339,9 +757,12 @@ namespace BarrkUI.HallOfArms
             }
             if (def.Kind == SlotKind.Quick)
             {
-                TextMeshProUGUI key = NewText("VikingOS key", s.Root, 12f, TextAlignmentOptions.BottomRight, NorseArt.Gold);
+                // Its key. In Compact it goes where the bag writes its own hotbar numbers, the top-left corner (a quick slot has no
+                // rune there), clear of the stack count the full-size cell shows along its bottom edge.
+                TextMeshProUGUI key = NewText("VikingOS key", s.Root, 12f, compact ? TextAlignmentOptions.TopLeft : TextAlignmentOptions.BottomRight, NorseArt.Gold);
                 key.text = QuickKeyLabel(def);
-                Place(key.rectTransform, 2f, b.H - 16f, b.W - 4f, 14f);
+                if (compact) Place(key.rectTransform, 5f, 3f, b.W - 10f, 14f);
+                else Place(key.rectTransform, 2f, b.H - 16f, b.W - 4f, 14f);
             }
 
             s.Glow = NewImage("VikingOS glow", s.Root, NorseArt.Glow(), false);
@@ -351,7 +772,7 @@ namespace BarrkUI.HallOfArms
             s.Glow.enabled = false;
 
             // Hover tells what the slot is (and whose).
-            Tooltip(well.gameObject, def.Label, def.Owner != null ? "Slot from " + def.Owner : "");
+            Tooltip(well.gameObject, def.DisplayLabel, s.Hint);   // the object above is named by Label (English); the heading is read by a player
             return s;
         }
 
@@ -418,37 +839,48 @@ namespace BarrkUI.HallOfArms
             h.Glow.enabled = false;
             HandHandler handler = well.gameObject.AddComponent<HandHandler>();
             handler.Left = left;
-            Tooltip(well.gameObject, left ? "Off hand" : "Main hand", "What you hold. Weapons stay in your bag, as always; click to put away, or drop one here to take it up.");
+            Tooltip(well.gameObject, VosText.L(left ? "vos_hall_hand_off" : "vos_hall_hand_main"), VosText.L("vos_hall_hand_tip"));
             return h;
         }
 
-        private static void BuildRunes(SlotMap.Box b)
+        // The five rune stones: a column of full stones beside the figure, or (Compact) one row of small ones, glyph only, centred
+        // in the box and narrowed when the panel is a single column wide.
+        private static void BuildRunes(SlotMap.Box b, bool row)
         {
             RectTransform column = NewRect("Rune Stones", _arrangement);
             Place(column, b.X, b.Y, b.W, b.H);
-            (char rune, string key, string label, RuneAction action)[] stones =
+            const float gap = 4f;
+            float w = row ? Mathf.Min(26f, (b.W - 4f * gap) / 5f) : 40f, h = row ? b.H : 48f;
+            float glyphSize = row ? Mathf.Min(18f, w - 4f) : 24f;
+            float first = row ? (b.W - (5f * w + 4f * gap)) / 2f : 0f;
+            // name is the English name the object is called by (never translated); what a player reads comes from RuneActions (9L).
+            (char rune, string name, RuneAction action)[] stones =
             {
-                ('ᛚ', "J", "Journal", RuneAction.Journal),
-                ('ᚲ', "K", "Skills", RuneAction.Skills),
-                ('ᛊ', "S", "Stats", RuneAction.Stats),
-                ('ᚹ', "W", "Wardrobe", RuneAction.Wardrobe),
-                ('ᛚ', "L", "Loadouts", RuneAction.Loadouts)
+                ('ᛚ', "Journal", RuneAction.Journal),
+                ('ᚲ', "Skills", RuneAction.Skills),
+                ('ᛊ', "Stats", RuneAction.Stats),
+                ('ᚹ', "Wardrobe", RuneAction.Wardrobe),
+                ('ᛚ', "Loadouts", RuneAction.Loadouts)
             };
             for (int i = 0; i < stones.Length; i++)
             {
-                var (rune, key, label, action) = stones[i];
-                Image stone = NewImage("VikingOS rune stone " + label, column, NorseArt.ButtonStone(), true);
-                Place(stone.rectTransform, 0f, i * 54f, 40f, 48f);
+                var (rune, name, action) = stones[i];
+                Image stone = NewImage("VikingOS rune stone " + name, column, NorseArt.ButtonStone(), true);
+                if (row) Place(stone.rectTransform, first + i * (w + gap), 0f, w, h);
+                else Place(stone.rectTransform, 0f, i * 54f, w, h);
                 Image glyph = NewImage("VikingOS glyph", stone.rectTransform, NorseArt.Rune(rune, 32), false);
-                Place(glyph.rectTransform, 8f, 10f, 24f, 24f);
-                TextMeshProUGUI k = NewText("VikingOS key", stone.rectTransform, 10f, TextAlignmentOptions.Bottom, NorseArt.StoneInk);
-                k.text = key;
-                Place(k.rectTransform, 0f, 34f, 40f, 12f);
+                Place(glyph.rectTransform, (w - glyphSize) / 2f, row ? (h - glyphSize) / 2f + 2f : 10f, glyphSize, glyphSize);
+                if (!row)
+                {
+                    TextMeshProUGUI k = NewText("VikingOS key", stone.rectTransform, 10f, TextAlignmentOptions.Bottom, NorseArt.StoneInk);
+                    k.text = RuneActions.KeyLetter(action);
+                    Place(k.rectTransform, 0f, 34f, 40f, 12f);
+                }
                 Button button = stone.gameObject.AddComponent<Button>();
                 button.targetGraphic = stone;
                 RuneAction captured = action;
                 button.onClick.AddListener(() => RuneActions.Run(captured));
-                Tooltip(stone.gameObject, label, RuneActions.Describe(action));
+                Tooltip(stone.gameObject, RuneActions.Label(action), RuneActions.Describe(action));
             }
         }
 
@@ -485,9 +917,12 @@ namespace BarrkUI.HallOfArms
             rt.SetParent(holder, false);
             rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
             rt.anchoredPosition = Vector2.zero;
+
+            // Fitted to a figure arrangement's socket, a little inside its rim. With no size to fit (a Compact socket, which is cut
+            // to the bag's cells, or the spare holder) the cell keeps the scale it has in the bag: the item is drawn as large as there.
             float native = Mathf.Max(1f, rt.rect.width);
-            float k = size > 0f ? size / native * 0.94f : 1f;
-            rt.localScale = new Vector3(k, k, 1f);
+            float k = size / native * 0.94f;
+            rt.localScale = size > 0f ? new Vector3(k, k, 1f) : _moved[element].Scale;
         }
 
         private static void ReturnCells(InventoryGui gui)
@@ -551,13 +986,23 @@ namespace BarrkUI.HallOfArms
                 }
             }
 
+            if (!_compact) RefreshFigure(p, inv, dragging, glowOn, anyFits);
+
+            if (_standalone) PlaceChrome();
+            HallPage.Refresh();
+            _pageHost.SetAsLastSibling();
+        }
+
+        // The figure arrangements' own pieces: the doorway and its glow, the hands, the plaque, the title, the stats strip.
+        private static void RefreshFigure(Player p, Inventory inv, ItemDrop.ItemData dragging, bool glowOn, bool anyFits)
+        {
             bool wieldable = dragging != null && dragging.IsEquipable() && SlotRegistry.HomeOf(dragging) == null && dragging.m_shared.m_itemType != ItemDrop.ItemData.ItemType.Ammo;
             _dollGlow.enabled = dragging != null && glowOn && (anyFits || wieldable);
             RefreshHand(_main, p.m_rightItem ?? p.m_hiddenRightItem, dragging, glowOn && wieldable && !IsLeftHanded(dragging));
             RefreshHand(_off, p.m_leftItem ?? p.m_hiddenLeftItem, dragging, glowOn && wieldable && IsLeftHanded(dragging));
 
             string name = p.GetPlayerName();
-            _title.text = "HALL OF ARMS";
+            _title.text = VosText.L("vos_hall_title");
             _name.text = name;
             string title = Skin.ValtimaTitle.LocalTitle();
             _subtitle.text = string.IsNullOrEmpty(title) ? "" : title;
@@ -565,11 +1010,10 @@ namespace BarrkUI.HallOfArms
             if (_stats.gameObject.activeSelf)
             {
                 float move = p.GetEquipmentMovementModifier() * 100f;
-                _stats.text = $"Armour <b>{p.GetBodyArmor():0}</b>   Weight <b>{inv.GetTotalWeight():0}</b> / {p.GetMaxCarryWeight():0}\nMovement <b>{(move >= 0 ? "+" : "")}{move:0}%</b>";
+                // The numbers are values, put into the sentence as words ($1..$4) so a language can set its own order.
+                _stats.text = VosText.L("vos_hall_strip", p.GetBodyArmor().ToString("0"), inv.GetTotalWeight().ToString("0"), p.GetMaxCarryWeight().ToString("0"),
+                    (move >= 0 ? "+" : "") + move.ToString("0") + "%");
             }
-
-            HallPage.Refresh();
-            _pageHost.SetAsLastSibling();
 
             RectTransform doll = _preview.rectTransform;
             _camera.Render(p, Mathf.RoundToInt(doll.rect.width * 1.5f), Mathf.RoundToInt(doll.rect.height * 1.5f));
@@ -600,14 +1044,9 @@ namespace BarrkUI.HallOfArms
             ItemDrop.ItemData item = gui.m_dragItem;
             ArmsEngine.Box box = ArmsEngine.PlayerBox;
 
-            SlotDef home = SlotRegistry.HomeOf(item);
-            if (home == null)
-            {
-                foreach (SlotDef def in SlotRegistry.All)
-                {
-                    if (def.Kind == SlotKind.Holder && SlotRegistry.CanHold(def, item)) { home = def; break; }
-                }
-            }
+            // Its gear slot, or the holder the engine picks for it: with several holders for one kind of item (the arrow slots), the
+            // one that already holds that stack and has room, else the first empty one.
+            SlotDef home = SlotRegistry.HomeOf(item) ?? ArmsEngine.HolderFor(p.GetInventory(), box, item);
             if (home != null && box != null && box.Cells.TryGet(home.Key, out int cell))
             {
                 Vector2i pos = box.PosOf(cell);
@@ -623,7 +1062,7 @@ namespace BarrkUI.HallOfArms
                 p.EquipItem(item);
                 return;
             }
-            p.Message(MessageHud.MessageType.Center, $"Nothing in the Hall of Arms takes {Localization.instance.Localize(item.m_shared.m_name)}");
+            p.Message(MessageHud.MessageType.Center, VosText.L("vos_hall_msg_nothing_takes", Localization.instance.Localize(item.m_shared.m_name)));
         }
 
         internal static void TurnFigure(float delta) => _camera.Yaw += delta;
@@ -642,32 +1081,288 @@ namespace BarrkUI.HallOfArms
             if (held != null) p.UnequipItem(held);
         }
 
-        // ---- look ------------------------------------------------------------------------------------------------------------------
+        // ---- the default spot ------------------------------------------------------------------------------------------------------
 
-        // The default spot, chosen before the layout engine captures its baseline (F10 moves are offsets from it): centred in the gap
-        // between the inventory and the crafting panel, which vanilla puts on the right. Shrunk to fit a narrow gap; with no gap at
-        // all (another mod moved the panels), the right-hand default stays and F10 moves it.
-        private static void PlaceClear(InventoryGui gui, RectTransform root, float scale)
+        // Where a panel stands before the player has moved it. Chosen at Build, before the layout engine first measures the panel:
+        // an F10 move is an offset from this.
+        private struct Placement
         {
-            if (root == null || gui.m_player == null || gui.m_crafting == null) return;
+            public Vector2 Anchor, Pivot, Position;
+            public float Scale;
+        }
+
+        private static Placement _placed;
+
+        // The figure panel: centred in the gap between the inventory and the crafting panel, which vanilla puts on the right. Shrunk
+        // to fit a narrow gap; with no gap at all (another mod moved the panels), the right-hand default stays and F10 moves it. Also
+        // where the Compact panel goes when it cannot be hung on the bag.
+        private static Placement ClearSpot(InventoryGui gui, RectTransform root, float scale, float width, float height)
+        {
+            var spot = new Placement { Anchor = new Vector2(1f, 0.5f), Pivot = new Vector2(1f, 0.5f), Position = new Vector2(-30f, 20f), Scale = scale };
+            if (root == null || gui.m_player == null || gui.m_crafting == null) return spot;
             Rect player = RectIn(root, gui.m_player), craft = RectIn(root, gui.m_crafting);
             float gap = craft.xMin - player.xMax - 24f;
-            if (gap < SlotMap.Width * 0.5f) return;
+            if (gap < width * 0.5f) return spot;
             Rect r = root.rect;
-            float fit = Mathf.Min(scale, gap / SlotMap.Width, (r.height - 40f) / SlotMap.Height);
-            if (fit < scale) _panel.localScale = new Vector3(fit, fit, 1f);
-            _panel.anchorMin = _panel.anchorMax = new Vector2(0.5f, 0.5f);
-            _panel.pivot = new Vector2(0.5f, 0.5f);
-            _panel.anchoredPosition = new Vector2((player.xMax + craft.xMin) / 2f - r.center.x, -20f);
+            spot.Scale = Mathf.Min(scale, gap / width, (r.height - 40f) / height);
+            spot.Anchor = spot.Pivot = new Vector2(0.5f, 0.5f);
+            spot.Position = new Vector2((player.xMax + craft.xMin) / 2f - r.center.x, -20f);
+            return spot;
         }
 
+        // Between the bag's edge and the panel hung on it; the least the panel keeps from the screen's edge; between the panel and
+        // a page hanging off it.
+        private const float DockGap = 6f, ScreenMargin = 8f, FlyoutGap = 6f;
+
+        // The Compact panel hangs on the bag: its rows level with the bag's rows, its left edge DockGap right of everything the bag
+        // draws at that height. "Everything" is the bag's wooden panel AND the armour and weight roundels, which vanilla hangs off
+        // that panel's right edge, beside the grid: the bag's own RectTransform bounds neither (see PanelTheme, "where the panel
+        // BOXES are"), so the edge is read from the background images PanelTheme recognises. When that spot is not free (the
+        // crafting or the info panel reaches into it, or it leaves the screen) the same is tried on the bag's left, and after that
+        // the panel goes where the figure panel would (ClearSpot).
+        //
+        // measured is false when the bag could not be found to hang on (hidden, or not drawn by anything recognisable): the answer is
+        // then only a place to stand, not one to move an already hung panel to (Redock).
+        private static Placement CompactSpot(InventoryGui gui, RectTransform root, SlotMap.Result map, out bool measured)
+        {
+            measured = false;
+            float w = map.PanelW, h = map.PanelH;
+            if (root == null || gui.m_player == null) return ClearSpot(gui, root, 1f, w, h);
+
+            ScanBoxes(gui);
+            Rect screen = root.rect;
+            if (!BagEdges(gui, root, map.CellTop, h, out float top, out float bottom, out float left, out _, out float right)) return ClearSpot(gui, root, 1f, w, h);
+            measured = true;
+
+            // The gutter (the plan's own, see MeasureGutter) is oak the panel carries to the left of its columns, back over the bag's
+            // wood, so the columns stand where they always stood, DockGap right of everything the bag draws: only that part is tested
+            // for room. If the right is no longer free, the plan is out of date (Redock builds it again with no gutter), and the
+            // answers below are for the panel without it.
+            float gutter = map.Gutter, columnsW = w - gutter;
+            float x = right + DockGap;
+            if (Free(root, screen, new Rect(x, bottom, columnsW, h)))
+            {
+                x -= gutter;
+            }
+            else
+            {
+                x = left - DockGap - columnsW;
+                if (!Free(root, screen, new Rect(x, bottom, columnsW, h))) return ClearSpot(gui, root, 1f, columnsW, h);
+            }
+
+            // Held by its top-left corner, measured from the middle of the inventory root.
+            return new Placement { Anchor = new Vector2(0.5f, 0.5f), Pivot = new Vector2(0f, 1f), Position = new Vector2(x, top) - screen.center, Scale = 1f };
+        }
+
+        // The panel's vertical span (level with the bag's first row, and wholly on the screen) and what the bag draws beside it:
+        // left and right are the outermost edges of every shown box of the bag in that span (the roundels included), wood is the
+        // right edge of the biggest of them, which is the bag's own wooden panel. False when the bag's boxes cannot be told.
+        // When the roundels cannot be told from the wood (the biggest box is one of them, or nothing else is recognised) wood comes
+        // out at or beyond right, and MeasureGutter then answers 0: the panel hangs where it always hung.
+        private static bool BagEdges(InventoryGui gui, RectTransform root, float cellTop, float h, out float top, out float bottom, out float left, out float wood, out float right)
+        {
+            Rect screen = root.rect;
+            top = BagTop(gui, root) + cellTop;
+            top = Mathf.Max(Mathf.Min(top, screen.yMax - ScreenMargin), screen.yMin + ScreenMargin + h);
+            bottom = top - h;
+
+            left = float.MaxValue;
+            right = float.MinValue;
+            wood = float.MinValue;
+            float biggest = -1f;
+            foreach (RectTransform box in _bagBoxes)
+            {
+                if (box == null || !Shown(box, root)) continue;
+                Rect b = RectIn(root, box);
+                if (b.yMax <= bottom || b.yMin >= top) continue;   // above or below the panel: not beside it
+                left = Mathf.Min(left, b.xMin);
+                right = Mathf.Max(right, b.xMax);
+                float area = b.width * b.height;
+                if (area > biggest)
+                {
+                    biggest = area;
+                    wood = b.xMax;
+                }
+            }
+            return left <= right && IsFinite(top) && IsFinite(left) && IsFinite(right) && IsFinite(wood);
+        }
+
+        // The least the roundels must stand out beyond the bag's wood to be worth a gutter, and how far under the bag's own rim the
+        // panel reaches, so no seam of the world shows between the two.
+        private const float RoundelMin = 2f, WoodOverlap = 2f;
+
+        // How much oak the Compact panel carries to the left of its columns, in whole units: from the bag's wood to where its
+        // columns start (DockGap right of the roundels), plus WoodOverlap. 0 where the panel is not hung on the bag's right (no bag
+        // to be told, no roundels beyond the wood, or no room for the columns there, so it goes left or where ClearSpot says), and
+        // then the panel is exactly what it was before the gutter. Whole units, so float noise from the bag's boxes cannot change
+        // the plan's signature.
+        private static float MeasureGutter(InventoryGui gui, RectTransform root, float cellTop, float h, float columnsW)
+        {
+            if (root == null || gui.m_player == null) return 0f;
+            ScanBoxes(gui);
+            if (!BagEdges(gui, root, cellTop, h, out _, out float bottom, out _, out float wood, out float right)) return 0f;
+            if (right - wood < RoundelMin) return 0f;
+            if (!Free(root, root.rect, new Rect(right + DockGap, bottom, columnsW, h))) return 0f;
+            return Mathf.Ceil(right + DockGap - wood) + WoodOverlap;
+        }
+
+        private static bool Free(RectTransform root, Rect screen, Rect spot)
+        {
+            if (spot.xMin < screen.xMin + ScreenMargin || spot.xMax > screen.xMax - ScreenMargin) return false;
+            foreach (RectTransform box in _otherBoxes)
+            {
+                if (box == null || !Shown(box, root)) continue;
+                if (RectIn(root, box).Overlaps(spot)) return false;
+            }
+            return true;
+        }
+
+        // Whether a box is one the open inventory draws: switched on, and so is everything between it and the inventory root. The
+        // root itself is not asked, so the answer is the same while the inventory is shut (the panel is first built then).
+        private static bool Shown(Transform box, Transform root)
+        {
+            for (Transform t = box; t != null && t != root; t = t.parent)
+            {
+                if (!t.gameObject.activeSelf) return false;
+            }
+            return true;
+        }
+
+        // The top edge of the bag's first row of cells: the first cell itself once the grid has made its cells (it does on the first
+        // opening), the grid's own box until then. The first cell is a bag cell, never one of ours, unless the bag has no rows at all.
+        private static float BagTop(InventoryGui gui, RectTransform root)
+        {
+            InventoryGrid grid = gui.m_playerGrid;
+            if (grid == null) return RectIn(root, gui.m_player).yMax;
+            InventoryElement first = grid.m_elements.Count > 0 ? grid.m_elements[0] : null;
+            RectTransform cell = first != null && !_moved.ContainsKey(first) ? first.transform as RectTransform : null;
+            if (cell != null) return RectIn(root, cell).yMax;
+            RectTransform view = grid.transform as RectTransform;
+            return RectIn(root, view != null ? view : gui.m_player).yMax;
+        }
+
+        // What is drawn where: the bag's boxes (its panel and the roundels on its edge), and the boxes the panel must not cover (the
+        // crafting and the info panel; the chest opens under the bag and is left out, or the panel would move every time one is
+        // opened). Found by walking every Image under those panels, so the lists are kept and only walked again once a second;
+        // where each box IS is read fresh every time.
+        private static readonly List<RectTransform> _bagBoxes = new List<RectTransform>();
+        private static readonly List<RectTransform> _otherBoxes = new List<RectTransform>();
+        private static float _boxesAt = -1f;
+
+        private static void ScanBoxes(InventoryGui gui)
+        {
+            if (_boxesAt >= 0f && Time.unscaledTime - _boxesAt < 1f) return;
+            _boxesAt = Time.unscaledTime;
+            _bagBoxes.Clear();
+            _otherBoxes.Clear();
+            Boxes(gui.m_player, _bagBoxes);
+            Boxes(gui.m_crafting, _otherBoxes);
+            Boxes(gui.m_info, _otherBoxes);
+        }
+
+        private static void Boxes(RectTransform panel, List<RectTransform> into)
+        {
+            if (panel == null) return;
+            int before = into.Count;
+            foreach (Image image in panel.GetComponentsInChildren<Image>(true))
+            {
+                if (UI.PanelTheme.IsPanelBackground(image)) into.Add(image.rectTransform);
+            }
+            if (into.Count == before) into.Add(panel);   // nothing recognised (another mod draws it): its own box is the best there is
+        }
+
+        // How long the spot the Compact panel should hang at must hold still before the panel is moved to it (the inventory slides
+        // open, and an F10 drag of the bag passes through every place on the way), and the least time between two moves.
+        private const int DriftFrames = 5;
+        private const float RedockPause = 0.5f;
+        private const int MaxRedocks = 8;
+
+        private static Placement _drift;
+        private static int _driftFrames, _redocks;
+        private static float _redockedAt = -10f;
+
+        // Keeps the Compact panel on the bag after it was built: the bag moved (F10, another mod, a new resolution), the spot was
+        // first measured while the inventory was shut or still sliding in, or the crafting panel now leaves room where it did not.
+        // The panel cannot simply be moved: the layout engine has measured it where it stands and holds the player's offset against
+        // that, so it is taken away and built again at the new spot (Retire), and the player's F10 offset carries over to the new
+        // default. True when it was retired this frame. Never more than MaxRedocks times in one opening of the inventory: if the
+        // spot will not settle, the panel stays where it is rather than blink.
+        private static bool Redock(InventoryGui gui)
+        {
+            RectTransform root = gui.m_inventoryRoot as RectTransform;
+            if (root == null || _plan == null || _redocks >= MaxRedocks || UI.PanelTheme.ActiveOverlay(gui) != null) return false;
+
+            Placement now = CompactSpot(gui, root, _plan.Map, out bool measured);
+            if (!measured || Same(now, _placed))
+            {
+                _driftFrames = 0;
+                return false;
+            }
+            if (_driftFrames > 0 && Same(now, _drift)) _driftFrames++;
+            else
+            {
+                _drift = now;
+                _driftFrames = 1;
+            }
+            if (_driftFrames < DriftFrames || Time.unscaledTime - _redockedAt < RedockPause) return false;
+
+            _redockedAt = Time.unscaledTime;
+            _redocks++;
+            if (_redocks == MaxRedocks) Log.LogWarning("Hall of Arms: the bag's place kept changing, so the Compact panel stays where it is until the inventory is opened again.");
+            Retire(gui);
+            return true;
+        }
+
+        private static bool Same(Placement a, Placement b) =>
+            a.Anchor == b.Anchor && a.Pivot == b.Pivot && (a.Position - b.Position).sqrMagnitude < 0.25f && Mathf.Abs(a.Scale - b.Scale) < 0.001f;
+
+        private static bool IsFinite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
+
+        // For HallPage: the box a page opens in. Over the figure in the figure arrangements. Compact has no figure: the box hangs
+        // off the panel, to its right with the tops level, or where the screen ends there, below it, or to its left. Chosen each
+        // time a page opens, from where the panel stands then.
+        internal static RectTransform OpenPageHost()
+        {
+            if (_pageHost == null || !_compact || _panel == null) return _pageHost;
+
+            float gap = FlyoutGap, pw = SlotMap.PageW, ph = SlotMap.PageH;
+            float x = _panel.rect.width + gap, y = 0f;
+            if (_panel.parent is RectTransform parent)
+            {
+                // The parent is the inventory root, or the window's canvas (P): either way the screen, in the units the panel is in.
+                Rect screen = parent.rect, panel = RectIn(parent, _panel);
+                float k = Mathf.Max(0.01f, Mathf.Abs(_panel.localScale.x));   // the page is drawn at the panel's scale
+                bool right = panel.xMax + (gap + pw) * k <= screen.xMax - ScreenMargin;
+                bool below = panel.yMin - (gap + ph) * k >= screen.yMin + ScreenMargin;
+                bool left = panel.xMin - (gap + pw) * k >= screen.xMin + ScreenMargin;
+                if (!right && below)
+                {
+                    x = 0f;
+                    y = _panel.rect.height + gap;
+                }
+                else
+                {
+                    if (!right && left) x = -(gap + pw);
+                    // Beside the panel: slid up as far as it takes to keep the page's foot on the screen.
+                    float under = screen.yMin + ScreenMargin - (panel.yMax - ph * k);
+                    if (under > 0f) y = -under / k;
+                }
+            }
+            Place(_pageHost, x, y, pw, ph);
+            return _pageHost;
+        }
+
+        private static readonly Vector3[] _corners = new Vector3[4];
+
+        // A rect's box in root's own space (the units its children are placed in).
         private static Rect RectIn(RectTransform root, RectTransform rt)
         {
-            var corners = new Vector3[4];
-            rt.GetWorldCorners(corners);
-            Vector3 a = root.InverseTransformPoint(corners[0]), b = root.InverseTransformPoint(corners[2]);
+            rt.GetWorldCorners(_corners);
+            Vector3 a = root.InverseTransformPoint(_corners[0]), b = root.InverseTransformPoint(_corners[2]);
             return Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
         }
+
+        // ---- look ------------------------------------------------------------------------------------------------------------------
 
         private static HallLook Look()
         {
@@ -683,7 +1378,7 @@ namespace BarrkUI.HallOfArms
         {
             if (_bg == null) return;
             bool leather = Look() == HallLook.Leather;
-            _bg.sprite = leather ? Skin.UoArtSkin.SpriteFor(Skin.UoArtSkin.ContainerPanel) : NorseArt.Panel();
+            _bg.sprite = leather ? Skin.UoArtSkin.SpriteFor(Skin.UoArtSkin.ContainerPanel) : _compact ? NorseArt.Slim() : NorseArt.Panel();
             _bg.type = Image.Type.Sliced;
             _bg.color = Color.white;   // built as a clear click-catcher (no sprite yet): the frame needs its colour back
             foreach (Image k in _knots) k.enabled = !leather;
@@ -777,14 +1472,20 @@ namespace BarrkUI.HallOfArms
                 p.UnequipItem(item);   // the keeper then moves it to the bag
                 return;
             }
+            if (def.Kind == SlotKind.Holder && right)
+            {
+                // What a right-click on it in the bag does: arrows become the ammunition in use, and stay in their slot.
+                p.UseItem(p.GetInventory(), item, true);
+                return;
+            }
             if (!ArmsEngine.MoveToBag(p.GetInventory(), item))
-                p.Message(MessageHud.MessageType.Center, "Your bag is full");
+                p.Message(MessageHud.MessageType.Center, VosText.L("vos_hall_msg_bag_full"));
         }
 
         // A hover text, using the game's own tooltip (its prefab is borrowed from a vanilla tooltip in the inventory screen).
         private static GameObject _tooltipPrefab;
 
-        private static void Tooltip(GameObject on, string topic, string text)
+        internal static void Tooltip(GameObject on, string topic, string text)
         {
             if (_tooltipPrefab == null && InventoryGui.instance != null)
             {
