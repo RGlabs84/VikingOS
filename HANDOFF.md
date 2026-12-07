@@ -97,7 +97,7 @@
   Look = Leather, UO Art Skin Mode = Off, Frame Style = Runic, Backpacks installed, no VALtimaOnline, AzuMiscPatches):
   1. "needs a way better extended inventory layout" and "it seems to always show UO". **Reading acted on:** not the UO art (none is
      loaded there: `uo-art skin: 0 role(s)`), but that all three arrangements are the same UO paperdoll and Look = Leather silently
-     falls back to Norse, so no setting changes what you see. The owner has not confirmed this reading.
+     falls back to Norse, so no setting changes what you see. The owner confirmed this reading on 2026-12-07 ("yes it is"): the Compact arrangement is the answer to it.
   2. "the inventory stays stuck open when opening say skills or achievements".
   3. "the chat and chat box dont line up".
   4. "add 2 slots or configable amount of slots for arrows".
