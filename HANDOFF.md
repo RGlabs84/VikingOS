@@ -46,6 +46,12 @@
   `screenshots/` holds the nine pictures (cropped and scaled from client run `20261211-100411`, 1,270 KiB) and `shots.json` (hashes recorded: 9 recorded, 0 refused). **Forge: shots PASS offline 9 of 9, shot build match 9 of 9;
   frames and addresses NOT ASSESSED** (frames until the owner's Approve; addresses until the tag exists, `--check-shots-live`). Attestation `names: "none"` rests on the owner's ruling that the rig's made-up character name
   (Hallwarden) is not a name in the rule's sense: it shows in the hero and the trade picture. **Review page for the nine pictures is published; no verdicts yet.** Nothing of step 8 is committed (held until Approve).
+- **README pictures APPROVED by the owner on the review page, 2026-12-11: 9 of 9 approved, 0 open.** Committed as `fbdb402`.
+- **Step 8, the fold, 2026-12-11: PASS.** Forge with `--check-badges`: 32 badges checked live, shots PASS offline 9 of 9, shot build match 9 of 9 (frames and addresses NOT ASSESSED until the owner's tag and `--check-shots-live`).
+  `python fold-packages.py` built **`HexiumDist/VikingOS-v0.12.0.zip`** (5,344,023 bytes, md5 24d3087da81a; manifest 0.12.0, website https://wubarrk.rossgilsonlabs.dev, description 246/250, 256x256 icon; 41 images = 32 badges + 9 shots;
+  PDB id c2d26bc6... matches the DLL, no home path). **The zip's DLL sha256 is `7e71d8a74c34c681ddb42a7be3773b75a8539dea1a55b0204b9c4dad051459bd`, the DLL every test ran on.** The zip is NOT committed, tagged, pushed or uploaded.
+- **SSRG v1.3 verdict for 0.12.0 as of this entry: no step failed. PASS on 1, 2, 2b, 2c, 3, 4 (owner's ruling on its one skip), 5b, 6, 7, 7b, 8, 11 = 12 of 16; WAIVED BY THE OWNER, not run: 4b, 5, 9, 10.**
+  Publishing (P1 to P8) has NOT started: it needs the owner's word, in order: diff scan and commit, tag v0.12.0, push, `--check-shots-live`, the manifest through the store's validator, upload to both stores, the GitHub release, a download-back comparison.
 - **Queue note:** build, driver, slotmap and smoke all ran through `heavy.ps1`; a wrapper of mine once mangled the cap argument (gate refused, nothing ran), so call the gate directly.
 
 ## 2026-12-07 afternoon (newest, read this first): 0.11.4 PUBLISHED on all three (owner: "fold it and pub to 3")
