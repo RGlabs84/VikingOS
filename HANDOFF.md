@@ -52,6 +52,9 @@
   PDB id c2d26bc6... matches the DLL, no home path). **The zip's DLL sha256 is `7e71d8a74c34c681ddb42a7be3773b75a8539dea1a55b0204b9c4dad051459bd`, the DLL every test ran on.** The zip is NOT committed, tagged, pushed or uploaded.
 - **SSRG v1.3 verdict for 0.12.0 as of this entry: no step failed. PASS on 1, 2, 2b, 2c, 3, 4 (owner's ruling on its one skip), 5b, 6, 7, 7b, 8, 11 = 12 of 16; WAIVED BY THE OWNER, not run: 4b, 5, 9, 10.**
   Publishing (P1 to P8) has NOT started: it needs the owner's word, in order: diff scan and commit, tag v0.12.0, push, `--check-shots-live`, the manifest through the store's validator, upload to both stores, the GitHub release, a download-back comparison.
+- **Panel on a taller bag, seen by the Alice/Wonderland session (run 20261211-101225, 1920x1080, 6-row bag, VikingOS 0.12.0 DLL `7e71d8a7...`, pictures only, THEIR reading, slots empty):** the Preview panel and figure hang level with the
+  bag's first row and look right; our frame fits round the taller chest window; the Share Item box docks right of the bag under the panel with a chest open and under the bag alone; the clock and compass sit bottom right, clear of the panel.
+  This fills the "panel hung on a bag taller than 4 rows" gap for empty slots only (worn gear in a 6-row view was covered by their measured 9-of-9 test). Also seen, not ours: Corewood Fortified's large storage window hangs about 66 px off a 1080p screen at 9 rows.
 - **Queue note:** build, driver, slotmap and smoke all ran through `heavy.ps1`; a wrapper of mine once mangled the cap argument (gate refused, nothing ran), so call the gate directly.
 
 ## 2026-12-07 afternoon (newest, read this first): 0.11.4 PUBLISHED on all three (owner: "fold it and pub to 3")
