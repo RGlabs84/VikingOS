@@ -1,0 +1,15 @@
+{
+  "batch": "icon2",
+  "subject": "b05-office",
+  "seed": 11,
+  "prompt": "Humorous detailed fantasy cartoon illustration for a Viking game mod icon, full square scene filling the whole picture edge to edge: crisp dark ink outlines, rich painted shading, glowing rim light, big simple shapes that still read at a tiny size. The joke is a modern machine in the Viking age: a computer. Background kept simple and darker: a torch-lit timber longhouse at dusk with teal light. No text, no letters, no numbers, no logos, no border. The hero is a stocky cartoon Viking with a huge braided bright orange beard, bushy eyebrows, big round nose, iron helmet with two curved horns, fur cloak, leather and chainmail. The machine is a real modern desktop computer: a boxy beige monitor with a glowing cyan screen, a beige tower and a keyboard; anything on a screen is only pictures and rune shapes, never letters. He leans back in a carved wooden chair with a mug of mead in a longhouse office, three monitors on the wall behind him showing desktops with folder icons shaped like small treasure chests, a raven on his shoulder.",
+  "width": 768,
+  "height": 768,
+  "steps": 16,
+  "cfg_scale": 1.0,
+  "seconds": 15.2,
+  "model": "FLUX klein Q8_0 + flux2 VAE, Qwen3-VL-4B text encoder",
+  "sampler": "euler",
+  "tool": "stable-diffusion.cpp sd-server (CUDA, RTX 4070 Laptop)",
+  "date": "2026-12-11"
+}

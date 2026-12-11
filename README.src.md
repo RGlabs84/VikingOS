@@ -383,7 +383,7 @@ All safe to leave alone. **Configuration Manager** (`F1`) in game, or `BepInEx/c
 
 > 🔗 Also by me: **TortalPortal**, a complete overhaul of Valheim's portal network, and **Mists of Avalor**.
 
-*Made by Wubarrk — [ravenirongames.com](https://ravenirongames.com/). Bug reports and abuse welcome on [Discord](https://discord.com/invite/GTTCnGS6Ym).* **License:** MIT — keep the copyright notice; the emoji pictures are under their own licences. Full text in `LICENSE.md`.
+*Made by Wubarrk — [wubarrk.rossgilsonlabs.dev](https://wubarrk.rossgilsonlabs.dev). Bug reports and abuse welcome on [Discord](https://discord.com/invite/GTTCnGS6Ym).* **License:** MIT — keep the copyright notice; the emoji pictures are under their own licences. Full text in `LICENSE.md`.
 
 <details>
 <summary>ᛟ <b>The runes on this page</b> — every banner is sealed with one</summary>

@@ -23,6 +23,11 @@
   it through `Arrange`). The weight meter is not moved. Rig phase V proves it: a profile with the old top positions is moved and recorded, and a clock the player then moves stays.
   First run of that test FAILED (a per-session guard of mine blocked it; fixed). Final client run `20261211-083506`: NOT ASSESSED, 373 pass, 0 fail, 1 skipped of 374 (the quest-window skip);
   server smoke PASS 0 failed of 12; build 0 warnings 0 errors. The chat window's default place is near that corner too: they sit under it while the chat shows.
+- **Owner decisions after the gate status (2026-12-11):** leftovers accepted (step 6 PASS). Manifest description = draft A (246 chars); website = https://wubarrk.rossgilsonlabs.dev (answers, HTTP 200),
+  also in the README footer; README pictures = REUSE the approved shots (NOT built yet: needs the final DLL's frames at README sizes, the v4 conversion and `shots.json`, then a fresh review page).
+  **Icon:** drawn on the local 4070 (24 takes of scenes in the Noodles and StackIT style; an earlier sticker batch was stopped by the owner); read back from the page: 1 picked
+  (`b05-office-s11`), 0 to change, 0 rejected, 23 open of 24. Kept in `Art/concepts/package-icon/` with its record and `PICKS.md`; `HexiumDist/icon.png` is that picture at 256x256. NOT committed.
+  The Alice/Wonderland session is testing bag growth 4 to 6 to 9 rows with gear worn on 0.11.4 and 0.12.0 and will send the result (it fills the "worn gear" gap above).
 - **Queue note:** build, driver, slotmap and smoke all ran through `heavy.ps1`; a wrapper of mine once mangled the cap argument (gate refused, nothing ran), so call the gate directly.
 
 ## 2026-12-07 afternoon (newest, read this first): 0.11.4 PUBLISHED on all three (owner: "fold it and pub to 3")
