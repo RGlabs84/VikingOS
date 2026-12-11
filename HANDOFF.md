@@ -55,6 +55,12 @@
 - **Panel on a taller bag, seen by the Alice/Wonderland session (run 20261211-101225, 1920x1080, 6-row bag, VikingOS 0.12.0 DLL `7e71d8a7...`, pictures only, THEIR reading, slots empty):** the Preview panel and figure hang level with the
   bag's first row and look right; our frame fits round the taller chest window; the Share Item box docks right of the bag under the panel with a chest open and under the bag alone; the clock and compass sit bottom right, clear of the panel.
   This fills the "panel hung on a bag taller than 4 rows" gap for empty slots only (worn gear in a 6-row view was covered by their measured 9-of-9 test). Also seen, not ours: Corewood Fortified's large storage window hangs about 66 px off a 1080p screen at 9 rows.
+- **PUBLISHED 2026-12-11, on the owner's word ("Make it public", "pubs to the 3, gh to release"): VikingOS 0.12.0 is live on all three.** The repo `RGlabs84/VikingOS` was PRIVATE, which would have broken the README pictures,
+  so the owner chose to make it PUBLIC (history scanned first: 30 commits, no keys or tokens; ~10 lines naming a Linux home path; commit author emails). P1: annotated tag `v0.12.0` on `c429730`, `master` pushed as a fast-forward.
+  P2 `--check-shots-live`: **PASS 9 of 9**. P3 manifest validator `success` (README validator 500, as always). P4: Thunderstore **SUBMITTED** (`Wubarrk-VikingOS-0.12.0`) and Hexium **SUBMITTED** (upload id 2221), the same zip,
+  categories as 0.11.4's. P5: GitHub release `v0.12.0` "VikingOS 0.12.0 - your Viking, your wings", the zip the only asset (sha256 d34c06d7dd7c...). P6 served back: Thunderstore 7 of 7, GitHub 7 of 7, Hexium CDN 6 of 7
+  (`manifest.json` rewritten, expected); DLL `7e71d8a74c34` in all three. P7: Thunderstore lists 0.12.0 (latest + version endpoint 200); **Hexium's package list did NOT yet list 0.12.0 right after the submit** (its CDN serves it; the known lag,
+  0.11.4 took under an hour): check again. P8 (the Discord post) NOT done and not asked. The Blood Fury and New Dawn packs still pin the old VikingOS: their move is the owner's call.
 - **Queue note:** build, driver, slotmap and smoke all ran through `heavy.ps1`; a wrapper of mine once mangled the cap argument (gate refused, nothing ran), so call the gate directly.
 
 ## 2026-12-07 afternoon (newest, read this first): 0.11.4 PUBLISHED on all three (owner: "fold it and pub to 3")
