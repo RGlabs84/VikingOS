@@ -1,9 +1,10 @@
 <!-- README schema v3 -->
 <!-- README schema v3.1 -->
+<!-- README schema v4 -->
 # 🛡️ VikingOS
 
 ![ᚢ VIKINGOS · REBUILD VALHEIM'S INTERFACE](https://img.shields.io/badge/VIKINGOS-REBUILD_VALHEIM%27S_INTERFACE-c9a227?style=for-the-badge&labelColor=1b1b1b&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0xIC0xIDEyIDE2Ij48cGF0aCBkPSJNMiAxM1YxTDggNVYxMyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZTFjYjg4IiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BPC9zdmc%2B)
-![VERSION · 0.11.4](https://img.shields.io/badge/VERSION-0.11.4-8b1e1e?style=for-the-badge&labelColor=1b1b1b)
+![VERSION · 0.12.0](https://img.shields.io/badge/VERSION-0.12.0-8b1e1e?style=for-the-badge&labelColor=1b1b1b)
 ![CLIENT-SIDE · SERVER OPTIONAL](https://img.shields.io/badge/CLIENT--SIDE-SERVER_OPTIONAL-1f4e79?style=for-the-badge&labelColor=1b1b1b)
 
 | ⌨️ **F10** | 😀 **1,913** | 🎒 **5** | 🧭 **Pins** |
@@ -18,28 +19,45 @@ Health, stamina, the hotbar, the minimap, the crafting list — and the hundred 
 
 Then it keeps going: **your gear in slots of its own**, beside your bag or round a living portrait of your Viking, **a chat that behaves like a modern one**, **trades that cannot vanish halfway**, and a **compass, clock and weight meter** across the top of the screen. All of it drawn in code — no textures, and the metal is a colour picker.
 
+![The VikingOS inventory in game: gear slots and a live figure of the Viking beside the bag](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.12.0/screenshots/01-hero-preview.jpg)
+
+*The default look: your bag, your gear in slots of its own, and your Viking beside them.*
+
 ---
 
-![ᛞ NEW IN 0.11.4 · THE COMPACT HALL · TEN LANGUAGES](https://img.shields.io/badge/NEW_IN_0.11.4-THE_COMPACT_HALL_%C2%B7_TEN_LANGUAGES-8b1e1e?style=for-the-badge&labelColor=1b1b1b&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0xIC0xIDEyIDE2Ij48cGF0aCBkPSJNMSAyVjEyTDkgMlYxMkwxIDIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2JmODM4MyIgc3Ryb2tlLXdpZHRoPSIyLjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg%3D%3D)
+![ᛞ NEW IN 0.12.0 · YOUR VIKING · YOUR WINGS](https://img.shields.io/badge/NEW_IN_0.12.0-YOUR_VIKING_%C2%B7_YOUR_WINGS-8b1e1e?style=for-the-badge&labelColor=1b1b1b&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0xIC0xIDEyIDE2Ij48cGF0aCBkPSJNMSAyVjEyTDkgMlYxMkwxIDIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2JmODM4MyIgc3Ryb2tlLXdpZHRoPSIyLjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg%3D%3D)
 
-**The Hall of Arms has a fourth arrangement that sits on your bag, your arrows have slots of their own, VikingOS speaks ten languages, and every window works the same way.**
+**Your Viking stands beside your bag, your wings have a slot of their own, one click hides your helmet, and your guild or group chat can be held open.**
 
-| New | |
-|---|---|
-| 🧱 **Compact** | no figure and no doorway: every slot is a cell the size of your bag's own, four to a column, on an oak panel flush against the bag, inside the bag's own gold frame. More slots add a column. A new profile starts with it; a profile that already has an `Arrangement` keeps it (set it to *Compact* to switch) |
-| 🏹 **Arrow slots** | arrows and bolts leave your bag (`Arrow Slots`, 0 to 4). The bow shoots from the slots first, then from the bag; right-click a stack to make it the one in use |
-| 🎯 **A quiver on the HUD** | one cell per arrow slot beside the pouch, a gold rim on the stack in use. Drag either bar with the mouse while the cursor is free, the way you drag the clock and the compass |
-| 💬 **Hover an empty slot** | it says its name and what goes there: *Helm: Your helmet goes here.* The runes stay |
-| 🌍 **Ten languages** | English, German, French, Spanish, Brazilian Portuguese, Russian, Polish, Simplified Chinese, Korean and Japanese: every word VikingOS shows follows the language set in Valheim's own settings. Fix a word or add a language with no new download (the Toolbox) |
-| 🪟 **Every window the same** | drag it by any empty part; it remembers its place and is always pulled back on screen; it is never taller than the screen (the middle scrolls, wheel too); a Close button or **Esc** closes it; tooltips at the cursor |
+🧍 **Preview.** The new default `Arrangement`: the slim panel on your bag, with your live figure beside the slots. Drag to turn them, drop gear on them to wear it. The rune stones stay; the big HALL OF ARMS title is gone from every arrangement.
 
-🔹 ⚠️ **The nine translations were made by machine** and are labelled as such until a native speaker corrects them. Corrections are welcome. Setting names and descriptions, console commands and the log stay English.
+![The Hall of Arms panel: slot cells in columns, rune stones below and the Viking figure at the right](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.12.0/screenshots/02-preview-figure.png)
 
-🔹 **Lines that travel between players** (an item share, a GIF line, a trade's cancel reason) are sent in English and shown to each player in their own language. A player still on 0.11.3 would read them in English, as before, but cannot join a 0.11.4 server at all.
+*Preview: the slots on your bag's edge, the rune stones beneath, and your figure beside them.*
 
-🔹 **Also fixed:** the Hall of Arms no longer stays lit on top of Skills, Trophies, Achievements or the Compendium · the chat box grows to its button bar on first use · the Share Item box no longer sits on top of the Hall of Arms. The rest is in the changelog.
+🪽 **A Wings slot.** With **Wings of the Valkyrie** installed, your wings leave the Cape slot for one of their own, so a cape and wings no longer fight over one cell.
 
-🔹 **Versions must match.** A server on 0.11.3 will not accept a client on 0.11.4. Update the server and its players together.
+![The slot panel with a pair of green wings in their own cell and a blue cape worn in the Cape cell](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.12.0/screenshots/03-wings-slot.png)
+
+*Wings in a slot of their own, with a cape worn in the Cape slot.*
+
+👁 **Hide your helmet.** A small eye on the Helm slot. One click hides it, another brings it back. The armour stays, and everyone sees it the same way.
+
+![The slot panel with the Helm slot's eye marked as hidden and the figure bare headed](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.12.0/screenshots/04-helmet-eye.png)
+
+*The helmet hidden with one click: the figure is bare headed, the helmet is still worn.*
+
+🔒 **Guild and Group chat lock.** With **Guilds** or **Groups** installed, one small *Lock* button ends the chat bar. Click it and what you type goes to your guild, click again for your group, again for normal chat. It is the mods' own `/g` and `/p` lock, so the two always agree. Without them there is no button.
+
+![The right end of the chat button bar with Whisper, Reply, Trade and a small Lock button](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.12.0/screenshots/05-chat-lock.png)
+
+*The Lock button at the end of the chat bar, dimmed here because this player is in no guild or group.*
+
+🔹 **Two things move once.** Every profile moves to *Preview* the first time 0.12.0 starts, and the **clock and compass** move to the bottom right corner, side by side, out of the way of the slots. Put either back where you like and it stays: it is not done twice.
+
+🔹 **Wings and a cape:** whether both can be worn at once is still up to the server's `WingsSlot` setting in Wings of the Valkyrie.
+
+🔹 **Versions must match.** A server on 0.11.4 will not accept a client on 0.12.0. Update the server and its players together.
 
 ---
 
@@ -84,6 +102,10 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 
 **The menu is a window like any other.** Drag it by any empty part; its roll-up button (edit mode stays on) is on its bottom row.
 
+![The VikingOS edit menu open on the right of the game screen with its preset row and element list](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.12.0/screenshots/06-f10-menu.jpg)
+
+*The F10 menu, a window like any other: drag it by any empty part.*
+
 **Saved screens** are complete screens, not patches — panels, widgets, metal colour, text sizes — so two presets always give two results, and your current layout is copied aside before every load. They are ordinary files in `config/VikingOS/presets/`.
 
 > ⚠️ Moving another mod's interface can make that mod snap back, redraw in the wrong place or stop answering clicks. That is two things arranging one object, not a bug in either. Right-click puts it back; deleting your layout file undoes everything.
@@ -94,7 +116,7 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 
 ![ᛉ II · THE HALL OF ARMS](https://img.shields.io/badge/II-THE_HALL_OF_ARMS-c9a227?style=for-the-badge&labelColor=1b1b1b&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0xIC0xIDEyIDE2Ij48cGF0aCBkPSJNNSAxM1YxTTUgNkwxIDJNNSA2TDkgMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZTFjYjg4IiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BPC9zdmc%2B)
 
-**Your gear gets its own slots.** Open the inventory and they are there beside your bag. A new profile gets the Compact panel: oak flush against the bag, every slot a cell the size of the bag's own, a rune cut into each. Want the portrait instead? Three more arrangements stand your character — live, wearing what you wear — in a carved stave-church doorway, every slot laid out round them like Ultima Online's paperdoll. Oak and iron either way.
+**Your gear gets its own slots.** Open the inventory and they are there beside your bag. A new profile gets Preview: oak flush against the bag, every slot a cell the size of the bag's own, a rune cut into each, and your character beside them — live, wearing what you wear. Want only the slots? Compact drops the figure. Three more arrangements stand your character in a carved stave-church doorway, every slot laid out round them like Ultima Online's paperdoll. Oak and iron every way.
 
 | You | It |
 |---|---|
@@ -103,36 +125,41 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 | **Hover an empty slot** | says its name and what goes there — *Helm: Your helmet goes here.* |
 | **Carry anything** | lights up the slots that take it |
 | **Put arrows or bolts in an arrow slot** | the bow shoots from there first, then from the bag; right-click a stack to make it the one in use |
-| **Carry an item onto your figure** | goes where it belongs — a weapon into your hand (the three figure arrangements) |
+| **Carry an item onto your figure** | goes where it belongs — a weapon into your hand (every arrangement but *Compact*) |
 | **Press P** | opens the Hall of Arms on its own (`Hall of Arms Key`); a Close button or **Esc** shuts it, and so does opening the map |
 | **Alt+Z · Alt+X · Alt+C** | uses the three pouch slots — a mead, food, a torch |
 
+![The Hall of Arms opened on its own in a window over the game, with its slots, runes and figure](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.12.0/screenshots/07-hall-window.png)
+
+*Press P and the Hall of Arms opens on its own, with a Close button.*
+
 | On the panel | |
 |---|---|
-| **Compact** | what a new profile shows: no figure, every slot a bag-sized cell, four to a column, inside the bag's own gold frame, with the armour and weight roundels on its oak. More slots add a column, so every slot always has a cell |
+| **Preview** | what VikingOS starts with: *Compact*, with your live figure in a frame beside the slots. The frame narrows to fit, and where there is no room for it at all you get *Compact* |
+| **Compact** | no figure, every slot a bag-sized cell, four to a column, inside the bag's own gold frame, with the armour and weight roundels on its oak. More slots add a column, so every slot always has a cell |
 | **UO Body · Strip · Grid** | your figure in the doorway — live, dressed as you are; drag to turn them — with the slots round it and weapon and shield below |
-| **The slots** | helm · neck · chest · legs · quiver — cape · belt · finger · trinket · backpack — the Wishbone and Wisplight · arrows · the pouch |
+| **The slots** | helm · neck · chest · legs · quiver — cape · belt · finger · trinket · backpack — the Wishbone and Wisplight · wings · arrows · the pouch |
 | **ᛚ ᚲ ᛊ ᚹ ᛚ** | quest journal · skills · what your gear gives you · Wardrobe · Loadouts |
-| **Four arrangements** | *Compact*, *UO Body*, *Strip*, *Grid* (`Arrangement`) — every slot movable in F10 |
+| **Five arrangements** | *Preview*, *Compact*, *UO Body*, *Strip*, *Grid* (`Arrangement`) — every slot movable in F10 |
 
-🏹 **Arrows and bolts** in slots of their own, with a quiver bar on the HUD · 🦴 **Wishbone and Wisplight** worn beside your belt, not instead of it · 💍 **Jewelcrafting, Backpacks, BowsBeforeHoes** get Neck, Finger, Backpack and Quiver slots · 👘 **Wardrobe** — wear one item, show another, everyone sees it · 🎒 **Loadouts** — 5 gear sets, one click each · ↪ **Coming from AzuEPI?** Your gear moves over by itself.
+🏹 **Arrows and bolts** in slots of their own, with a quiver bar on the HUD · 🦴 **Wishbone and Wisplight** worn beside your belt, not instead of it · 💍 **Jewelcrafting, Backpacks, BowsBeforeHoes** get Neck, Finger, Backpack and Quiver slots · 🪽 **Wings of the Valkyrie** get a Wings slot · 👘 **Wardrobe** — wear one item, show another, everyone sees it · 🎒 **Loadouts** — 5 gear sets, one click each · ↪ **Coming from AzuEPI?** Your gear moves over by itself.
 
 <details>
 <summary>📖 <b>Read the saga</b> — the arrangements, arrow slots, Wardrobe, Loadouts, other mods, and moving from AzuEPI</summary>
 
 **Worn gear leaves your bag**, so the bag is for what you carry. An item that does not belong in a slot is refused, and anything Hall of Arms cannot place stays in your bag — **nothing is ever dropped.**
 
-**Four arrangements.** *Compact* is the one a new profile starts with: the rune stones are a small row beneath the slots, and Stats, Wardrobe and Loadouts open beside the panel. *UO Body*, *Strip* and *Grid* keep the figure in its doorway and differ in where the slots stand round it; `Panel Scale` sizes those three, while Compact is always drawn at the bag's own cell size. A profile that already has an `Arrangement` keeps it — set it to *Compact* to switch, or to one of the others to get the figure back.
+**Five arrangements.** *Preview* is the one VikingOS starts with: *Compact* with your live figure beside the slots. In both, the rune stones are a small row beneath the slots, and Stats, Wardrobe and Loadouts open beside the panel. *UO Body*, *Strip* and *Grid* keep the figure in its doorway and differ in where the slots stand round it; `Panel Scale` sizes those three, while Preview and Compact are always drawn at the bag's own cell size. `Arrangement` switches between them.
 
 **Arrow slots.** `Arrow Slots` says how many there are: 0 to 4, 2 unless you change it. The bow shoots from them first — Arrows 1, then Arrows 2, and so on — and from the bag after that. Right-click a stack to make it the one in use; it stays in its slot. Pick up more of a kind that is already there and it tops the stack up. Lower the number and the arrows in a slot that goes away move to your bag. A turret you load from your inventory takes from the slots first too.
 
 **ᛊ What you wear gives** — armour, carry weight, movement, eitr, and every resistance and weakness on one page.
 
-**ᚹ Wardrobe** — give your helm, chest, legs or cape another item's look while the real one keeps its armour. Carry the item whose look you want and press **Take the look**; **Hide** puts a helm or cape out of sight; **Clear** shows what you wear. Everyone sees the look, with or without VikingOS.
+**ᚹ Wardrobe** — give your helm, chest, legs or cape another item's look while the real one keeps its armour. Carry the item whose look you want and press **Take the look**; **Hide** puts a helm or cape out of sight (the helm also has a one-click eye on its slot); **Clear** shows what you wear. Everyone sees the look, with or without VikingOS.
 
 **ᛚ Loadouts** — *Raid*, *Hunt*, *Forge*, *Voyage*, *Feast*. **Keep** remembers what you wear; **Wear** puts it back on from your inventory. A loadout never makes anything; it tells you what it could not find.
 
-**Jewelcrafting, Backpacks and BowsBeforeHoes** get their slots when installed. Each mod still equips and draws its own items — Hall of Arms gives them a home, and honours Jewelcrafting's own Ring and Necklace slot settings.
+**Jewelcrafting, Backpacks, BowsBeforeHoes and Wings of the Valkyrie** get their slots when installed. Each mod still equips and draws its own items — Hall of Arms gives them a home, and honours Jewelcrafting's own Ring and Necklace slot settings.
 
 **Coming from AzuExtendedPlayerInventory?** Remove it and play: the gear you wore in its slots moves into Hall of Arms the first time, every move written to the log. Keep it instead and VikingOS steps aside, only dressing AzuEPI's panel in oak and iron.
 
@@ -155,6 +182,10 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 | 🪟 **A real window** | drag its gold frame, resize its corner, scale it with the wheel |
 | 📜 **A daily log** | everything said, in a plain text file |
 
+![The chat window with its button bar and the emoji picker open above it](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.12.0/screenshots/08-chat-pickers.jpg)
+
+*The chat window with its emoji picker open: a picker and autocomplete, in one frame.*
+
 <details>
 <summary>📖 <b>Read the saga</b> — emoji, GIFs, server emotes and the window</summary>
 
@@ -168,7 +199,7 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 
 **The window**: log, input line and controls travel together; the history stays inside the box instead of spilling over the game; it pulls itself back on screen after a resolution change; the button row docks top, bottom or side.
 
-**The pickers** (emoji, GIF and player) are windows like the rest: drag one by any empty part, close it with its Close button or **Esc**, and opening one closes the other two.
+**The pickers** (emoji, GIF and player) work like the rest of the chat: drag one by any empty part, close it with its Close button or **Esc**, and opening one closes the other two.
 
 </details>
 
@@ -182,6 +213,10 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 |---|---|
 | 🎒 **Share an item** | drop it on the **Share Item** box — the party hovers its name for the full stat card, in their own language |
 | ⇄ **Trade** | the **Trade** button or `/trade` — two columns, both confirm, any change tears up both confirmations |
+
+![The trade window with two empty offer columns and a Confirm button and a Cancel button](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.12.0/screenshots/09-trade-window.png)
+
+*The trade window: you offer on one side, your partner on the other, and both confirm.*
 
 <details>
 <summary>📖 <b>Read the saga</b> — why a trade here cannot lose your gear</summary>
@@ -236,7 +271,7 @@ The pouch and the quiver are Hall of Arms bars, and they drag straight with the 
 | 🎨 **The metal is a setting** | silver, bronze, black iron, verdigris — one colour value (`Metal Colour`); it rebakes while you watch |
 | 🔠 **Every text size** | titles, labels, buttons, rows — each on its own dial |
 | 🎛️ **Features without the look** | one switch (`Gold Theme`) turns the painting off and keeps everything else |
-| 🪟 **Windows that agree** | the trade window, the quest dialog and journal, the F10 menu, the Hall of Arms on **P** and the chat pickers all work alike: drag by any empty part, they remember where you put them and stay on screen, the middle scrolls on a short screen (the wheel no longer zooms the camera while one is open), and a Close button or **Esc** closes one window per press |
+| 🪟 **Windows that agree** | the trade window, the F10 menu, the Hall of Arms on **P** and the chat with its pickers all work alike: drag by any empty part, they remember where you put them and stay on screen, the middle scrolls on a short screen (the wheel no longer zooms the camera while one is open), and a Close button or **Esc** closes one window per press |
 
 **Art update:** in a world running VALtimaOnline, the panels, the minimap, VikingOS's windows and the Hall of Arms can wear that world's leather-and-brass art. **Fatty** and **TortalPortal** share VikingOS's frame — give them the same metal colour and they read as one family.
 
@@ -253,7 +288,7 @@ The pouch and the quiver are Hall of Arms bars, and they drag straight with the 
 | Layout | `Snap Distance` | **8 px** | 1 to 30 |
 | Hall of Arms | `Hall of Arms Key` | **P** |  |
 | Hall of Arms | `Quick Slot 1 Key` | **Alt+Z** |  |
-| Hall of Arms | `Arrangement` | **Compact** |  |
+| Hall of Arms | `Arrangement` | **Preview** |  |
 | Hall of Arms | `Arrow Slots` | **2** | 0 to 4 |
 | Hall of Arms | `Panel Scale` | **0.85** | 0.4 to 1.6 |
 | Text Sizes | `Text Scale` | **1.05** |  |
@@ -267,7 +302,7 @@ The pouch and the quiver are Hall of Arms bars, and they drag straight with the 
 | Chat | `GIF Content Filter` | **High** |  |
 
 <details>
-<summary>📜 <b>The whole ledger</b> — 78 settings: 6 the server's, 72 yours (window positions, which are saved by dragging, are left out)</summary>
+<summary>📜 <b>The whole ledger</b> — 79 settings: 6 the server's, 73 yours (window positions, which are saved by dragging, are left out)</summary>
 
 🔒 **The server's**
 
@@ -344,7 +379,8 @@ The pouch and the quiver are Hall of Arms bars, and they drag straight with the 
 | Hall of Arms | `Wishbone and Demister Slots` | **on** |  |
 | Hall of Arms | `Arrow Slots` | **2** | 0 to 4 |
 | Hall of Arms | `Show Panel` | **on** |  |
-| Hall of Arms | `Arrangement` | **Compact** |  |
+| Hall of Arms | `Arrangement` | **Preview** |  |
+| Hall of Arms | `Preview Arrangement Applied` | **off** |  |
 | Hall of Arms | `Look` | **Auto** |  |
 | Hall of Arms | `Panel Scale` | **0.85** | 0.4 to 1.6 |
 | Hall of Arms | `Drag Glow` | **on** |  |
@@ -436,7 +472,7 @@ Type `vikingos_slots_unpack` in the console (F5) — everything in the Hall of A
 | ⛔ **HUDCompass** | **Do not run both.** Keep it? Switch the VikingOS compass off (`Compass`). |
 | **AzuExtendedPlayerInventory** | Choose one for your gear. With AzuEPI, Hall of Arms steps aside and dresses AzuEPI's panel; without it, your gear moves into Hall of Arms. |
 | **Jewelcrafting · Backpacks · BowsBeforeHoes** | Get Hall of Arms slots; each still equips its own items. |
-| **VALtimaOnline** | Its quest dialog, journal and pinned quests (**J**) drawn in VikingOS's frame. |
+| **VALtimaOnline** | Its own quest screens and pinned quests (**J**) are drawn in VikingOS's frame. |
 | **Hygge · MarsarahTweaks** | No conflicts — what they move becomes VikingOS's baseline. |
 | **Fatty · TortalPortal** | Share the frame. |
 
@@ -471,9 +507,9 @@ All safe to leave alone. **Configuration Manager** (`F1`) in game, or `BepInEx/c
 | **5 – Chat** | `Embedded Emoji Library` · `Chat Transcript` · `Chat Button Bar` · `Chat Text Size` · `Emote Size` · `Zoom Emotes On Hover` · `Complete Typed Emoji` · `GIF Search API Key` · `Show Shared GIFs` · `Auto-Show Shared GIFs` |
 | **6 – HUD Widgets** | `Clock` · `Weight Meter` · `Compass` · `Compass Map Pins` · `Compass Players` · `Compass Pin Names` · `Compass Pin Range` · `Compass Pin Limit` · `Compass Pin Size` · `Quest Tracker` · `Quest Tracker Opacity` |
 | **7 – Layout** | `Edit Mode Key` · `Element Depth` · `Scale And Rotate In Place` · `Re-Flow Grids On Resize` · `Snap While Dragging` · `Snap Distance` · `Grab Whole Sections` · `Keep Text Upright When Rotated` |
-| **8 – Window Positions** | set by dragging; `Default Arrangement Applied` = 0 lays the default screen out again |
+| **8 – Window Positions** | set by dragging; `Default Arrangement Applied` = 0 lays the default screen out again; `Clock And Compass Corner Applied` remembers the one-time move of the clock and compass to the bottom right corner |
 | **9 – Compatibility** | `Disable KG Chat` · `VALtima Quest Windows` · `Quest Journal Key` |
-| **10 – Hall of Arms** | `Slots` · `Wishbone and Demister Slots` · `Arrow Slots` · `Quick Slot 1/2/3 Key` · `Show Panel` · `Arrangement` · `Look` · `Panel Scale` · `Drag Glow` · `Empty Slot Outlines` · `Dress On Drop` · `Hall of Arms Key` |
+| **10 – Hall of Arms** | `Slots` · `Wishbone and Demister Slots` · `Arrow Slots` · `Quick Slot 1/2/3 Key` · `Show Panel` · `Arrangement` · `Preview Arrangement Applied` · `Look` · `Panel Scale` · `Drag Glow` · `Empty Slot Outlines` · `Dress On Drop` · `Hall of Arms Key` |
 | **99 – Debug** | `Debug Logging` · `Debug Overlay` |
 
 </details>
@@ -492,7 +528,7 @@ All safe to leave alone. **Configuration Manager** (`F1`) in game, or `BepInEx/c
 
 > 🔗 Also by me: **TortalPortal**, a complete overhaul of Valheim's portal network, and **Mists of Avalor**.
 
-*Made by Wubarrk — [ravenirongames.com](https://ravenirongames.com/). Bug reports and abuse welcome on [Discord](https://discord.com/invite/GTTCnGS6Ym).* **License:** MIT — keep the copyright notice; the emoji pictures are under their own licences. Full text in `LICENSE.md`.
+*Made by Wubarrk — [wubarrk.rossgilsonlabs.dev](https://wubarrk.rossgilsonlabs.dev). Bug reports and abuse welcome on [Discord](https://discord.com/invite/GTTCnGS6Ym).* **License:** MIT — keep the copyright notice; the emoji pictures are under their own licences. Full text in `LICENSE.md`.
 
 <details>
 <summary>ᛟ <b>The runes on this page</b> — every banner is sealed with one</summary>

@@ -756,8 +756,8 @@ namespace VOSAutoTest
                 yield return OpenInventory(3f);
                 yield return Shot("V3-wings-and-cape");
             }
-            ConfigManager.hallOfArmsArrangement.Value = ArmsPreset.Compact;
-            yield return Sec(4f);
+            // The arrangement is left on Preview, the default, so every phase after this one (the windows, the languages) is taken on what a
+            // player sees, and the store page's pictures show that and not Compact.
             if (InventoryGui.IsVisible()) { Gui.Hide(); yield return Sec(0.8f); }
         }
 

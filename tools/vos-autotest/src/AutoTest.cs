@@ -63,7 +63,8 @@ namespace VOSAutoTest
                 System.Diagnostics.Process.GetCurrentProcess().Kill();
             }) { IsBackground = true, Name = "VOSAutoTest backstop" };
             backstop.Start();
-            mainRoutine = StartCoroutine(Main());
+            // The two-party test (run-mp.ps1): the dedicated server runs the server role, the client joins it (Multiplayer.cs).
+            mainRoutine = StartCoroutine(MpRole == "server" ? MpServerMain() : Main());
             StartCoroutine(Watchdog());
         }
 
@@ -170,6 +171,14 @@ namespace VOSAutoTest
             Log($"saves go to {savePath}");
 
             yield return RunPhase("A", "boot", PhaseA);
+            if (!string.IsNullOrEmpty(MpTarget))
+            {
+                yield return MpClientMain();
+                phase = "end";
+                ReportErrors(0, "log over the whole run");
+                yield return Quit();
+                yield break;
+            }
             yield return RunPhase("W", "into a single-player world", EnterWorld);
             if (inWorld && Player.m_localPlayer != null)
             {

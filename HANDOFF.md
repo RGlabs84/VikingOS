@@ -28,6 +28,24 @@
   **Icon:** drawn on the local 4070 (24 takes of scenes in the Noodles and StackIT style; an earlier sticker batch was stopped by the owner); read back from the page: 1 picked
   (`b05-office-s11`), 0 to change, 0 rejected, 23 open of 24. Kept in `Art/concepts/package-icon/` with its record and `PICKS.md`; `HexiumDist/icon.png` is that picture at 256x256. NOT committed.
   The Alice/Wonderland session is testing bag growth 4 to 6 to 9 rows with gear worn on 0.11.4 and 0.12.0 and will send the result (it fills the "worn gear" gap above).
+- **Owner's ruling, 2026-12-11 ("mark the valtima stuff pass"):** the ONE skipped check of the client autotest (the quest windows' rules, which need VALtimaOnline, and a
+  trade between two players: "not opened by this rig") is accepted. Step 4 is recorded as PASS BY THE OWNER'S RULING with the count kept in view: **373 pass, 0 fail, 1 skipped of 374**,
+  the skip not run and not claimed as passed. It covers that skip only: step 11 (the two-player test for the hidden helmet) is not covered by it.
+- **Step 7b, 2026-12-11: PASS, 5 of 5.** Description 246 of 250 (draft A, covers what is new); version 0.12.0 matches in 3 places and is unspent on both stores (Thunderstore `.../0.12.0/` 404;
+  Hexium's 10 versions do not list it; both stores' latest is 0.11.4); website https://wubarrk.rossgilsonlabs.dev answers 200; both pinned dependencies are the latest on BOTH stores
+  (BepInExPack_Valheim 5.4.2360, JsonDotNET 13.0.4); `icon.png` 256x256.
+- **Worn gear and bag growth, measured by the Alice/Wonderland session on THIS DLL (7e71d8a7..., run 20261211-095232, windowless, real graphics): PASS 9 of 9.** Helmet, chest, legs and cape worn in the slot
+  rows (y = 4 with a 4-row bag); growing 4 -> 6 moved all four down by exactly 2, still equipped, the same item objects; 6 -> 9, then the server setting lowered to 4 (bag stays 9), then save and load, then
+  everything taken off: 13 of 13 items each time, each in its own cell. NOT covered: Wings, Jewelcrafting or backpack slots, arrows, a death with gear worn, a shrinking bag. (Their report, not re-run here.)
+- **Step 11 (two-player), 2026-12-11: PASS, 18 of 18** (16 checks plus the 2 safety checks; run `autotest-vikingos-mp\runs\20261211-101023`, 121 s, `heavy.ps1 12G vikingos-mp`). Rig: `tools/vos-autotest/run-mp.ps1` + `src/Multiplayer.cs`
+  (written for this release from Njord's two-party rig; a hidden dedicated server plays the second party and reads the copy of the client's Player ZDO that other players receive). Server and client both ran DLL `7e71d8a7...`.
+  The server's own log: bronze helmet 1813259955 -> **0** after one click on the eye -> 1813259955 after the second, tunic 1842977441 unchanged throughout. NOT covered: two real clients at once,
+  a second human's eyes, the Wings slot (the server has no Wings mod), the chat Lock and the Preview layout (client-only). Registry and the 333 real game-data files unchanged.
+- **Owner's rulings, 2026-12-11 ("its 11, then 8, then done"):** steps 4b, 5, 9 and 10 are WAIVED by the owner: not run, not claimed as passed. Step 4 carries the owner's ruling on its one skipped check (above).
+- **Step 8 in progress:** README source is v4 (`<!-- README schema v4 -->`, 9 `{{shot}}` tokens; NEW IN is four paragraphs each beside its picture; the quest windows are no longer named as VikingOS windows, per the owner's "trim" answer).
+  `screenshots/` holds the nine pictures (cropped and scaled from client run `20261211-100411`, 1,270 KiB) and `shots.json` (hashes recorded: 9 recorded, 0 refused). **Forge: shots PASS offline 9 of 9, shot build match 9 of 9;
+  frames and addresses NOT ASSESSED** (frames until the owner's Approve; addresses until the tag exists, `--check-shots-live`). Attestation `names: "none"` rests on the owner's ruling that the rig's made-up character name
+  (Hallwarden) is not a name in the rule's sense: it shows in the hero and the trade picture. **Review page for the nine pictures is published; no verdicts yet.** Nothing of step 8 is committed (held until Approve).
 - **Queue note:** build, driver, slotmap and smoke all ran through `heavy.ps1`; a wrapper of mine once mangled the cap argument (gate refused, nothing ran), so call the gate directly.
 
 ## 2026-12-07 afternoon (newest, read this first): 0.11.4 PUBLISHED on all three (owner: "fold it and pub to 3")

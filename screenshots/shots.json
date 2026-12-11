@@ -1,0 +1,238 @@
+{
+  "schema": 1,
+  "repo": "https://github.com/RGlabs84/VikingOS",
+  "plan": {
+    "new_in": [
+      {
+        "id": "preview",
+        "claim": "your live figure beside the slots",
+        "visible": true
+      },
+      {
+        "id": "wings-slot",
+        "claim": "your wings leave the Cape slot for one of their own",
+        "visible": true
+      },
+      {
+        "id": "helmet-eye",
+        "claim": "A small eye on the Helm slot",
+        "visible": true
+      },
+      {
+        "id": "chat-lock",
+        "claim": "ends the chat bar",
+        "visible": true
+      },
+      {
+        "id": "moves-once",
+        "claim": "Two things move once",
+        "visible": false,
+        "why": "an upgrade note about two one-time moves, nothing on screen to picture"
+      },
+      {
+        "id": "wings-and-cape",
+        "claim": "Wings and a cape",
+        "visible": false,
+        "why": "a note on a server setting of another mod, nothing on screen to picture"
+      },
+      {
+        "id": "versions-match",
+        "claim": "Versions must match",
+        "visible": false,
+        "why": "a version rule for server and players, nothing on screen to picture"
+      }
+    ],
+    "windows": [
+      {
+        "id": "f10-menu",
+        "claim": "The menu is a window like any other"
+      },
+      {
+        "id": "hall-window",
+        "claim": "opens the Hall of Arms on its own"
+      },
+      {
+        "id": "chat-window",
+        "claim": "a picker and autocomplete"
+      },
+      {
+        "id": "trade-window",
+        "claim": "two columns, both confirm"
+      }
+    ]
+  },
+  "shots": [
+    {
+      "file": "screenshots/01-hero-preview.jpg",
+      "sha256": "f6a57ceaf5ac95f764cd66293ed43ae5984f13524be6316dd28a6a5bcaf14cf3",
+      "kind": "hero",
+      "covers": "hero",
+      "shows": "The inventory open on the default layout: the bag, the gear slots with the Viking figure beside them, the crafting panel, and the clock and compass in the bottom right corner",
+      "mod_version": "0.12.0",
+      "game_version": "1.0.32",
+      "date": "2026-12-11",
+      "resolution": "1920x1080",
+      "method": "autotest",
+      "rig": "tools/vos-autotest/run-autotest.ps1",
+      "dll_sha256": "7e71d8a74c34c681ddb42a7be3773b75a8539dea1a55b0204b9c4dad051459bd",
+      "frame": {
+        "overlay": "none",
+        "names": "none",
+        "paths": "none"
+      },
+      "claim": "your gear in slots of its own"
+    },
+    {
+      "file": "screenshots/02-preview-figure.png",
+      "sha256": "7290929dad6f8ed80c0ddc1240334f9e9d2b7e86c550c101ff5785349b571e6d",
+      "kind": "new-in",
+      "covers": "preview",
+      "shows": "The Hall of Arms panel on the bag: slot cells in columns, rune stones below, and the live Viking figure at the right",
+      "mod_version": "0.12.0",
+      "game_version": "1.0.32",
+      "date": "2026-12-11",
+      "resolution": "1920x1080",
+      "method": "autotest",
+      "rig": "tools/vos-autotest/run-autotest.ps1",
+      "dll_sha256": "7e71d8a74c34c681ddb42a7be3773b75a8539dea1a55b0204b9c4dad051459bd",
+      "frame": {
+        "overlay": "none",
+        "names": "none",
+        "paths": "none"
+      }
+    },
+    {
+      "file": "screenshots/03-wings-slot.png",
+      "sha256": "cdf3890a6d91cc40034a4fec3740ea184fb04682775afc6fbb01c07be0c569cf",
+      "kind": "new-in",
+      "covers": "wings-slot",
+      "shows": "The slot panel with a pair of wings in their own cell and a cape worn in the Cape cell, the figure wearing the cape",
+      "mod_version": "0.12.0",
+      "game_version": "1.0.32",
+      "date": "2026-12-11",
+      "resolution": "1920x1080",
+      "method": "autotest",
+      "rig": "tools/vos-autotest/run-autotest.ps1",
+      "dll_sha256": "7e71d8a74c34c681ddb42a7be3773b75a8539dea1a55b0204b9c4dad051459bd",
+      "frame": {
+        "overlay": "none",
+        "names": "none",
+        "paths": "none"
+      }
+    },
+    {
+      "file": "screenshots/04-helmet-eye.png",
+      "sha256": "d0f71f708f6d2f692f26c514d5f3c0fcbf8bd4c1fd45a0cf2c055db3e8fad19b",
+      "kind": "new-in",
+      "covers": "helmet-eye",
+      "shows": "The slot panel after one click on the Helm slot's eye: the figure is bare headed while the helmet is still in its slot",
+      "mod_version": "0.12.0",
+      "game_version": "1.0.32",
+      "date": "2026-12-11",
+      "resolution": "1920x1080",
+      "method": "autotest",
+      "rig": "tools/vos-autotest/run-autotest.ps1",
+      "dll_sha256": "7e71d8a74c34c681ddb42a7be3773b75a8539dea1a55b0204b9c4dad051459bd",
+      "frame": {
+        "overlay": "none",
+        "names": "none",
+        "paths": "none"
+      }
+    },
+    {
+      "file": "screenshots/05-chat-lock.png",
+      "sha256": "acb6be0d7edef29246b20eb0a702dd60bf735268f4d3e57b20502218a1bbe10f",
+      "kind": "new-in",
+      "covers": "chat-lock",
+      "shows": "The right end of the chat button bar: Whisper, Reply, Trade and the small Lock button, dimmed because the player is in no guild or group",
+      "mod_version": "0.12.0",
+      "game_version": "1.0.32",
+      "date": "2026-12-11",
+      "resolution": "1920x1080",
+      "method": "autotest",
+      "rig": "tools/vos-autotest/run-autotest.ps1",
+      "dll_sha256": "7e71d8a74c34c681ddb42a7be3773b75a8539dea1a55b0204b9c4dad051459bd",
+      "frame": {
+        "overlay": "none",
+        "names": "none",
+        "paths": "none"
+      }
+    },
+    {
+      "file": "screenshots/06-f10-menu.jpg",
+      "sha256": "e8c762522d7c203c9e501fc674ea91bb32dadcc08860712c93883f72ef13c341",
+      "kind": "window",
+      "covers": "f10-menu",
+      "shows": "The F10 edit menu open on the right of the game screen with its search, preset row, frame style and element list; the red outlines are the edit mode's own overlay",
+      "mod_version": "0.12.0",
+      "game_version": "1.0.32",
+      "date": "2026-12-11",
+      "resolution": "1920x1080",
+      "method": "autotest",
+      "rig": "tools/vos-autotest/run-autotest.ps1",
+      "dll_sha256": "7e71d8a74c34c681ddb42a7be3773b75a8539dea1a55b0204b9c4dad051459bd",
+      "frame": {
+        "overlay": "subject",
+        "names": "none",
+        "paths": "none"
+      }
+    },
+    {
+      "file": "screenshots/07-hall-window.png",
+      "sha256": "57f79ab9f56cb163ecb217d1c695bad452101db5a2939912738281d52c766779",
+      "kind": "window",
+      "covers": "hall-window",
+      "shows": "The Hall of Arms opened on its own with the P key: its slots, rune stones and figure in a window over the game, with its Close button",
+      "mod_version": "0.12.0",
+      "game_version": "1.0.32",
+      "date": "2026-12-11",
+      "resolution": "1920x1080",
+      "method": "autotest",
+      "rig": "tools/vos-autotest/run-autotest.ps1",
+      "dll_sha256": "7e71d8a74c34c681ddb42a7be3773b75a8539dea1a55b0204b9c4dad051459bd",
+      "frame": {
+        "overlay": "none",
+        "names": "none",
+        "paths": "none"
+      }
+    },
+    {
+      "file": "screenshots/08-chat-pickers.jpg",
+      "sha256": "4f0e8de7047ff11a6b7e4b8b5742938a2f10a132048a42a1b2c467574903618f",
+      "kind": "window",
+      "covers": "chat-window",
+      "shows": "The chat window with its button bar and the emoji picker open above it",
+      "mod_version": "0.12.0",
+      "game_version": "1.0.32",
+      "date": "2026-12-11",
+      "resolution": "1920x1080",
+      "method": "autotest",
+      "rig": "tools/vos-autotest/run-autotest.ps1",
+      "dll_sha256": "7e71d8a74c34c681ddb42a7be3773b75a8539dea1a55b0204b9c4dad051459bd",
+      "frame": {
+        "overlay": "none",
+        "names": "none",
+        "paths": "none"
+      }
+    },
+    {
+      "file": "screenshots/09-trade-window.png",
+      "sha256": "d23b93e12ec9ceb3f185b291b05d30d6f6e6eb7d53d147e12795872a86938f81",
+      "kind": "window",
+      "covers": "trade-window",
+      "shows": "The trade window with two empty offer columns, a Confirm button and a Cancel button",
+      "mod_version": "0.12.0",
+      "game_version": "1.0.32",
+      "date": "2026-12-11",
+      "resolution": "1920x1080",
+      "method": "autotest",
+      "rig": "tools/vos-autotest/run-autotest.ps1",
+      "dll_sha256": "7e71d8a74c34c681ddb42a7be3773b75a8539dea1a55b0204b9c4dad051459bd",
+      "frame": {
+        "overlay": "none",
+        "names": "none",
+        "paths": "none"
+      }
+    }
+  ]
+}
