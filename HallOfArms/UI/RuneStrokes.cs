@@ -6,11 +6,12 @@ namespace BarrkUI.HallOfArms
     // into wood and stone with straight strokes, which is why they need no font: NorseArt rasterises these. Pure data.
     //
     // Elder Futhark for the sockets (the rune chosen for each slot's meaning: ᛒ for the mail shirt, ᛏ Tyr on the sword hand, ᚠ wealth
-    // for the treasure-finding Wishbone, ᛋ the sun through the mist, ᚦ the thorn for the arrows, ᚨ Odin for a spellbook) and Younger
-    // Futhark for the title,
-    // "ᚼᛅᛚᛚ ᚢᚠ ᛅᚱᛘᛋ" (Hall of Arms).
+    // for the treasure-finding Wishbone, ᛋ the sun through the mist, ᚦ the thorn for the arrows, ᚨ Odin for a spellbook, ᛉ the raised
+    // wings).
     internal static class RuneStrokes
     {
+        public const char EyeOpen = '\uE001', EyeShut = '\uE002';
+
         // Each stroke is a polyline: x0, y0, x1, y1, ...
         private static readonly Dictionary<char, float[][]> _runes = new Dictionary<char, float[][]>
         {
@@ -32,15 +33,11 @@ namespace BarrkUI.HallOfArms
             ['ᚨ'] = new[] { new[] { .3f, 0f, .3f, 1f }, new[] { .3f, .04f, .74f, .34f }, new[] { .3f, .3f, .74f, .6f } },
             ['ᚹ'] = new[] { new[] { .3f, 0f, .3f, 1f }, new[] { .3f, 0f, .72f, .26f, .3f, .52f } },
             ['ᚦ'] = new[] { new[] { .32f, 0f, .32f, 1f }, new[] { .32f, .26f, .72f, .5f, .32f, .74f } },
-            // Younger Futhark, for the title
-            ['ᚼ'] = new[] { new[] { .5f, 0f, .5f, 1f }, new[] { .2f, .25f, .8f, .75f }, new[] { .8f, .25f, .2f, .75f } },
-            ['ᛅ'] = new[] { new[] { .5f, 0f, .5f, 1f }, new[] { .22f, .62f, .78f, .34f } },
-            ['ᚢ'] = new[] { new[] { .3f, 1f, .3f, 0f, .72f, .34f, .72f, 1f } },
-            ['ᛘ'] = new[] { new[] { .5f, 0f, .5f, 1f }, new[] { .2f, 0f, .5f, .36f, .8f, 0f } }
+            // Not runes: the eye on the helm's socket, open (the helmet shows) and struck through (it is hidden). Private-use letters.
+            [EyeOpen] = new[] { new[] { 0f, .5f, .28f, .24f, .72f, .24f, 1f, .5f, .72f, .76f, .28f, .76f, 0f, .5f }, new[] { .5f, .38f, .62f, .5f, .5f, .62f, .38f, .5f, .5f, .38f } },
+            [EyeShut] = new[] { new[] { 0f, .5f, .28f, .24f, .72f, .24f, 1f, .5f, .72f, .76f, .28f, .76f, 0f, .5f }, new[] { .14f, .96f, .86f, .04f } },
         };
 
         public static bool TryGet(char rune, out float[][] strokes) => _runes.TryGetValue(rune, out strokes);
-
-        public const string Title = "ᚼᛅᛚᛚ ᚢᚠ ᛅᚱᛘᛋ";
     }
 }

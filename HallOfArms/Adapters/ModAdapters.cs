@@ -31,6 +31,7 @@ namespace BarrkUI.HallOfArms
             Try("Jewelcrafting", BindJewelcrafting);
             Try("Backpacks", BindBackpacks);
             Try("BowsBeforeHoes", BindBowsBeforeHoes);
+            Try("Wings of the Valkyrie", BindWings);
         }
 
         private static void Try(string mod, Action bind)
@@ -117,6 +118,32 @@ namespace BarrkUI.HallOfArms
             });
             Log.LogInfo($"Hall of Arms: BowsBeforeHoes {bbh.Metadata.Version} found; Quiver slot.");
         }
+
+        // ---- Wings of the Valkyrie: Wings ---------------------------------------------------------------------------------------
+
+        // Every tier's prefab is named "WingsOf_<tier>" (WingsItem.Tiers, 2.3.0); those names are saved in characters, so they stay.
+        internal const string WingsPrefix = "WingsOf_";
+
+        // The wings are cape-typed items that their mod wears in the game's cape OR trinket field, as its server's WingsSlot rule says.
+        // Without a slot of their own they were sent to the Cape cell, and stayed in the bag when a cape was already there. The slot is
+        // a home for the item only: which field wears them, and so whether a cape or a trinket can be worn too, is still that mod's and
+        // its server's decision.
+        private static void BindWings()
+        {
+            PluginInfo wings = Find("wubarrk.wingsofthevalkyrie");
+            if (wings == null) return;
+
+            SlotRegistry.Register(new SlotDef
+            {
+                Key = "wov.wings", Label = "Wings", LabelKey = "vos_hall_slot_wings", Rune = "ᛉ", Anatomy = Anatomy.Satchel, Kind = SlotKind.Gear, Owner = "Wings of the Valkyrie",
+                PreferredCell = 16, Priority = Priority,
+                Accepts = IsWings
+            });
+            Log.LogInfo($"Hall of Arms: Wings of the Valkyrie {wings.Metadata.Version} found; Wings slot.");
+        }
+
+        internal static bool IsWings(ItemDrop.ItemData item) =>
+            item?.m_dropPrefab != null && item.m_dropPrefab.name.StartsWith(WingsPrefix, StringComparison.Ordinal);
 
         // ---- helpers ------------------------------------------------------------------------------------------------------------
 

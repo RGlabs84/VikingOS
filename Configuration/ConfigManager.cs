@@ -649,7 +649,7 @@ namespace BarrkUI.Configuration
             // ---- 10 - Hall of Arms ----------------------------------------------------------------------
 
             hallOfArmsEngine = BindLocal(config, "10 - Hall of Arms", "Slots", HallOfArms.ArmsEngineMode.Auto,
-                "Hall of Arms gives your equipment its own slots: three rows after your bag that hold what you wear (helm, chest, legs, cape, utility, trinket, and the slots of Jewelcrafting, Backpacks and BowsBeforeHoes when they are installed) plus slots for your arrows and three quick slots. Auto turns it on unless AzuExtendedPlayerInventory is installed; then VikingOS stays out of its way and only skins its panel. Off empties the rows into your bag (gear stays worn) and gives the inventory back to vanilla. Before removing VikingOS, set this to Off or type vikingos_slots_unpack, or Valheim will drop whatever is still in the rows at your feet.");
+                "Hall of Arms gives your equipment its own slots: three rows after your bag that hold what you wear (helm, chest, legs, cape, utility, trinket, and the slots of Jewelcrafting, Backpacks, BowsBeforeHoes and Wings of the Valkyrie when they are installed) plus slots for your arrows and three quick slots. Auto turns it on unless AzuExtendedPlayerInventory is installed; then VikingOS stays out of its way and only skins its panel. Off empties the rows into your bag (gear stays worn) and gives the inventory back to vanilla. Before removing VikingOS, set this to Off or type vikingos_slots_unpack, or Valheim will drop whatever is still in the rows at your feet.");
 
             hallOfArmsExtraUtility = BindLocal(config, "10 - Hall of Arms", "Wishbone and Demister Slots", true,
                 "The Wishbone and the Demister (Wisplight) get slots of their own, so both can be worn alongside whatever is in the Utility slot (a Megingjord, say). Off: they are plain Utility items again, one at a time, as in vanilla.");
@@ -670,10 +670,20 @@ namespace BarrkUI.Configuration
 
             hallOfArmsPanel = BindLocal(config, "10 - Hall of Arms", "Show Panel", true,
                 "The Hall of Arms panel beside your inventory: every slot as a cell on the bag's edge (Compact), or your figure in a carved doorway with the slots round it (the other arrangements), plus the pouch and the rune stones. Off hides the panel (the slots still work; their cells then show nowhere, so keep it on unless you are testing).");
-            // Compact is the default since 0.11.4 (owner, 2026-12-06: "needs a way better extended inventory layout", "it seems to always
+            // Preview is the default since 0.12.0 (owner, 2026-12-11: "default to a extended layout with the preview but no hall of arms").
+            // Compact was the default in 0.11.4 (owner, 2026-12-06: "needs a way better extended inventory layout", "it seems to always
             // show UO"). A profile that already has this setting written keeps its value: BepInEx only uses the default for a new file.
-            hallOfArmsArrangement = BindLocal(config, "10 - Hall of Arms", "Arrangement", HallOfArms.ArmsPreset.Compact,
-                "Where the slots sit. Compact: no figure, only the slots, as cells the size of the bag's own in a slim panel hung on the bag's edge, with the rune stones in a small row beneath and the pages opening beside it (Panel Scale does not apply). UoBody: in two columns either side of your figure, the way Ultima Online's paperdoll does it. Strip: in a column of wells on the right of the figure. Grid: in three columns to the left of the figure. Each arrangement keeps its own socket moves from the layout editor (F10), and the Compact panel keeps its own place apart from the figure panel's.");
+            hallOfArmsArrangement = BindLocal(config, "10 - Hall of Arms", "Arrangement", HallOfArms.ArmsPreset.Preview,
+                "Where the slots sit. Preview: the Compact panel with your live figure beside the slots, as wide as the space before the crafting panel allows (where there is no room for it, the panel is Compact). Compact: no figure, only the slots, as cells the size of the bag's own in a slim panel hung on the bag's edge, with the rune stones in a small row beneath and the pages opening beside it (Panel Scale does not apply). UoBody: in two columns either side of your figure, the way Ultima Online's paperdoll does it. Strip: in a column of wells on the right of the figure. Grid: in three columns to the left of the figure. Each arrangement keeps its own socket moves from the layout editor (F10), and the Compact panel keeps its own place apart from the figure panel's.");
+            // 0.12.0 (owner, 2026-12-11): every profile moves to the Preview arrangement ONCE, also one that had saved another. The mark
+            // below is written in the same step, so a player who changes it back is never moved again.
+            ConfigEntry<bool> previewApplied = BindLocal(config, "10 - Hall of Arms", "Preview Arrangement Applied", false,
+                "Bookkeeping, leave it alone: VikingOS 0.12.0 switched Arrangement to Preview once on this profile. Setting it to false switches it once more at the next start.");
+            if (!previewApplied.Value)
+            {
+                hallOfArmsArrangement.Value = HallOfArms.ArmsPreset.Preview;
+                previewApplied.Value = true;
+            }
             hallOfArmsLook = BindLocal(config, "10 - Hall of Arms", "Look", HallOfArms.HallLook.Auto,
                 "Norse: carved oak, iron bands, runes. Leather: the VALtima leather and brass (only where VALtima's art is installed). Auto: Leather in VALtima, Norse everywhere else.");
             hallOfArmsScale = BindLocalRanged(config, "10 - Hall of Arms", "Panel Scale", 0.85f,

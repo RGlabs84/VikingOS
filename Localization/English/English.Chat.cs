@@ -28,6 +28,14 @@ namespace BarrkUI
             { "vos_chat_picker_trade", "TRADE WITH" },
 
             // tooltips of the strip's buttons
+            // the Guilds / Groups lock (only drawn when one of those mods is installed)
+            { "vos_chat_lock", "Lock" },
+            { "vos_chat_lock_guild", "Guild" },
+            { "vos_chat_lock_group", "Group" },
+            { "vos_chat_lock_tip", "Keep what you type going to your guild or group chat. Click again for the next one, then back to normal chat." },
+            { "vos_chat_lock_tip_guild", "Locked to guild chat: everything you type goes to your guild. Click for the next channel, or back to normal chat." },
+            { "vos_chat_lock_tip_group", "Locked to group chat: everything you type goes to your group. Click to go back to normal chat." },
+            { "vos_chat_lock_tip_none", "Join a guild or a group to lock your chat to it." },
             { "vos_chat_shout_tip", "When on, everything you type goes out as a shout that every player hears. Click to switch it on or off." },
             { "vos_chat_emoji_tip", "Open the emoji list and click one to add it to your message. You can also type :name: yourself." },
             { "vos_chat_gif_tip", "Search for a GIF and send it to chat. You can also type /gif and some words." },

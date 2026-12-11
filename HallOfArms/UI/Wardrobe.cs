@@ -19,6 +19,10 @@ namespace BarrkUI.HallOfArms
         private const string Key = "VikingOS.Looks";
         private const string Hidden = "-";
 
+        // The helm's one-click toggle (the eye on its socket), kept apart from its look so that showing the helmet again brings back the
+        // look that was chosen. Stored beside the looks under a name that is no slot's.
+        private const string HelmOff = "helm.hidden";
+
         private sealed class Row
         {
             // Label is the slot's English name, the fallback only: what the page shows is the slot's own display name (SlotDef.DisplayLabel).
@@ -59,7 +63,7 @@ namespace BarrkUI.HallOfArms
                 // The object names stay the English words (the last argument); the buttons read in the player's language.
                 r.Take = HallPage.Button(body, 64f, y + 40f, 96f, 24f, VosText.L("vos_hall_wardrobe_take"), () => TakeCarried(captured), "Take the look");
                 if (r.CanHide) HallPage.Button(body, 166f, y + 40f, 52f, 24f, VosText.L("vos_hall_wardrobe_hide"), () => Set(captured.Slot, Hidden), "Hide");
-                HallPage.Button(body, r.CanHide ? 224f : 166f, y + 40f, 52f, 24f, VosText.L("vos_hall_clear"), () => Set(captured.Slot, null), "Clear");
+                HallPage.Button(body, r.CanHide ? 224f : 166f, y + 40f, 52f, 24f, VosText.L("vos_hall_clear"), () => ClearRow(captured), "Clear");
             }
             Refresh();
         }
@@ -70,7 +74,7 @@ namespace BarrkUI.HallOfArms
             foreach (Row r in _rows)
             {
                 if (r.Icon == null) continue;
-                string look = Get(r.Slot);
+                string look = r.Slot == "helm" && HelmHidden ? Hidden : Get(r.Slot);
                 Sprite icon = null;
                 if (!string.IsNullOrEmpty(look) && look != Hidden)
                 {
@@ -90,6 +94,13 @@ namespace BarrkUI.HallOfArms
             ItemDrop.ItemData carried = InventoryGui.instance != null && InventoryGui.instance.m_dragGo != null ? InventoryGui.instance.m_dragItem : null;
             if (carried?.m_dropPrefab == null || carried.m_shared.m_itemType != r.Type) return;
             Set(r.Slot, carried.m_dropPrefab.name);
+            if (r.Slot == "helm") Set(HelmOff, null);   // a look just chosen is meant to be seen
+        }
+
+        private static void ClearRow(Row r)
+        {
+            Set(r.Slot, null);
+            if (r.Slot == "helm") Set(HelmOff, null);
         }
 
         private static string NameOf(string prefab)
@@ -116,6 +127,16 @@ namespace BarrkUI.HallOfArms
         {
             Dictionary<string, string> looks = Looks(Player.m_localPlayer);
             return looks.TryGetValue(slot, out string look) ? look : null;
+        }
+
+        public static bool HelmHidden => Get(HelmOff) != null || Get("helm") == Hidden;
+
+        // Both ways of hiding are undone by showing: the toggle's own mark, and the Hide button's on the Wardrobe page.
+        public static void ToggleHelm()
+        {
+            bool hidden = HelmHidden;
+            if (hidden && Get("helm") == Hidden) Set("helm", null);
+            Set(HelmOff, hidden ? null : "1");
         }
 
         // A prefab name, Hidden, or null to show what is worn.
@@ -145,6 +166,7 @@ namespace BarrkUI.HallOfArms
         private static int Swap(string slot, int itemHash)
         {
             if (itemHash == 0) return 0;
+            if (slot == "helm" && Get(HelmOff) != null) return 0;
             string look = Get(slot);
             if (look == null) return itemHash;
             if (look == Hidden) return 0;

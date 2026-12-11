@@ -1,5 +1,20 @@
 # Changelog — VikingOS
 
+## [0.12.0] — 2026-12-11
+
+### ✨ Added
+- **Preview, a fifth arrangement for the Hall of Arms, and the new default.** The Compact panel on your bag's edge, with your live figure in a plain frame beside the slots. Drag the figure to turn it; drop gear on it to wear it. The frame is as wide as the space before the crafting panel allows, and where there is none the panel is Compact.
+- **A Wings slot** when **Wings of the Valkyrie** is installed. Wings used to share the Cape cell, and stayed in the bag when a cape was already there. Whether a cape or a trinket can be worn with them is still decided by that mod's own `WingsSlot` setting on the server.
+- **Hide your helmet with one click:** an eye on the Helm slot. Only the look changes: the helmet stays on and keeps its armour, and every player sees it the same way. Showing it again brings back the Wardrobe look you had chosen. The Wardrobe's own **Hide** button still works.
+- **A Guild and Group chat lock.** With **Guilds** or **Groups** installed, one small **Lock** button ends the chat bar: click it and what you type goes to your guild, again for your group, again for normal chat. It is those mods' own `/g` and `/p` lock (the button only flips and reads it), a channel you are not in is skipped, and the lock lets go by itself if you leave. Without those mods there is no button and the bar is exactly as before.
+
+### 🔧 Changed
+- **Every profile moves to Preview once,** the first time this version starts, also one that had chosen another arrangement. Change **Arrangement** back and it stays (`Preview Arrangement Applied` in the config remembers that it was done).
+- **The HALL OF ARMS title and its line of runes are gone** from *UO Body*, *Strip* and *Grid*. The runes on the slots and the rune stones stay.
+
+### ⚠️ Versions
+- A 0.11.4 client cannot join a 0.12.0 server. Update the server and its players together.
+
 ## [0.11.4] — 2026-12-07
 
 ### ✨ Added

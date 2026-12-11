@@ -639,6 +639,11 @@ namespace BarrkUI.ChatOverhaul
         private const float ReplyShare = 0.75f;
         private const float HStripShares = 5f + ReplyShare;
 
+        // Guilds / Groups: the chat lock is one more, narrow, button at the end of the bar, present only when one of those mods is
+        // (ChannelLock.Available). With neither, the bar is exactly what it was.
+        private const float LockShare = 0.7f;
+        private static bool LockOn => ChannelLock.Available;
+
         // What the five controls and the grip need to be drawn whole - MEASURED, from the widest FIXED
         // label each button can wear, with the style that actually draws it. The old version budgeted
         // S(82) per button, a guess that was wrong three ways at once: the "on" states draw in Primary,
@@ -657,13 +662,15 @@ namespace BarrkUI.ChatOverhaul
         // rather than cut off. So the bar can never be wider than the screen.
         private static float MinHorizontalStripWidth =>
             GiltFrameTheme.S(HStripPad) * 2f + GiltFrameTheme.S(HStripGrip)
-            + GiltFrameTheme.S(HStripGap) * 6f + StripUnit() * HStripShares;
+            + GiltFrameTheme.S(HStripGap) * (LockOn ? 7f : 6f) + StripUnit() * (HStripShares + (LockOn ? LockShare : 0f));
 
         // The wrapped form: Shout, Emoji and GIF on the first row beside the grip, Whisper, Reply and Trade on the second,
         // so the widest row holds three shares instead of five and three quarters.
-        private static float MinTwoRowStripWidth =>
+        private static float MinTwoRowStripWidth => Mathf.Max(
             GiltFrameTheme.S(HStripPad) * 2f + GiltFrameTheme.S(HStripGrip)
-            + GiltFrameTheme.S(HStripGap) * 3f + StripUnit() * 3f;
+            + GiltFrameTheme.S(HStripGap) * 3f + StripUnit() * 3f,
+            // the second row, which carries the lock too when there is one (Whisper, Reply, Trade, Lock)
+            GiltFrameTheme.S(HStripPad) * 2f + GiltFrameTheme.S(HStripGap) * (LockOn ? 3f : 2f) + StripUnit() * (2f + ReplyShare + (LockOn ? LockShare : 0f)));
 
         private static float TwoRowStripHeight =>
             GiltFrameTheme.S(28f) * 2f + GiltFrameTheme.S(HStripGap) + GiltFrameTheme.S(14f);
@@ -863,6 +870,11 @@ namespace BarrkUI.ChatOverhaul
             // all click targets, not drop targets.
             y = DrawWhisperButtons(x, y, w, toggleH);
             y = DrawTradeButton(x, y, w, toggleH);
+            if (LockOn)
+            {
+                DrawLockButton(new Rect(x, y, w, toggleH));
+                y += toggleH + GiltFrameTheme.S(6f);
+            }
 
             string hint = MoveHint;
             _hintHeight = GiltFrameTheme.Note.CalcHeight(new GUIContent(hint), w);
@@ -925,19 +937,24 @@ namespace BarrkUI.ChatOverhaul
 
                 y += h + gap;
                 x = left;
-                float unit2 = Mathf.Max(1f, (_addonRect.xMax - pad - left - gap * 2f) / (2f + ReplyShare));
+                float unit2 = Mathf.Max(1f, (_addonRect.xMax - pad - left - gap * (LockOn ? 3f : 2f)) / (2f + ReplyShare + (LockOn ? LockShare : 0f)));
 
                 DrawWhisperBarButton(new Rect(x, y, unit2, h));
                 x += unit2 + gap;
                 DrawReplyBarButton(new Rect(x, y, unit2 * ReplyShare, h));
                 x += unit2 * ReplyShare + gap;
                 DrawTradeBarButton(new Rect(x, y, unit2, h));
+                if (LockOn)
+                {
+                    x += unit2 + gap;
+                    DrawLockButton(new Rect(x, y, unit2 * LockShare, h));
+                }
                 return;
             }
 
             // Reply rides at three quarters of a share: it is the narrowest label of the five and sits
             // beside the Whisper button that fills it.
-            const float shares = HStripShares;
+            float shares = HStripShares + (LockOn ? LockShare : 0f);
             float available = _addonRect.xMax - pad - x;
 
             // NO FLOOR ON THE SHARE, and that is the whole fix for *"buttons are cut off"*.
@@ -947,7 +964,7 @@ namespace BarrkUI.ChatOverhaul
             // the window. A button you cannot see is worse than a narrow one, and a narrow one is honest
             // about the space it has. The bar now divides exactly what it owns, and the chat box's own
             // width is the thing to widen if the labels are too tight.
-            float unit = Mathf.Max(1f, (available - gap * 5f) / shares);
+            float unit = Mathf.Max(1f, (available - gap * (LockOn ? 6f : 5f)) / shares);
 
             DrawShoutToggle(new Rect(x, y, unit, h));
             x += unit + gap;
@@ -966,6 +983,11 @@ namespace BarrkUI.ChatOverhaul
             x += replyW + gap;
 
             DrawTradeBarButton(new Rect(x, y, unit, h));
+            if (LockOn)
+            {
+                x += unit + gap;
+                DrawLockButton(new Rect(x, y, unit * LockShare, h));
+            }
         }
 
         // The bar's buttons, one method each so the one-row and two-row layouts draw exactly the same thing. Every label is
@@ -980,6 +1002,22 @@ namespace BarrkUI.ChatOverhaul
             {
                 EmojiPicker.ToggleBrowse();
             }
+        }
+
+        // Guilds and Groups: lock what you type to your guild or group chat (ChannelLock). Shown only when one of those mods is installed;
+        // greyed, not hidden, while the player is in neither, so the bar does not move. Lit while locked, and says which channel.
+        private static void DrawLockButton(Rect r)
+        {
+            ChannelLock.Tick();
+            ChannelLock.Channel now = ChannelLock.Current;
+            bool on = now != ChannelLock.Channel.Off;
+            bool can = ChannelLock.CanLock;
+            string label = VosText.L(now == ChannelLock.Channel.Guild ? "vos_chat_lock_guild" : now == ChannelLock.Channel.Group ? "vos_chat_lock_group" : "vos_chat_lock");
+            string tip = VosText.L(now == ChannelLock.Channel.Guild ? "vos_chat_lock_tip_guild" : now == ChannelLock.Channel.Group ? "vos_chat_lock_tip_group"
+                                   : can ? "vos_chat_lock_tip" : "vos_chat_lock_tip_none");
+            GUI.enabled = can;
+            if (ChatUi.FitButton(r, label, tip, on ? GiltFrameTheme.Primary : GiltFrameTheme.Button)) ChannelLock.Cycle();
+            GUI.enabled = true;
         }
 
         private static void DrawWhisperBarButton(Rect r)

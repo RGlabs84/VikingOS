@@ -8,7 +8,8 @@ namespace BarrkUI.HallOfArms
         UoBody,   // UO's paperdoll: gear in two columns either side of the figure, hands below it
         Strip,    // the VALtima frame's strip of wells on the right
         Grid,     // three columns to the left of the figure, like an extended-inventory panel
-        Compact   // no figure at all: every slot as a bag-sized cell, four to a column, in a slim panel hung on the bag
+        Compact,  // no figure at all: every slot as a bag-sized cell, four to a column, in a slim panel hung on the bag
+        Preview   // Compact with the live figure in a plain frame at its right
     }
 
     // Where everything goes on the Hall of Arms panel, in panel units (top-left origin, y down). Pure: no Unity or Valheim types, so the
@@ -37,6 +38,11 @@ namespace BarrkUI.HallOfArms
         // under the sockets.
         public const float CompactPad = 8f, CompactSeam = 2f, CompactRuneGap = 6f, CompactRuneHeight = 30f;
 
+        // Preview: the gap between the last column and the figure's frame, and how wide the frame may be. The panel picks the widest of
+        // these that fits beside the bag (the crafting panel limits it); 0 means none fits, and the panel is then exactly Compact.
+        public const float FigureGap = 8f;
+        public static readonly float[] FigureWidths = { 226f, 200f, 176f, 152f, 128f };
+
         // The size a page (Stats, Wardrobe, Loadouts) opens at: the UO Body doorway and its margin. The figure arrangements open a
         // page over the figure; Compact has none, and hangs a box of this size outside the panel.
         public const float PageW = 312f, PageH = 384f;
@@ -63,7 +69,7 @@ namespace BarrkUI.HallOfArms
             // The panel these boxes are laid out on: the fixed canvas for the figure arrangements, as wide as its columns in Compact.
             public float PanelW = Width, PanelH = Height;
 
-            // False in Compact: no figure, plaque, hand sockets or stats strip (those boxes stay empty), and Runes is a row, not a column.
+            // False in Compact and Preview (which has a Doll box all the same): no figure, plaque, hand sockets or stats strip (those boxes stay empty), and Runes is a row, not a column.
             public bool Figure = true;
 
             // Compact only: from the panel's top edge down to the top of the first row's cells (a bag-sized cell sits in the middle
@@ -80,13 +86,14 @@ namespace BarrkUI.HallOfArms
 
         // pitch and cell are the bag's own (see BagPitch); only Compact reads them. gutter (Compact only, panel units) is empty oak
         // left of the sockets and the rune row: the panel reaches back over it to the bag's wood, and the bag's roundels stand on it.
-        public static Result Layout(ArmsPreset preset, IList<SlotIn> slots, float pitch = BagPitch, float cell = BagCell, float gutter = 0f)
+        public static Result Layout(ArmsPreset preset, IList<SlotIn> slots, float pitch = BagPitch, float cell = BagCell, float gutter = 0f, float figure = 0f)
         {
             switch (preset)
             {
                 case ArmsPreset.Strip: return Strip(slots);
                 case ArmsPreset.Grid: return Grid(slots);
                 case ArmsPreset.Compact: return Compact(slots, pitch, cell, gutter);
+                case ArmsPreset.Preview: return WithFigure(Compact(slots, pitch, cell, gutter), figure);
                 default: return UoBody(slots);
             }
         }
@@ -225,6 +232,17 @@ namespace BarrkUI.HallOfArms
             return r;
         }
 
+        // ---- Preview -------------------------------------------------------------------------------------------------------------
+
+        // Compact's panel made wider by a frame for the figure, as tall as the sockets and the rune row together. Nothing else moves.
+        private static Result WithFigure(Result r, float figure)
+        {
+            if (!(figure > 0f) || float.IsInfinity(figure)) return r;
+            r.Doll = new Box(r.PanelW - CompactPad + FigureGap, CompactPad, figure, r.PanelH - 2f * CompactPad);
+            r.PanelW += FigureGap + figure;
+            return r;
+        }
+
         // ---- shared --------------------------------------------------------------------------------------------------------------
 
         private static Result Common(Box doll, Box plaque, Box main, Box off)
@@ -300,6 +318,7 @@ namespace BarrkUI.HallOfArms
                 named.Add(new KeyValuePair<string, Box>("(main hand)", r.MainHand));
                 named.Add(new KeyValuePair<string, Box>("(off hand)", r.OffHand));
             }
+            else if (r.Doll.W > 0f) named.Add(new KeyValuePair<string, Box>("(figure)", r.Doll));
             named.Add(new KeyValuePair<string, Box>("(runes)", r.Runes));
             if (r.Stats.W > 0f) named.Add(new KeyValuePair<string, Box>("(stats)", r.Stats));
             for (int i = 0; i < named.Count; i++)

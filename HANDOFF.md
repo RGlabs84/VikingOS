@@ -1,5 +1,20 @@
 # HANDOFF — VikingOS
 
+## 2026-12-11 (newest, read this first): 0.12.0 built and played in the rig; NOT committed, NOT folded, NOT published
+
+- **Branch** `feat/wings-slot-hide-helm-preview` (off `fix/hall-dialogs-chat-arrow-slots`), nothing committed. Version 0.12.0 (`BarrkUI.csproj`, `Plugin.cs`, `HexiumDist/manifest.json`).
+- **Owner's asks, all in:** a Wings slot (`ModAdapters.BindWings`, key `wov.wings`); a one-click helm hide, the eye on the Helm socket (`HallOfArmsPanel.BuildEye`, `Wardrobe.ToggleHelm`);
+  the Hall's extended layout with the live preview and the runes but no HALL OF ARMS title as the default (new `ArmsPreset.Preview`; every profile moves to it ONCE, config `Preview Arrangement Applied`);
+  a Guilds / Groups chat lock on the chat bar (`Chat/ChannelLock.cs`, the mods' own `/g` `/p` mode, facts in `libs-Tools/GUILDS-GROUPS-CHAT-LOCK-FACTS.md`).
+- **Verdicts on this tree:** build 0 warnings 0 errors (plugin and driver); `slotmap-test` PASS 10262 of 10262 (with new Preview rules); translations PASS 0 failed of 30551;
+  server smoke PASS 0 failed of 12; client autotest run `20261211-064116` (1920x1080, Wings 2.3.0, Groups 1.2.12 and Guilds 1.1.14 in the private pack):
+  **NOT ASSESSED: 366 pass, 0 fail, 1 skipped of 367** (the skip is the same as ever: quest windows need VALtimaOnline, and a two-player trade). New phase V passed 16 of 16.
+- **NOT tested:** clicking the Lock button while really in a guild or group (the rig character is in neither, so it was seen greyed out only); the wings' own flight and the
+  `WingsSlot` rule with a cape (only "both worn, each in its own slot"); a second client; the Preview figure at other resolutions (1280x720 not run); the Leather look; old saves; clean install of a fold.
+- **Looks to judge (owner):** `runs\20261211-064116\img` V1-preview, V2-helmet-hidden, V3-wings-and-cape, G-uobody (title gone), C1-chat (Lock button). In V1 the HUD clock and compass overlap the panel's top row in the rig's inventory view (they did before too; F10 moves them).
+- **Next:** owner looks at the shots; then commit, fold (`fold-packages.py`, forge `README.src.md` with `--check-badges`), publish only on the owner's word. A guild/group lock click test would need a stand-in guild (TerroritySmellatory `tests\autotest-win\src\Multiplayer.cs` has one).
+- **Queue note:** build, driver, slotmap and smoke all ran through `heavy.ps1`; a wrapper of mine once mangled the cap argument (gate refused, nothing ran), so call the gate directly.
+
 ## 2026-12-07 afternoon (newest, read this first): 0.11.4 PUBLISHED on all three (owner: "fold it and pub to 3")
 
 - **Released:** `HexiumDist\VikingOS-v0.11.4.zip` (7 files, sha256 7cb9d2ef...; DLL sha256 d5b96d16..., the build the tests ran on).

@@ -666,6 +666,70 @@ namespace VOSAutoTest
             Check(inv.ContainsItem(berries) && InSlot(berries, "quick1"), "the rest stay in Quick 1", $"at {berries.m_gridPos}");
         }
 
+        // ------------------------------------------------------------------------------------------ V: Preview, the helm's eye, the wings
+        // What the player's model is drawing on the head right now (the hash VisEquipment last set, which is also what goes to other players).
+        static readonly HarmonyLib.AccessTools.FieldRef<VisEquipment, int> HelmetHash = HarmonyLib.AccessTools.FieldRefAccess<VisEquipment, int>("m_currentHelmetItemHash");
+        static int ShownHelm(Player p) => HelmetHash(p.m_visEquipment);
+
+        IEnumerator PhaseV()
+        {
+            Player p = Player.m_localPlayer;
+            Inventory inv = p.GetInventory();
+            ConfigManager.hallOfArmsArrangement.Value = ArmsPreset.Preview;
+            yield return Wear("HelmetBronze", "helm", "a bronze helmet");
+            yield return OpenInventory(4.5f);
+            RectTransform panel = CompactPanel;
+            Transform figure = panel != null ? panel.GetComponentsInChildren<Transform>(false).FirstOrDefault(t => t.name == "Figure") : null;
+            Check(panel != null && figure != null && HallOfArmsPanel.FigureWidth > 0f, "Preview shows the live figure beside the slots", $"figure width {HallOfArmsPanel.FigureWidth:0} units");
+            if (panel == null) yield break;
+            RawImage live = figure != null ? figure.GetComponentInChildren<RawImage>(true) : null;
+            Check(live != null && live.texture != null, "the figure is filmed into its frame", live != null && live.texture != null ? $"{live.texture.width}x{live.texture.height}" : "no texture");
+            Check(Sockets(panel).Count() == ExpectedSockets(), "Preview has a socket for every slot", $"{Sockets(panel).Count()} of {ExpectedSockets()}");
+            Check(panel.GetComponentsInChildren<Transform>(true).Any(t => t.name == "Rune Stones"), "the rune stones stay", "");
+            Check(panel.GetComponentsInChildren<Transform>(true).All(t => !t.name.StartsWith("VikingOS hall title", StringComparison.Ordinal)), "no HALL OF ARMS title", "");
+            Rect pr = ScreenRect(panel);
+            var crafting = Gui.m_crafting.GetComponentsInChildren<Image>(false).Where(BarrkUI.UI.PanelTheme.IsPanelBackground).Select(i => ScreenRect(i.rectTransform)).ToList();
+            Check(!crafting.Any(c => c.Overlaps(pr)) && pr.xMax <= Screen.width && pr.yMin >= 0f, "Preview stays clear of the crafting panel and on the screen", $"panel {R(pr)}; crafting {string.Join(" ", crafting.Select(R))}");
+            ProbeCells(panel, out int reached, out int probed, out string blocker);
+            Check(probed > 0 && reached == probed, "a click on every socket's cell lands on the cell", $"{reached} of {probed}; {blocker}");
+            yield return Shot("V1-preview");
+
+            // The eye, pressed as a click presses it.
+            Transform socket = Socket(panel, "Helm");
+            Button eye = socket != null ? socket.GetComponentsInChildren<Button>(true).FirstOrDefault(b => b.name == "VikingOS helm eye") : null;
+            Check(eye != null && eye.gameObject.activeInHierarchy, "the helm's socket has its eye", "");
+            if (eye != null && worn.TryGetValue("helm", out var helmet))
+            {
+                float armour = p.GetBodyArmor();
+                int before = ShownHelm(p);
+                Check(before != 0, "the helmet shows to begin with", before.ToString());
+                eye.onClick.Invoke();
+                yield return Sec(1f);
+                Check(Wardrobe.HelmHidden && ShownHelm(p) == 0, "one click hides the helmet, for everyone (the networked look is empty)", $"helmet look {ShownHelm(p)}");
+                Check(p.IsItemEquiped(helmet) && Mathf.Approximately(armour, p.GetBodyArmor()), "it is still worn and still protects", $"armour {armour:0.#} -> {p.GetBodyArmor():0.#}");
+                yield return Shot("V2-helmet-hidden");
+                eye.onClick.Invoke();
+                yield return Sec(1f);
+                Check(!Wardrobe.HelmHidden && ShownHelm(p) == before, "a second click shows it again", $"helmet look {ShownHelm(p)}");
+            }
+
+            if (ObjectDB.instance.GetItemPrefab("WingsOf_Crude") == null) Result("SKIP", "the Wings slot", "Wings of the Valkyrie is not in this run's pack");
+            else
+            {
+                Gui.Hide();
+                yield return Sec(0.8f);
+                yield return Wear("CapeTrollHide", "cape", "a troll hide cape");
+                yield return Wear("WingsOf_Crude", "wov.wings", "a pair of Crude Wings");
+                Check(worn.TryGetValue("cape", out var cape) && worn.TryGetValue("wov.wings", out var wings) && p.IsItemEquiped(cape) && p.IsItemEquiped(wings) && InSlot(cape, "cape"),
+                    "the cape and the wings are worn together, each in its own slot", "");
+                yield return OpenInventory(3f);
+                yield return Shot("V3-wings-and-cape");
+            }
+            ConfigManager.hallOfArmsArrangement.Value = ArmsPreset.Compact;
+            yield return Sec(4f);
+            if (InventoryGui.IsVisible()) { Gui.Hide(); yield return Sec(0.8f); }
+        }
+
         // ------------------------------------------------------------------------------------------ Z: a real bow shot
         // The player's attack button is held for them: a Harmony prefix on Player.SetControls, which the game calls every physics
         // step with what the keyboard says (nothing, here).

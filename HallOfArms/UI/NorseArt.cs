@@ -181,9 +181,8 @@ namespace BarrkUI.HallOfArms
         // One rune, cut and painted: a dark groove under a red stroke.
         public static Sprite Rune(char rune, int size = 32) => Cached($"rune{(int)rune}@{size}", () => RuneRaster(rune.ToString(), size, size, RuneRed).ToSprite("VikingOS rune", Vector4.zero));
 
-        // A line of runes (the title).
-        public static Sprite RuneLine(string text, int height, Color paint) => Cached($"line{text}@{height}{paint}", () =>
-            RuneRaster(text, Mathf.CeilToInt(height * 0.62f * text.Length), height, paint).ToSprite("VikingOS rune line", Vector4.zero));
+        // The same in plain white, for a glyph that is tinted where it is used (the eye on the helm's socket).
+        public static Sprite Glyph(char rune, int size) => Cached($"glyph{(int)rune}@{size}", () => RuneRaster(rune.ToString(), size, size, Color.white).ToSprite("VikingOS glyph", Vector4.zero));
 
         // A plain white square, for tinted fills and glows.
         public static Sprite White() => Cached("white", () =>

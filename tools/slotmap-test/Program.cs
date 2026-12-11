@@ -11,6 +11,7 @@ namespace SlotMapTest
     //   2. The same input gives the same output.
     //   3. UO Body, Strip and Grid give, bit for bit, the boxes the file at HEAD gave (SlotMapOld.cs), on a 620x690 panel.
     //   4. Compact gives every slot a socket, four to a column with no holes, in the stated order, on a panel cut to its columns.
+    //   5. Preview is Compact, socket for socket, with a frame for the figure at its right.
     // Exit code 0 PASS, 1 FAIL. The last line carries the count: "PASS: n of n checks".
     internal static class Program
     {
@@ -209,6 +210,28 @@ namespace SlotMapTest
             }
         }
 
+        // ---- Preview -----------------------------------------------------------------------------------------------------------------
+
+        // With no figure Preview is exactly Compact; with one, every socket and the rune row are where Compact has them, and the panel is
+        // wider by the gap and the frame, which stands clear of everything.
+        private static void PreviewRules(List<SlotMap.SlotIn> slots, float pitch, float cell, string name)
+        {
+            SlotMap.Result compact = SlotMap.Layout(ArmsPreset.Compact, slots, pitch, cell, 30f);
+            foreach (float none in new[] { 0f, -5f, float.NaN, float.PositiveInfinity })
+                Check(SameResult(compact, SlotMap.Layout(ArmsPreset.Preview, slots, pitch, cell, 30f, none)), $"{name}: a figure of {none} is exactly Compact");
+            foreach (float w in SlotMap.FigureWidths)
+            {
+                SlotMap.Result r = SlotMap.Layout(ArmsPreset.Preview, slots, pitch, cell, 30f, w);
+                string at = $"{name}, figure {w}";
+                Check(!r.Figure && r.Sockets.Count == slots.Count && compact.Sockets.All(kv => Bits(kv.Value, r.Sockets[kv.Key])) && Bits(r.Runes, compact.Runes),
+                    $"{at}: sockets and runes are where Compact has them");
+                Check(Near(r.PanelW, compact.PanelW + SlotMap.FigureGap + w) && Bits(r.PanelH, compact.PanelH) && Bits(r.CellTop, compact.CellTop), $"{at}: the panel is wider by the gap and the frame");
+                Check(Near(r.Doll.W, w) && r.Doll.H > 200f && r.Doll.Inside(r.PanelW, r.PanelH), $"{at}: the figure {r.Doll} is inside the panel");
+                List<string> problems = SlotMap.Problems(r);
+                Check(problems.Count == 0, $"{at}: no Problems ({string.Join("; ", problems)})");
+            }
+        }
+
         private static bool SameResult(SlotMap.Result a, SlotMap.Result b) =>
             Bits(a.PanelW, b.PanelW) && Bits(a.PanelH, b.PanelH) && a.Figure == b.Figure && Bits(a.CellTop, b.CellTop)
             && Bits(a.Doll, b.Doll) && Bits(a.Plaque, b.Plaque) && Bits(a.MainHand, b.MainHand) && Bits(a.OffHand, b.OffHand) && Bits(a.Runes, b.Runes) && Bits(a.Stats, b.Stats)
@@ -252,6 +275,7 @@ namespace SlotMapTest
                             string name = $"Compact (pitch {pitch}, cell {cell}), {list}";
                             CompactRules(slots, pitch, cell, name);
                             GutterRules(slots, pitch, cell, name);
+                            PreviewRules(slots, pitch, cell, "Preview, like " + name);
                             Check(SameResult(SlotMap.Layout(ArmsPreset.Compact, slots, pitch, cell), SlotMap.Layout(ArmsPreset.Compact, slots, pitch, cell)),
                                 $"{name}: the same input gives the same output");
                         }

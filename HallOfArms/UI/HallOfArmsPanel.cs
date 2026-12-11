@@ -35,6 +35,7 @@ namespace BarrkUI.HallOfArms
     //   root/Hall of Arms Compact                           sockets only, at the bag's cell size, hung on the bag (see CompactSpot)
     //     Hall of Arms - Compact
     //       Socket Helm, ..., Rune Stones
+    // The Preview arrangement (the default since 0.12.0) is that same panel with the live figure in a plain frame at its right.
     // It has no fixed size (as wide as its columns), no figure, plaque, hands, stats or title, and its pages open in a box outside it.
     internal static class HallOfArmsPanel
     {
@@ -58,8 +59,7 @@ namespace BarrkUI.HallOfArms
         private static RectTransform _spare;
         private static Image _bg;
         private static readonly List<Image> _knots = new List<Image>();
-        private static TextMeshProUGUI _title, _name, _subtitle, _stats, _satchelLabel, _pouchLabel;
-        private static Image _titleRunes;
+        private static TextMeshProUGUI _name, _subtitle, _stats, _satchelLabel, _pouchLabel;
         private static RawImage _preview;
         private static RectTransform _doll;
         private static Image _dollGlow;
@@ -214,7 +214,7 @@ namespace BarrkUI.HallOfArms
                 // The Compact panel and the figure panel are two objects (another size, another place, another name): one built for
                 // the other kind goes, and the next frame builds the right one.
                 ArmsPreset preset = Configuration.ConfigManager.hallOfArmsArrangement?.Value ?? ArmsPreset.UoBody;
-                if (_panel != null && _compact != (preset == ArmsPreset.Compact))
+                if (_panel != null && _compact != IsCompact(preset))
                 {
                     Retire(gui);
                     return;
@@ -250,6 +250,9 @@ namespace BarrkUI.HallOfArms
         }
 
         private static bool _standalone;
+
+        // The two arrangements that hang on the bag at its own cell size.
+        private static bool IsCompact(ArmsPreset preset) => preset == ArmsPreset.Compact || preset == ArmsPreset.Preview;
 
         // ---- the window's own chrome (menus schema v2 rule 6) ---------------------------------------------------------------------
         //
@@ -419,8 +422,9 @@ namespace BarrkUI.HallOfArms
             _spare = null;
             _bg = null;
             _pageHost = null;
-            _title = null;
-            _titleRunes = null;
+            _preview = null;
+            _dollGlow = null;
+            _eye = null;
             _sockets.Clear();
             _knots.Clear();
             _builtFor = null;
@@ -441,6 +445,9 @@ namespace BarrkUI.HallOfArms
             UnityEngine.Object.Destroy(_arrangement.gameObject);
             _arrangement = null;
             _pageHost = null;
+            _preview = null;
+            _dollGlow = null;
+            _eye = null;
             _sockets.Clear();
             _builtFor = null;
         }
@@ -457,13 +464,17 @@ namespace BarrkUI.HallOfArms
             public string Signature;
             public string BaseSignature;   // the signature without the gutter: what the gutter is measured against
             public float Gutter;           // Compact only, a whole number of units (see MeasureGutter)
+            public float Figure;           // Preview only: the width of the figure's frame, one of SlotMap.FigureWidths, or 0
         }
 
         private static Plan _plan;
 
         // The gutter wanted but not yet in the plan, and for how many frames in a row it has been wanted (Survey).
-        private static float _gutterSeen;
+        private static float _gutterSeen, _figureSeen;
         private static int _gutterFrames;
+
+        // For a test driver: the width of the Preview arrangement's figure frame (0 when there is none).
+        internal static float FigureWidth => _compact && _plan != null ? _plan.Figure : 0f;
 
         // For a test driver: the empty oak the shown Compact panel has to the left of its sockets (0 when there is none), and
         // whether it is drawn under the bag (see KeepBelowDialogs).
@@ -492,7 +503,7 @@ namespace BarrkUI.HallOfArms
 
             // Compact is cut to the bag's own cells: the distance from one to the next, and the width of one.
             float pitch = SlotMap.BagPitch, cell = SlotMap.BagCell;
-            if (preset == ArmsPreset.Compact)
+            if (IsCompact(preset))
             {
                 BagCells(gui, out pitch, out cell);
                 signature += "|" + pitch.ToString("0.##", CultureInfo.InvariantCulture) + "/" + cell.ToString("0.##", CultureInfo.InvariantCulture);
@@ -501,37 +512,45 @@ namespace BarrkUI.HallOfArms
             // Compact's left gutter, measured against the bag. The panel's height, its first row and its width without the gutter do
             // not depend on it, so the plan already built answers for them, and a layout with no gutter is made only when there is none.
             string baseSignature = signature;
-            float gutter = 0f;
-            if (preset == ArmsPreset.Compact)
+            float gutter = 0f, figure = 0f;
+            if (IsCompact(preset))
             {
                 bool known = _plan != null && _plan.BaseSignature == baseSignature;
                 if (known && _standalone)
                 {
                     gutter = _plan.Gutter;   // the window (P) has no bag: the panel keeps the shape it was built with
+                    figure = _plan.Figure;
                 }
                 else
                 {
                     SlotMap.Result bare = known ? _plan.Map : SlotMap.Layout(preset, slots, pitch, cell);
-                    gutter = MeasureGutter(gui, gui.m_inventoryRoot as RectTransform, bare.CellTop, bare.PanelH, bare.PanelW - bare.Gutter);
-                    if (known && !settle && gutter != _plan.Gutter)
+                    float columns = bare.PanelW - bare.Gutter - (known && _plan.Figure > 0f ? _plan.Figure + SlotMap.FigureGap : 0f);
+                    gutter = MeasureGutter(gui, gui.m_inventoryRoot as RectTransform, bare.CellTop, bare.PanelH, columns);
+                    if (preset == ArmsPreset.Preview) figure = MeasureFigure(gui, gui.m_inventoryRoot as RectTransform, bare.CellTop, bare.PanelH, columns);
+                    if (known && !settle && (gutter != _plan.Gutter || figure != _plan.Figure))
                     {
-                        if (gutter == _gutterSeen) _gutterFrames++;
+                        if (gutter == _gutterSeen && figure == _figureSeen) _gutterFrames++;
                         else
                         {
                             _gutterSeen = gutter;
+                            _figureSeen = figure;
                             _gutterFrames = 1;
                         }
-                        if (_gutterFrames < DriftFrames) gutter = _plan.Gutter;
+                        if (_gutterFrames < DriftFrames)
+                        {
+                            gutter = _plan.Gutter;
+                            figure = _plan.Figure;
+                        }
                     }
                     else _gutterFrames = 0;
                 }
-                signature += "|g" + gutter.ToString("0", CultureInfo.InvariantCulture);
+                signature += "|g" + gutter.ToString("0", CultureInfo.InvariantCulture) + "|f" + figure.ToString("0", CultureInfo.InvariantCulture);
             }
 
             if (_plan == null || _plan.Signature != signature)
             {
                 _gutterFrames = 0;
-                _plan = new Plan { Preset = preset, Signature = signature, BaseSignature = baseSignature, Gutter = gutter, Map = SlotMap.Layout(preset, slots, pitch, cell, gutter) };
+                _plan = new Plan { Preset = preset, Signature = signature, BaseSignature = baseSignature, Gutter = gutter, Figure = figure, Map = SlotMap.Layout(preset, slots, pitch, cell, gutter, figure) };
             }
             _plan.Defs = defs;   // a slot registered again under the same key is a new object with the same place
             return _plan;
@@ -563,7 +582,7 @@ namespace BarrkUI.HallOfArms
                 _fontMaterial = gui.m_containerName.fontSharedMaterial;
             }
 
-            _compact = preset == ArmsPreset.Compact;
+            _compact = IsCompact(preset);
             _between = false;
 
             // The size and the default spot, set here, before the layout engine first sees the panel: F10 moves are offsets from this.
@@ -615,13 +634,6 @@ namespace BarrkUI.HallOfArms
                     rt.localScale = new Vector3(i % 2 == 0 ? 1f : -1f, i < 2 ? 1f : -1f, 1f);
                     _knots.Add(k);
                 }
-
-                _title = NewText("VikingOS hall title", _panel, 22f, TextAlignmentOptions.Center, NorseArt.Gold);
-                Place(_title.rectTransform, 60f, 14f, SlotMap.Width - 120f, 28f);
-                _title.characterSpacing = 8f;
-                _titleRunes = NewImage("VikingOS hall title runes", _panel, NorseArt.RuneLine(RuneStrokes.Title, 40, NorseArt.RuneRed), false);
-                _titleRunes.preserveAspect = true;
-                Place(_titleRunes.rectTransform, SlotMap.Width / 2f - 110f, 40f, 220f, 18f);
             }
 
             _spare = NewRect("VikingOS hall spare cells", _panel);
@@ -711,6 +723,7 @@ namespace BarrkUI.HallOfArms
                 // Compact: the sockets and one row of small rune stones. A page has no figure to open over, so its box hangs outside
                 // the panel; OpenPageHost picks the side each time a page opens (the panel may have been moved since).
                 BuildRunes(map.Runes, row: true);
+                if (map.Doll.W > 0f) BuildPreview(map.Doll);
                 _pageHost = NewRect("VikingOS page host", _arrangement);
                 Place(_pageHost, map.PanelW + FlyoutGap, 0f, SlotMap.PageW, SlotMap.PageH);
             }
@@ -771,9 +784,67 @@ namespace BarrkUI.HallOfArms
             Place(s.Glow.rectTransform, -10f, -10f, b.W + 20f, b.H + 20f);
             s.Glow.enabled = false;
 
+            if (def.Key == "helm") BuildEye(s.Root, b);
+
             // Hover tells what the slot is (and whose).
             Tooltip(well.gameObject, def.DisplayLabel, s.Hint);   // the object above is named by Label (English); the heading is read by a player
             return s;
+        }
+
+        // The helm's one-click vanity toggle: a small eye on its socket, under the rune. Lit while the helmet shows, struck through and
+        // dim while it is hidden. The socket's middle stays the grid's own cell, so clicking and dragging the helmet work as ever.
+        private static Image _eye;
+        private static UITooltip _eyeTip;
+
+        private static void BuildEye(RectTransform socket, SlotMap.Box b)
+        {
+            const float size = 20f;
+            Image stone = NewImage("VikingOS helm eye", socket, NorseArt.White(), true);
+            stone.color = new Color(0.05f, 0.04f, 0.03f, 0.72f);
+            Place(stone.rectTransform, 3f, b.H * 0.36f, size, size);
+            _eye = NewImage("VikingOS helm eye glyph", stone.rectTransform, NorseArt.Glyph(RuneStrokes.EyeOpen, 32), false);
+            Inset(_eye.rectTransform, 2f);
+            Button button = stone.gameObject.AddComponent<Button>();
+            button.targetGraphic = stone;
+            button.onClick.AddListener(Wardrobe.ToggleHelm);
+            Tooltip(stone.gameObject, VosText.L("vos_hall_helm_hide"), VosText.L("vos_hall_helm_hide_tip"));
+            _eyeTip = stone.GetComponent<UITooltip>();
+            stone.gameObject.SetActive(false);   // Refresh shows it while there is a helmet to hide
+        }
+
+        private static void RefreshEye(ItemDrop.ItemData helmet)
+        {
+            if (_eye == null) return;
+            GameObject stone = _eye.transform.parent.gameObject;
+            bool hidden = Wardrobe.HelmHidden, show = helmet != null || hidden;
+            if (stone.activeSelf != show) stone.SetActive(show);
+            if (!show) return;
+            _eye.sprite = NorseArt.Glyph(hidden ? RuneStrokes.EyeShut : RuneStrokes.EyeOpen, 32);
+            _eye.color = hidden ? new Color(0.62f, 0.56f, 0.48f, 1f) : NorseArt.Gold;
+            if (_eyeTip != null) _eyeTip.m_topic = VosText.L(hidden ? "vos_hall_helm_show" : "vos_hall_helm_hide");
+        }
+
+        // The figure of the Preview arrangement: the live player in a plain frame, with no doorway, plaque or hands. Drag to turn it,
+        // drop an item on it to wear or wield it, as on the other figures.
+        private static void BuildPreview(SlotMap.Box b)
+        {
+            _doll = NewRect("Figure", _arrangement);
+            Place(_doll, b.X, b.Y, b.W, b.H);
+            bool leather = Look() == HallLook.Leather;
+            Image frame = NewImage("VikingOS preview frame", _doll, leather ? null : NorseArt.Socket(), true);
+            frame.type = Image.Type.Sliced;
+            if (leather) frame.color = new Color(0.08f, 0.05f, 0.03f, 0.85f);
+            Stretch(frame.rectTransform);
+            _preview = NewRawImage("VikingOS preview", frame.rectTransform);
+            Inset(_preview.rectTransform, 4f);
+
+            _dollGlow = NewImage("VikingOS doll glow", _doll, NorseArt.Glow(), false);
+            _dollGlow.type = Image.Type.Sliced;
+            _dollGlow.color = new Color(NorseArt.Gold.r, NorseArt.Gold.g, NorseArt.Gold.b, 0.6f);
+            Place(_dollGlow.rectTransform, -6f, -6f, b.W + 12f, b.H + 12f);
+            _dollGlow.enabled = false;
+
+            frame.gameObject.AddComponent<DollHandler>();
         }
 
         private static void BuildFigure(SlotMap.Box b)
@@ -961,6 +1032,8 @@ namespace BarrkUI.HallOfArms
                 Vector2i pos = box.PosOf(cell);
                 ItemDrop.ItemData item = inv.GetItemAt(pos.x, pos.y);
 
+                if (s.Def.Key == "helm") RefreshEye(item);
+
                 Sprite outline = item == null && outlinesOn ? Outlines.For(s.Def) : null;
                 s.Outline.sprite = outline;
                 s.Outline.enabled = outline != null;
@@ -986,23 +1059,34 @@ namespace BarrkUI.HallOfArms
                 }
             }
 
-            if (!_compact) RefreshFigure(p, inv, dragging, glowOn, anyFits);
+            if (!_compact) RefreshFigure(p, inv, dragging, glowOn);
+            if (_preview != null) RefreshDoll(p, dragging, glowOn, anyFits);
 
             if (_standalone) PlaceChrome();
             HallPage.Refresh();
             _pageHost.SetAsLastSibling();
         }
 
-        // The figure arrangements' own pieces: the doorway and its glow, the hands, the plaque, the title, the stats strip.
-        private static void RefreshFigure(Player p, Inventory inv, ItemDrop.ItemData dragging, bool glowOn, bool anyFits)
+        private static bool Wieldable(ItemDrop.ItemData item) =>
+            item != null && item.IsEquipable() && SlotRegistry.HomeOf(item) == null && item.m_shared.m_itemType != ItemDrop.ItemData.ItemType.Ammo;
+
+        // The live figure and its glow, wherever there is one.
+        private static void RefreshDoll(Player p, ItemDrop.ItemData dragging, bool glowOn, bool anyFits)
         {
-            bool wieldable = dragging != null && dragging.IsEquipable() && SlotRegistry.HomeOf(dragging) == null && dragging.m_shared.m_itemType != ItemDrop.ItemData.ItemType.Ammo;
-            _dollGlow.enabled = dragging != null && glowOn && (anyFits || wieldable);
+            _dollGlow.enabled = dragging != null && glowOn && (anyFits || Wieldable(dragging));
+            RectTransform doll = _preview.rectTransform;
+            _camera.Render(p, Mathf.RoundToInt(doll.rect.width * 1.5f), Mathf.RoundToInt(doll.rect.height * 1.5f));
+            _preview.texture = _camera.Texture;
+        }
+
+        // The figure arrangements' own pieces: the hands, the plaque, the stats strip.
+        private static void RefreshFigure(Player p, Inventory inv, ItemDrop.ItemData dragging, bool glowOn)
+        {
+            bool wieldable = Wieldable(dragging);
             RefreshHand(_main, p.m_rightItem ?? p.m_hiddenRightItem, dragging, glowOn && wieldable && !IsLeftHanded(dragging));
             RefreshHand(_off, p.m_leftItem ?? p.m_hiddenLeftItem, dragging, glowOn && wieldable && IsLeftHanded(dragging));
 
             string name = p.GetPlayerName();
-            _title.text = VosText.L("vos_hall_title");
             _name.text = name;
             string title = Skin.ValtimaTitle.LocalTitle();
             _subtitle.text = string.IsNullOrEmpty(title) ? "" : title;
@@ -1014,10 +1098,6 @@ namespace BarrkUI.HallOfArms
                 _stats.text = VosText.L("vos_hall_strip", p.GetBodyArmor().ToString("0"), inv.GetTotalWeight().ToString("0"), p.GetMaxCarryWeight().ToString("0"),
                     (move >= 0 ? "+" : "") + move.ToString("0") + "%");
             }
-
-            RectTransform doll = _preview.rectTransform;
-            _camera.Render(p, Mathf.RoundToInt(doll.rect.width * 1.5f), Mathf.RoundToInt(doll.rect.height * 1.5f));
-            _preview.texture = _camera.Texture;
         }
 
         private static bool IsLeftHanded(ItemDrop.ItemData item) =>
@@ -1206,6 +1286,28 @@ namespace BarrkUI.HallOfArms
             return Mathf.Ceil(right + DockGap - wood) + WoodOverlap;
         }
 
+        // Preview: the widest figure frame that leaves the whole panel clear of the crafting and info panels, right of the bag, else left
+        // of it. The slots come first: 0 (no figure, exactly Compact) where not even the narrowest fits beside them, and the widest while
+        // the bag cannot be measured yet (the first build, with the inventory shut; Redock then settles it).
+        private static float MeasureFigure(InventoryGui gui, RectTransform root, float cellTop, float h, float columnsW)
+        {
+            if (root == null || gui.m_player == null) return SlotMap.FigureWidths[0];
+            ScanBoxes(gui);
+            if (!BagEdges(gui, root, cellTop, h, out _, out float bottom, out float left, out _, out float right)) return SlotMap.FigureWidths[0];
+            foreach (float figure in SlotMap.FigureWidths)
+            {
+                float w = columnsW + SlotMap.FigureGap + figure;
+                if (Free(root, root.rect, new Rect(right + DockGap, bottom, w, h))) return figure;
+            }
+            if (Free(root, root.rect, new Rect(right + DockGap, bottom, columnsW, h))) return 0f;
+            foreach (float figure in SlotMap.FigureWidths)
+            {
+                float w = columnsW + SlotMap.FigureGap + figure;
+                if (Free(root, root.rect, new Rect(left - DockGap - w, bottom, w, h))) return figure;
+            }
+            return 0f;
+        }
+
         private static bool Free(RectTransform root, Rect screen, Rect spot)
         {
             if (spot.xMin < screen.xMin + ScreenMargin || spot.xMax > screen.xMax - ScreenMargin) return false;
@@ -1382,8 +1484,6 @@ namespace BarrkUI.HallOfArms
             _bg.type = Image.Type.Sliced;
             _bg.color = Color.white;   // built as a clear click-catcher (no sprite yet): the frame needs its colour back
             foreach (Image k in _knots) k.enabled = !leather;
-            if (_titleRunes != null) _titleRunes.color = leather ? new Color(0.71f, 0.56f, 0.29f) : Color.white;
-            if (_title != null) _title.color = leather ? new Color(0.93f, 0.87f, 0.71f) : NorseArt.Gold;
         }
 
         private static string PresetName(ArmsPreset p) => p == ArmsPreset.UoBody ? "UO Body" : p.ToString();

@@ -24,6 +24,7 @@ namespace BarrkUI
             { "vos_hall_slot_finger", "Finger" },
             { "vos_hall_slot_backpack", "Backpack" },
             { "vos_hall_slot_quiver", "Quiver" },
+            { "vos_hall_slot_wings", "Wings" },
 
             // ---- what goes in a slot: the hover text on a socket (Engine/SlotHints.cs) ----
             { "vos_hall_hint_helm", "Your helmet goes here." },
@@ -38,6 +39,7 @@ namespace BarrkUI
             { "vos_hall_hint_finger", "A Jewelcrafting ring goes here." },
             { "vos_hall_hint_backpack", "A backpack goes here." },
             { "vos_hall_hint_quiver", "A BowsBeforeHoes quiver goes here." },
+            { "vos_hall_hint_wings", "Your Wings of the Valkyrie go here." },
             { "vos_hall_hint_quick", "Anything you want at hand goes here: a mead, food, a torch. Its key uses it." },
             // $1 is the key that uses the slot ("Alt Z")
             { "vos_hall_hint_quick_key", "Anything you want at hand goes here: a mead, food, a torch. $1 uses it." },
@@ -49,7 +51,10 @@ namespace BarrkUI
             { "vos_hall_hint_other_holds_bare", "Only its own items go here." },
 
             // ---- the panel ----
-            { "vos_hall_title", "HALL OF ARMS" },
+            // the eye on the helm's socket
+            { "vos_hall_helm_hide", "Hide helmet" },
+            { "vos_hall_helm_show", "Show helmet" },
+            { "vos_hall_helm_hide_tip", "Only the look changes: your helmet stays on and keeps its armour. Everyone sees it this way." },
             { "vos_hall_satchel", "SATCHEL" },
             { "vos_hall_pouch", "POUCH" },
             // the strip under the figure: $1 armour, $2 weight carried, $3 most you can carry, $4 movement with its sign and percent

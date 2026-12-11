@@ -72,6 +72,15 @@ Copy-Item "$bp\BepInEx\config\BepInEx.cfg" "$ClientGame\BepInEx\config\" -Force
 Copy-Item $ModDll "$ClientGame\BepInEx\plugins\Wubarrk-VikingOS\" -Force
 Copy-Item $Json "$ClientGame\BepInEx\plugins\ValheimModding-JsonDotNET\" -Force
 Copy-Item $DriverDll "$ClientGame\BepInEx\plugins\VOSAutoTest\" -Force
+# The mods VikingOS works with, when they are on this machine: phase V wears the wings, and the chat bar shows its lock. Read only; only
+# these private copies are loaded. A missing one is a SKIP in the results, never a pass.
+$Gale = "$env:APPDATA\com.kesomannen.gale\valheim\profiles\Blood Fury - Admin\BepInEx\plugins"
+foreach ($soft in @("$Mod\..\WingsoftheValkyrie\bin\Release\net48\WingsoftheValkyrie.dll", "$Gale\Smoothbrain-Groups\Groups.dll", "$Gale\Smoothbrain-Guilds\Guilds.dll")) {
+    if (-not (Test-Path $soft)) { Log "not in the pack (missing): $soft"; continue }
+    $into = "$ClientGame\BepInEx\plugins\$([IO.Path]::GetFileNameWithoutExtension($soft))"
+    New-Item -ItemType Directory -Force $into | Out-Null
+    Copy-Item $soft $into -Force
+}
 # 9L (phase L): a player's override folder that adds a language (one real key, one unknown), and a broken file that must be skipped
 $Tr = "$ClientGame\BepInEx\config\VikingOS\Translations"
 New-Item -ItemType Directory -Force "$Tr\Swedish", "$Tr\French" | Out-Null
@@ -101,7 +110,7 @@ try {
     $env:VOS_AUTOTEST_SAVEDIR = "$Run\saves"
     $env:VOS_AUTOTEST_TRANSLATIONS = "$Mod\Translations"
     $cliArgs = @("--doorstop-enabled", "true", "--doorstop-target-assembly", "`"$ClientGame\BepInEx\core\BepInEx.Preloader.dll`"",
-        "-screen-fullscreen", "0", "-screen-width", "1280", "-screen-height", "720", "-logFile", "`"$Run\Player.log`"")
+        "-screen-fullscreen", "0", "-screen-width", "1920", "-screen-height", "1080", "-logFile", "`"$Run\Player.log`"")
     $client = Start-Process "$ClientGame\valheim.exe" -ArgumentList $cliArgs -WorkingDirectory $ClientGame -PassThru
     Log "started the client (pid $($client.Id)); waiting for $Run\done.txt (up to $($Timeout + 180) s)"
     $t0 = Get-Date

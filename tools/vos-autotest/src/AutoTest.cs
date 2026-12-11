@@ -183,6 +183,7 @@ namespace VOSAutoTest
                 yield return RunPhase("P", "the Stats, Wardrobe and Loadouts pages, and the Hall of Arms on its own (P)", PhaseP);
                 yield return RunPhase("X", "an F10 move of the Compact panel across an arrangement switch, and a reset", PhaseX);
                 yield return RunPhase("Q", "worn gear goes to its slots, three utility pieces together, a quick slot is used", PhaseQ);
+                yield return RunPhase("V", "the Preview arrangement, the helm's eye, the Wings slot", PhaseV);
                 yield return RunPhase("Z", "a real bow shot takes its arrow from the arrow slots", PhaseZ);
                 yield return RunPhase("B", "the HUD bars: pouch and quiver, moved by a direct drag", PhaseB);
                 yield return RunPhase("U", "menus schema v2: the F10 menu, the Hall of Arms window and the chat pickers under the window rules", PhaseU);

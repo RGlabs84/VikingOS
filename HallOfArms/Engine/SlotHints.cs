@@ -23,6 +23,7 @@ namespace BarrkUI.HallOfArms
                 case "jc.neck": return VosText.L("vos_hall_hint_neck");
                 case "jc.finger": return VosText.L("vos_hall_hint_finger");
                 case "bp.backpack": return VosText.L("vos_hall_hint_backpack");
+                case "wov.wings": return VosText.L("vos_hall_hint_wings");
                 case "bbh.quiver": return VosText.L("vos_hall_hint_quiver");
             }
 
