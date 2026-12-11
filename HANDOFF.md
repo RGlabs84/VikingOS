@@ -18,8 +18,11 @@
   corner". Done: `LayoutDefaults.Arrange` now puts the compass at the right margin and the clock a gutter to its left, bottoms level, a margin above the bottom edge
   (anchors unchanged, so no saved screen moves). It reaches fresh profiles only (an arranged profile keeps its places; F10 "Default arrangement" applies it).
   New rig check (phase V) passed: clock [171x71] beside compass [245x92], bottom right, bottoms level. Client run `20261211-081047`: NOT ASSESSED, 369 pass, 0 fail, 1 skipped of 370.
-- **Review round 2 is published** (the three changed shots beside their old versions); its verdicts are not in yet. The chat window's default place is near that corner too, so the
-  clock and compass sit under it while the chat shows: a question for the owner if it matters.
+- **Review round 2, read back: 3 of 3 saved, 3 approved, 0 open.** With round 1, all six shots are approved. The owner then asked that the clock and compass default to the bottom
+  right "for everyone from now on": done as a ONE-TIME move for every profile (`LayoutDefaults.ApplyCornerIfDue`, recorded in `Clock And Compass Corner Applied`; a fresh profile gets
+  it through `Arrange`). The weight meter is not moved. Rig phase V proves it: a profile with the old top positions is moved and recorded, and a clock the player then moves stays.
+  First run of that test FAILED (a per-session guard of mine blocked it; fixed). Final client run `20261211-083506`: NOT ASSESSED, 373 pass, 0 fail, 1 skipped of 374 (the quest-window skip);
+  server smoke PASS 0 failed of 12; build 0 warnings 0 errors. The chat window's default place is near that corner too: they sit under it while the chat shows.
 - **Queue note:** build, driver, slotmap and smoke all ran through `heavy.ps1`; a wrapper of mine once mangled the cap argument (gate refused, nothing ran), so call the gate directly.
 
 ## 2026-12-07 afternoon (newest, read this first): 0.11.4 PUBLISHED on all three (owner: "fold it and pub to 3")

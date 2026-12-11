@@ -229,7 +229,6 @@ namespace BarrkUI.Layout
 
         private static void Arrange(bool wantClock, bool wantWeight, bool wantCompass)
         {
-            float h = Mathf.Max(1f, Screen.height);
             float w = Mathf.Max(1f, Screen.width);
 
             // ⚠️ EVERY WIDGET IS PLACED, INCLUDING THE ONES THAT ARE SWITCHED OFF. Placing only what is on
@@ -253,6 +252,22 @@ namespace BarrkUI.Layout
             // both bottoms on the one line a margin up from the bottom edge. A widget that is switched off has no measurement; it is
             // given the width and height the box measures at the default text size, only so that it is parked beside its neighbour
             // and not through it (it is placed again, by this same code, if the player asks for the default arrangement).
+            PlaceCorner();
+
+            // The weight meter is anchored top-RIGHT, so this is its right edge standing off the screen edge by the same margin.
+            // Its height is where the old default put it (0.72, well above the corner the other two now take).
+            Set(Configuration.ConfigManager.hudWeightX, (w - Margin) / w);
+            Set(Configuration.ConfigManager.hudWeightY, 0.72f);
+
+            Diagnostics.Health("Default layout", true,
+                $"first run - VikingOS's own widgets arranged on a {Margin:0}px margin, clock and compass side by side in the bottom right corner");
+        }
+
+        // The clock and the compass in the bottom right corner, from the measured widths (see Arrange for why). Sets only these two.
+        private static void PlaceCorner()
+        {
+            float h = Mathf.Max(1f, Screen.height);
+            float w = Mathf.Max(1f, Screen.width);
             float right = w - Margin;
             float compassW = _compass.W > 0f ? _compass.W : FallbackCompassW;
             float compassH = _compass.H > 0f ? _compass.H : FallbackCompassH;
@@ -263,14 +278,38 @@ namespace BarrkUI.Layout
             Set(Configuration.ConfigManager.hudCompassY, (h - Margin - compassH) / h);
             Set(Configuration.ConfigManager.hudClockX, (right - compassW - Gutter - clockW * 0.5f) / w);
             Set(Configuration.ConfigManager.hudClockY, (h - Margin - clockH) / h);
+        }
 
-            // The weight meter is anchored top-RIGHT, so this is its right edge standing off the screen edge by the same margin.
-            // Its height is where the old default put it (0.72, well above the corner the other two now take).
-            Set(Configuration.ConfigManager.hudWeightX, (w - Margin) / w);
-            Set(Configuration.ConfigManager.hudWeightY, 0.72f);
+        // Set only when the move threw, so a failure is not retried every frame; success is guarded by the setting itself.
+        private static bool _cornerTried;
 
-            Diagnostics.Health("Default layout", true,
-                $"first run - VikingOS's own widgets arranged on a {Margin:0}px margin, clock and compass side by side in the bottom right corner");
+        // ONE TIME, FOR EVERY PROFILE (owner, 2026-12-11, after reading the review page for 0.12.0: "make sure the compass and clock
+        // default there for everyone from now on"): moves the clock and the compass into the bottom right corner on a profile that was
+        // arranged before, and records that it has, so a player who then puts them somewhere else is never moved again.
+        // A fresh profile gets there through Arrange; a profile of an earlier version waits for its own first-run pass (generation) and
+        // for the two boxes to have measured themselves, then lands here. The weight meter and everything else stay where they are.
+        public static void ApplyCornerIfDue()
+        {
+            try
+            {
+                ConfigEntry<bool> done = Configuration.ConfigManager.hudCornerApplied;
+                if (done == null || done.Value || _cornerTried) return;
+
+                ConfigEntry<int> generation = Configuration.ConfigManager.layoutDefaultsGeneration;
+                if (generation == null || generation.Value < CurrentGeneration) return;   // the first-run pass goes first
+
+                if (Enabled(Configuration.ConfigManager.hudClock) && !Fresh(_clock)) return;
+                if (Enabled(Configuration.ConfigManager.hudCompass) && !Fresh(_compass)) return;
+
+                PlaceCorner();
+                done.Value = true;   // the setting is the guard: it is true from here on, so this runs once, and again only if a player sets it back
+                Diagnostics.Health("Default layout", true, "the clock and the compass moved once to the bottom right corner (VikingOS 0.12.0); move them where you like and they stay");
+            }
+            catch (Exception ex)
+            {
+                _cornerTried = true;   // never retried, never fatal: the widgets stay where they are
+                Log.LogError($"{nameof(ApplyCornerIfDue)} failed (non-fatal, the clock and the compass stay where they are). Reason: {ex}");
+            }
         }
 
         // ---- carrying an existing screen across the anchor change --------------------------------------

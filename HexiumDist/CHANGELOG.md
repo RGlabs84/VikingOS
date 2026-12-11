@@ -10,6 +10,7 @@
 
 ### 🔧 Changed
 - **Every profile moves to Preview once,** the first time this version starts, also one that had chosen another arrangement. Change **Arrangement** back and it stays (`Preview Arrangement Applied` in the config remembers that it was done).
+- **The clock and the compass move to the bottom right corner, side by side,** once on every profile, and are placed there on a new one. They used to stand top-centre and lay over the slot panel. Move them where you like and they stay (`Clock And Compass Corner Applied` remembers that it was done). The weight meter and everything else is not moved.
 - **The HALL OF ARMS title and its line of runes are gone** from *UO Body*, *Strip* and *Grid*. The runes on the slots and the rune stones stay.
 
 ### ⚠️ Versions

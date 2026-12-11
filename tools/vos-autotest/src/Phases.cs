@@ -687,6 +687,28 @@ namespace VOSAutoTest
             Check(clockBox.xMax <= compassBox.xMin && clockBox.xMax >= compassBox.xMin - 40f && Mathf.Abs(clockBox.yMax - compassBox.yMax) <= 3f,
                 "the clock is beside the compass, on its left, bottoms level, clear of it", $"clock {R(clockBox)}, compass {R(compassBox)}");
 
+            Check(ConfigManager.hudCornerApplied.Value, "the one-time corner move is recorded as done", "Clock And Compass Corner Applied: " + ConfigManager.hudCornerApplied.Value);
+
+            // A profile arranged before: the clock and the compass where 0.11.4 left them (top, middle) and the move not yet done. The
+            // one-time move puts them in the corner within a second or two, and records it.
+            ConfigManager.hudClockX.Value = 0.45f; ConfigManager.hudClockY.Value = 0.005f;
+            ConfigManager.hudCompassX.Value = 0.395f; ConfigManager.hudCompassY.Value = 0.078f;
+            yield return Sec(0.5f);
+            Rect oldClock = BarrkUI.UI.HudWidgets.LastClockRect;
+            Check(oldClock.yMin < Screen.height * 0.2f, "(set-up) the clock is back at the top for the migration test", R(oldClock));
+            ConfigManager.hudCornerApplied.Value = false;
+            yield return Sec(2.5f);
+            Rect movedClock = BarrkUI.UI.HudWidgets.LastClockRect, movedCompass = BarrkUI.UI.HudWidgets.LastCompassRect;
+            Check(ConfigManager.hudCornerApplied.Value && movedCompass.xMax >= Screen.width - 40f && movedCompass.yMax >= Screen.height - 40f && movedClock.xMax <= movedCompass.xMin && Mathf.Abs(movedClock.yMax - movedCompass.yMax) <= 3f,
+                "a profile arranged before is moved to the corner once, and it is recorded", $"clock {R(movedClock)}, compass {R(movedCompass)}, recorded {ConfigManager.hudCornerApplied.Value}");
+            // Moved by the player afterwards, it stays: the flag is set, so nothing moves it again.
+            ConfigManager.hudClockX.Value = 0.3f; ConfigManager.hudClockY.Value = 0.3f;
+            yield return Sec(2f);
+            Rect kept = BarrkUI.UI.HudWidgets.LastClockRect;
+            Check(kept.yMin < Screen.height * 0.5f && kept.xMin < Screen.width * 0.5f, "a clock the player has moved is left where it was put", R(kept));
+            ConfigManager.hudCornerApplied.Value = false;   // and once more, so the shots that follow show the default place
+            yield return Sec(2.5f);
+
             RectTransform panel = CompactPanel;
             Transform figure = panel != null ? panel.GetComponentsInChildren<Transform>(false).FirstOrDefault(t => t.name == "Figure") : null;
             Check(panel != null && figure != null && HallOfArmsPanel.FigureWidth > 0f, "Preview shows the live figure beside the slots", $"figure width {HallOfArmsPanel.FigureWidth:0} units");

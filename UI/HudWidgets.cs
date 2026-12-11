@@ -104,6 +104,7 @@ namespace BarrkUI.UI
                 // themselves into - a size that is not knowable until the styles they draw with exist. It
                 // answers itself in one comparison on every frame but the first. See LayoutDefaults.
                 Layout.LayoutDefaults.ApplyIfDue();
+                Layout.LayoutDefaults.ApplyCornerIfDue();
 
                 // Drawn here as well as by the layout editor, because a widget can be dragged with nothing
                 // but the inventory open - the editor is not running then and its overlay would never show

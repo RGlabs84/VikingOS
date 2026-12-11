@@ -36,7 +36,7 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 | 👁 **Hide your helmet** | a small eye on the Helm slot. One click hides it, another brings it back. The armour stays, and everyone sees it the same way |
 | 🔒 **Guild and Group chat lock** | with **Guilds** or **Groups** installed, one small *Lock* button ends the chat bar. Click it and what you type goes to your guild, click again for your group, again for normal chat. It is the mods' own `/g` and `/p` lock, so the two always agree. Without them there is no button |
 
-🔹 **Your arrangement changes once.** Every profile moves to *Preview* the first time 0.12.0 starts. Set {{key Arrangement}} back if you liked the old one, and it stays.
+🔹 **Two things move once.** Every profile moves to *Preview* the first time 0.12.0 starts, and the **clock and compass** move to the bottom right corner, side by side, out of the way of the slots. Put either back where you like and it stays: it is not done twice.
 
 🔹 **Wings and a cape:** whether both can be worn at once is still up to the server's `WingsSlot` setting in Wings of the Valkyrie.
 
@@ -362,7 +362,7 @@ All safe to leave alone. **Configuration Manager** (`F1`) in game, or `BepInEx/c
 | **5 – Chat** | {{key Embedded Emoji Library}} · {{key Chat Transcript}} · {{key Chat Button Bar}} · {{key Chat Text Size}} · {{key Emote Size}} · {{key Zoom Emotes On Hover}} · {{key Complete Typed Emoji}} · {{key GIF Search API Key}} · {{key Show Shared GIFs}} · {{key Auto-Show Shared GIFs}} |
 | **6 – HUD Widgets** | {{key Clock}} · {{key Weight Meter}} · {{key Compass}} · {{key Compass Map Pins}} · {{key Compass Players}} · {{key Compass Pin Names}} · {{key Compass Pin Range}} · {{key Compass Pin Limit}} · {{key Compass Pin Size}} · {{key Quest Tracker}} · {{key Quest Tracker Opacity}} |
 | **7 – Layout** | {{key Edit Mode Key}} · {{key Element Depth}} · {{key Scale And Rotate In Place}} · {{key Re-Flow Grids On Resize}} · {{key Snap While Dragging}} · {{key Snap Distance}} · {{key Grab Whole Sections}} · {{key Keep Text Upright When Rotated}} |
-| **8 – Window Positions** | set by dragging; {{key Default Arrangement Applied}} = 0 lays the default screen out again |
+| **8 – Window Positions** | set by dragging; {{key Default Arrangement Applied}} = 0 lays the default screen out again; {{key Clock And Compass Corner Applied}} remembers the one-time move of the clock and compass to the bottom right corner |
 | **9 – Compatibility** | {{key Disable KG Chat}} · {{key VALtima Quest Windows}} · {{key Quest Journal Key}} |
 | **10 – Hall of Arms** | {{key Slots}} · {{key Wishbone and Demister Slots}} · {{key Arrow Slots}} · `Quick Slot 1/2/3 Key` · {{key Show Panel}} · {{key Arrangement}} · {{key Preview Arrangement Applied}} · {{key Look}} · {{key Panel Scale}} · {{key Drag Glow}} · {{key Empty Slot Outlines}} · {{key Dress On Drop}} · {{key Hall of Arms Key}} |
 | **99 – Debug** | {{key Debug Logging}} · {{key Debug Overlay}} |

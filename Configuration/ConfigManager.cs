@@ -258,6 +258,7 @@ namespace BarrkUI.Configuration
         // Loading a preset that carried it would re-run the first-run placement over the preset that just
         // loaded. See Layout/LayoutDefaults.cs.
         public static ConfigEntry<int> layoutDefaultsGeneration;
+        public static ConfigEntry<bool> hudCornerApplied;
 
         // The shipped layouts' bookkeeping - same reasoning, same exclusion from PresetEntries. See
         // Layout/ShippedLayout.cs and UI/ShippedLayoutPrompt.cs.
@@ -571,6 +572,9 @@ namespace BarrkUI.Configuration
 
             layoutDefaultsGeneration = BindLocal(config, "8 - Window Positions", "Default Arrangement Applied", 0,
                 "Bookkeeping. Which generation of VikingOS's shipped default arrangement this profile has already had. Set it back to 0 to have the default screen applied again on the next frame - which is also what the layout menu's \"Default arrangement\" button does. If a preset called \"Default\" exists it is used in preference to the built-in one, so saving your own screen under that name makes it the default.");
+
+            hudCornerApplied = BindLocal(config, "8 - Window Positions", "Clock And Compass Corner Applied", false,
+                "Bookkeeping. VikingOS 0.12.0 moved the clock and the compass to the bottom right corner once on this profile; this remembers that it did, so they stay wherever you put them afterwards. Set it to false to have them moved there once more (at once, while the game runs).");
 
             wonderlandOffered = BindLocal(config, "8 - Window Positions", "Wonderland Layout Offered", 0,
                 "Bookkeeping. Which revision of the shipped Wonderland layout this profile has been asked about at the main menu. Set it back to 0 to be asked again the next time the menu loads.");
