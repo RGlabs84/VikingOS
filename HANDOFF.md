@@ -13,6 +13,13 @@
   `WingsSlot` rule with a cape (only "both worn, each in its own slot"); a second client; the Preview figure at other resolutions (1280x720 not run); the Leather look; old saves; clean install of a fold.
 - **Looks to judge (owner):** `runs\20261211-064116\img` V1-preview, V2-helmet-hidden, V3-wings-and-cape, G-uobody (title gone), C1-chat (Lock button). In V1 the HUD clock and compass overlap the panel's top row in the rig's inventory view (they did before too; F10 moves them).
 - **Next:** owner looks at the shots; then commit, fold (`fold-packages.py`, forge `README.src.md` with `--check-badges`), publish only on the owner's word. A guild/group lock click test would need a stand-in guild (TerroritySmellatory `tests\autotest-win\src\Multiplayer.cs` has one).
+- **Review round 1 (2026-12-11), read back from the page's saved verdicts: 6 of 6 saved, 3 approved, 3 to change, 0 open.** Approved: the chat Lock button, the UO Body
+  title gone, Compact unchanged. To change (the same note on all three): "move the clock and compass out of the way, default them to the bottom side-by-side in right
+  corner". Done: `LayoutDefaults.Arrange` now puts the compass at the right margin and the clock a gutter to its left, bottoms level, a margin above the bottom edge
+  (anchors unchanged, so no saved screen moves). It reaches fresh profiles only (an arranged profile keeps its places; F10 "Default arrangement" applies it).
+  New rig check (phase V) passed: clock [171x71] beside compass [245x92], bottom right, bottoms level. Client run `20261211-081047`: NOT ASSESSED, 369 pass, 0 fail, 1 skipped of 370.
+- **Review round 2 is published** (the three changed shots beside their old versions); its verdicts are not in yet. The chat window's default place is near that corner too, so the
+  clock and compass sit under it while the chat shows: a question for the owner if it matters.
 - **Queue note:** build, driver, slotmap and smoke all ran through `heavy.ps1`; a wrapper of mine once mangled the cap argument (gate refused, nothing ran), so call the gate directly.
 
 ## 2026-12-07 afternoon (newest, read this first): 0.11.4 PUBLISHED on all three (owner: "fold it and pub to 3")

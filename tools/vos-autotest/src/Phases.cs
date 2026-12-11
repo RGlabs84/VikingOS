@@ -678,6 +678,15 @@ namespace VOSAutoTest
             ConfigManager.hallOfArmsArrangement.Value = ArmsPreset.Preview;
             yield return Wear("HelmetBronze", "helm", "a bronze helmet");
             yield return OpenInventory(4.5f);
+            // The clock and the compass: by default side by side in the bottom right corner, clear of each other and of the screen's edge
+            // (owner's verdict on the first review page, 2026-12-11). Read from where they were last drawn (GUI pixels, y down).
+            Rect clockBox = BarrkUI.UI.HudWidgets.LastClockRect, compassBox = BarrkUI.UI.HudWidgets.LastCompassRect;
+            Check(clockBox.width > 0f && compassBox.width > 0f, "the clock and the compass have been drawn", $"clock {R(clockBox)}, compass {R(compassBox)}");
+            Check(compassBox.xMax >= Screen.width - 40f && compassBox.xMax <= Screen.width && compassBox.yMax >= Screen.height - 40f && compassBox.yMax <= Screen.height,
+                "the compass stands in the bottom right corner", $"compass {R(compassBox)} on {Screen.width}x{Screen.height}");
+            Check(clockBox.xMax <= compassBox.xMin && clockBox.xMax >= compassBox.xMin - 40f && Mathf.Abs(clockBox.yMax - compassBox.yMax) <= 3f,
+                "the clock is beside the compass, on its left, bottoms level, clear of it", $"clock {R(clockBox)}, compass {R(compassBox)}");
+
             RectTransform panel = CompactPanel;
             Transform figure = panel != null ? panel.GetComponentsInChildren<Transform>(false).FirstOrDefault(t => t.name == "Figure") : null;
             Check(panel != null && figure != null && HallOfArmsPanel.FigureWidth > 0f, "Preview shows the live figure beside the slots", $"figure width {HallOfArmsPanel.FigureWidth:0} units");

@@ -38,6 +38,9 @@ namespace BarrkUI.UI
 
         // Public so LayoutDefaults can name the same three widgets when it arranges them - it needs their
         // measured boxes, and a measurement filed under a number nobody else can spell is no use.
+        // Where the clock and the compass were last drawn, in GUI pixels (y down): for a test driver, which reads where they stand.
+        internal static Rect LastClockRect, LastCompassRect;
+
         public const int ClockId = 1;
         public const int WeightId = 2;
         public const int CompassId = 3;
@@ -166,6 +169,7 @@ namespace BarrkUI.UI
             HandleInput(ClockId, ref r,
                 Configuration.ConfigManager.hudClockX, Configuration.ConfigManager.hudClockY,
                 Configuration.ConfigManager.hudClockScale, w / Mathf.Max(0.01f, scale));
+            LastClockRect = r;
 
             DrawShell(r, scale);
 
@@ -360,6 +364,7 @@ namespace BarrkUI.UI
             HandleInput(CompassId, ref r,
                 Configuration.ConfigManager.hudCompassX, Configuration.ConfigManager.hudCompassY,
                 Configuration.ConfigManager.hudCompassScale, w / Mathf.Max(0.01f, scale));
+            LastCompassRect = r;
 
             // No box of its own: the tape's inset well IS the compass's box, and a shell around it was a
             // frame around a frame. See DrawShell for what the shell still does.

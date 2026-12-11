@@ -219,6 +219,10 @@ namespace BarrkUI.Layout
         // distance, measured the same way, at any resolution.
         private static float Margin => GiltFrameTheme.Band + 4f;
 
+        // What the clock and the compass measure at the default text size, in pixels (read from the 1920x1080 test run: the clock
+        // about 170 x 75, the compass about 245 x 90). Used only for a widget that is switched off and so has not measured itself.
+        private const float FallbackClockW = 175f, FallbackClockH = 78f, FallbackCompassW = 250f, FallbackCompassH = 92f;
+
         // Between the clock and the compass. Small on purpose - they are one stack, not two widgets that
         // happen to be near each other.
         private static float Gutter => 6f;
@@ -239,56 +243,34 @@ namespace BarrkUI.Layout
             // screen whatever the box turns out to be, which is exactly the property that made anchors
             // worth adding.
 
-            // THE CLOCK AND THE COMPASS SHARE A CENTRE LINE, which is the whole of what was asked for. Both
-            // are anchored top-centre in HudWidgets, so writing 0.5 to both is not "they happen to line up
-            // at this resolution" - it is the same line, permanently, whatever either box grows to.
-            Set(Configuration.ConfigManager.hudClockX, 0.5f);
-            Set(Configuration.ConfigManager.hudCompassX, 0.5f);
+            // THE CLOCK AND THE COMPASS SIT SIDE BY SIDE IN THE BOTTOM RIGHT CORNER (owner, 2026-12-11, on the review page for 0.12.0:
+            // "move the clock and compass out of the way, default them to the bottom side-by-side in right corner"). Until then they
+            // stood top-centre, and in the open inventory they lay over the third column of the Hall of Arms panel.
+            //
+            // They are still anchored top-CENTRE in HudWidgets, and that is not changed here: a stored fraction means "the point the
+            // box hangs from", and changing the anchor would move every screen that has already been arranged. So the corner is
+            // worked out from the measured widths instead: the compass against the right margin, the clock a gutter to its left, and
+            // both bottoms on the one line a margin up from the bottom edge. A widget that is switched off has no measurement; it is
+            // given the width and height the box measures at the default text size, only so that it is parked beside its neighbour
+            // and not through it (it is placed again, by this same code, if the player asks for the default arrangement).
+            float right = w - Margin;
+            float compassW = _compass.W > 0f ? _compass.W : FallbackCompassW;
+            float compassH = _compass.H > 0f ? _compass.H : FallbackCompassH;
+            float clockW = _clock.W > 0f ? _clock.W : FallbackClockW;
+            float clockH = _clock.H > 0f ? _clock.H : FallbackClockH;
 
-            // The weight meter is anchored top-RIGHT, so this is its right edge standing off the screen edge
-            // by exactly the margin the stack above uses off the top. Its height is left where the old
-            // default put it: it belongs beside the hotbar end of the screen rather than in the top band,
-            // and inventing a new vertical home for it is a change nobody asked for.
+            Set(Configuration.ConfigManager.hudCompassX, (right - compassW * 0.5f) / w);
+            Set(Configuration.ConfigManager.hudCompassY, (h - Margin - compassH) / h);
+            Set(Configuration.ConfigManager.hudClockX, (right - compassW - Gutter - clockW * 0.5f) / w);
+            Set(Configuration.ConfigManager.hudClockY, (h - Margin - clockH) / h);
+
+            // The weight meter is anchored top-RIGHT, so this is its right edge standing off the screen edge by the same margin.
+            // Its height is where the old default put it (0.72, well above the corner the other two now take).
             Set(Configuration.ConfigManager.hudWeightX, (w - Margin) / w);
             Set(Configuration.ConfigManager.hudWeightY, 0.72f);
 
-            // Clock above, compass below: the order the hand-picked defaults already implied (clock at
-            // y=0.005, compass at y=0.078) and the right one anyway. The compass is the thing you read while
-            // moving and it wants to sit under the eye line rather than at the very top of the screen.
-            float y = Margin;
-
-            // The row height to advance by for a widget we could not measure, taken from one we could.
-            // These three are drawn with the same styles at the same scale, so a sibling's height is a far
-            // better answer than a constant - and the floor only matters if literally nothing measured.
-            float step = Mathf.Max(60f, Mathf.Max(_clock.H, Mathf.Max(_compass.H, _weight.H)));
-
-            if (wantClock)
-            {
-                Set(Configuration.ConfigManager.hudClockY, y / h);
-                y += _clock.H + Gutter;
-            }
-
-            if (wantCompass)
-            {
-                Set(Configuration.ConfigManager.hudCompassY, y / h);
-                y += _compass.H + Gutter;
-            }
-
-            // The switched-off ones take the next slots in the same stack, so turning one on later puts it
-            // in the row below its neighbour rather than through the middle of it.
-            if (!wantClock)
-            {
-                Set(Configuration.ConfigManager.hudClockY, y / h);
-                y += step + Gutter;
-            }
-
-            if (!wantCompass)
-            {
-                Set(Configuration.ConfigManager.hudCompassY, y / h);
-            }
-
             Diagnostics.Health("Default layout", true,
-                $"first run - VikingOS's own widgets arranged on a {Margin:0}px margin, clock and compass sharing the screen's centre line");
+                $"first run - VikingOS's own widgets arranged on a {Margin:0}px margin, clock and compass side by side in the bottom right corner");
         }
 
         // ---- carrying an existing screen across the anchor change --------------------------------------
