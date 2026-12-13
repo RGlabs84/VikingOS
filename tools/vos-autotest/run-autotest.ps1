@@ -20,7 +20,7 @@
 #
 # Exit: 0 PASS, 1 FAIL, 2 setup error (nothing run), 3 not safe to start, 4 NOT ASSESSED (did not finish, or checks skipped).
 # -QuestDll <path>: the quest mod's DLL as its own chain passed it (copied into plugins\QuestMod, never built against), for phase QA.
-param([int]$Timeout = 1500, [switch]$Keep, [switch]$Dry, [switch]$Baseline, [string]$Only = "", [string]$QuestDll = "", [int]$Width = 1920, [int]$Height = 1080, [switch]$QuestTestQuests)
+param([int]$Timeout = 1500, [switch]$Keep, [switch]$Dry, [switch]$Baseline, [string]$Only = "", [string]$QuestDll = "", [int]$Width = 1920, [int]$Height = 1080, [switch]$QuestTestQuests, [switch]$ApiTest)
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\..\stop-game.ps1"
 
@@ -51,6 +51,9 @@ function Check($id, $what, [bool]$ok, $why = "") {
 # ---- preflight (nothing changes before these pass) ------------------------------------------------------------------------------------------------
 foreach ($f in @($BepZip, $Json, "$SteamClient\valheim.exe", $DriverDll, $ModDll)) { if (-not (Test-Path $f)) { Write-Output "missing $f"; exit 2 } }
 if ($QuestDll -and -not (Test-Path $QuestDll)) { Write-Output "missing $QuestDll (-QuestDll)"; exit 2 }
+# -ApiTest: the separate test plugin that uses VikingRunes/VikingWidgets as a stranger's mod would (tools\vos-apitest; never packed).
+$ApiTestDll = "$Here\..\vos-apitest\bin\VOSApiTest.dll"
+if ($ApiTest -and -not (Test-Path $ApiTestDll)) { Write-Output "missing $ApiTestDll (-ApiTest: build tools\vos-apitest first)"; exit 2 }
 # The window is 1920 x 1080 (Autotester Standard v2.2); -Width/-Height give another, for a check at a second resolution (the demo layouts).
 if ($Width -lt 1280 -or $Width -gt 3840 -or $Height -lt 720 -or $Height -gt 2160) { Write-Output "-Width $Width -Height $Height is outside 1280x720 to 3840x2160"; exit 2 }
 $newer = @(Get-ChildItem $Mod -Include *.cs -Recurse -File | Where-Object { $_.FullName -notmatch '\\(bin|obj|tools|HexiumDist|compat-against|HELPER)\\' } | Where-Object { $_.LastWriteTime -gt (Get-Item $ModDll).LastWriteTime })
@@ -90,6 +93,13 @@ else { Copy-Item $ModDll "$ClientGame\BepInEx\plugins\Wubarrk-VikingOS\" -Force 
 # The quest mod for phase QA, under its own folder name (as its own rig installs it). Removed when not asked for, so a run without
 # -QuestDll never carries a stale copy.
 if (Test-Path "$ClientGame\BepInEx\plugins\QuestMod") { Remove-Item "$ClientGame\BepInEx\plugins\QuestMod" -Recurse -Force }
+if (Test-Path "$ClientGame\BepInEx\plugins\VOSApiTest") { Remove-Item "$ClientGame\BepInEx\plugins\VOSApiTest" -Recurse -Force }
+if ($ApiTest) {
+    # Installed even with -Baseline (VikingOS absent): then it must do nothing and log once.
+    New-Item -ItemType Directory -Force "$ClientGame\BepInEx\plugins\VOSApiTest" | Out-Null
+    Copy-Item $ApiTestDll "$ClientGame\BepInEx\plugins\VOSApiTest\VOSApiTest.dll" -Force
+    Log "the API test plugin: $ApiTestDll, sha256 $((Get-FileHash $ApiTestDll).Hash)"
+}
 if ($QuestDll -and -not $Baseline) {
     New-Item -ItemType Directory -Force "$ClientGame\BepInEx\plugins\QuestMod" | Out-Null
     Copy-Item $QuestDll "$ClientGame\BepInEx\plugins\QuestMod\QuestMod.dll" -Force
@@ -210,6 +220,12 @@ finally {
 # ---- report ---------------------------------------------------------------------------------------------------------------------------------------
 $errs = @(Select-String -Path "$Run\LogOutput.log" -Pattern "\[(Error|Fatal)|Exception" -ErrorAction SilentlyContinue | Where-Object { $_.Line -notmatch "RESULT" } | ForEach-Object { $_.Line })
 if (-not $Keep) { Remove-Item "$Run\saves" -Recurse -Force -ErrorAction SilentlyContinue }
+
+# -ApiTest with -Baseline: VikingOS is absent, so the test plugin must have done nothing and said so, once.
+if ($ApiTest -and $Baseline) {
+    $absent = @(Select-String -Path "$Run\LogOutput.log" -SimpleMatch "VikingOS is not installed: nothing to register." -ErrorAction SilentlyContinue).Count
+    Check "R-apitest-absent" "with VikingOS absent the API test plugin does nothing and logs it once ($absent line(s))" ($absent -eq 1) "$absent line(s)"
+}
 
 # Every phase the driver meant to run printed result lines of its own. The list is the DRIVER's (phases-expected.txt, written from its one
 # phase table, AutoTest.SinglePlayerPhases), never a second list kept here, so a phase added to the driver is expected here at once.

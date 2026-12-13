@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- VOSApiTest (2026-12-13): a TINY plugin of its own that uses VikingOS's VikingRunes and VikingWidgets exactly as a stranger's mod
+       would: its own plugin id, NO reference to VikingOS (reflection through the plugin id only). Test-only: never packed (BarrkUI.csproj
+       compiles nothing under tools\), installed by run-autotest.ps1 -ApiTest. Its source is the example in API.md section 4.
+         heavy.ps1 4G vikingos-apitest-build dotnet build tools/vos-apitest/VOSApiTest.csproj -c Release
+       Output: tools/vos-apitest/bin/VOSApiTest.dll -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <AssemblyName>VOSApiTest</AssemblyName>
+    <RootNamespace>VOSApiTest</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>false</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <DebugType>portable</DebugType>
+    <OutputPath>bin/</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <LibsTools>$(MSBuildProjectDirectory)/../../../libs-Tools</LibsTools>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="assembly_valheim"><HintPath>$(LibsTools)/assembly_valheim.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="BepInEx"><HintPath>$(LibsTools)/BepInEx.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="netstandard"><HintPath>$(LibsTools)/netstandard.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine"><HintPath>$(LibsTools)/UnityEngine.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(LibsTools)/UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.IMGUIModule"><HintPath>$(LibsTools)/UnityEngine.IMGUIModule.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

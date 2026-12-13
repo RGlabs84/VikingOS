@@ -107,7 +107,7 @@ Both in namespace `BarrkUI`, `ApiVersion = 1`, found by reflection (`asm.GetType
 public static class VikingRunes
 {
     public const int ApiVersion = 1;
-    public static int Capacity { get; }   // free places on the rune row now: 2, or 1 while the quest mod's journal stone is there
+    public static int Capacity { get; }   // other mods' stones the row takes in all: 2, or 1 while the quest mod's journal stone is there
     public static bool RegisterRune(string owner, string key, string label, string tip, string rune, System.Action onClick);
     public static bool SetRuneVisible(string key, bool visible);
     public static bool UnregisterRune(string key);
@@ -159,7 +159,124 @@ VikingWidgets:
   your widget; its values stay in the preset file for the next time.
 - The widget hides with the HUD, as VikingOS's own do.
 
-Checked by the client test's phase HK, which calls both APIs by reflection only, as another mod would.
+**What `Capacity` counts.** `VikingRunes.Capacity` is how many other mods' stones the row takes in all (registered ones
+included): 2, or 1 while the quest mod's journal stone is there. A `RegisterRune` with a new key is refused once that many are
+registered. `VikingWidgets.Capacity` is 8, counted the same way.
+
+**A complete plugin** that adds a stone and a widget. It is VikingOS's own test plugin (`tools/vos-apitest`), word for word: copy
+it, change the plugin id, the keys and the words. It references the game and BepInEx only, never VikingOS.
+
+```csharp
+// VOSApiTest: another mod's rune stone and HUD widget in VikingOS, the way any mod adds them.
+// No reference to VikingOS: it is found by its plugin id, and called through reflection. Works whichever of the two plugins loads
+// first (it registers on the first frame in a world, not in Awake), and does nothing - one log line - when VikingOS is not installed.
+using System;
+using System.Reflection;
+using BepInEx;
+using BepInEx.Bootstrap;
+using UnityEngine;
+
+namespace VOSApiTest
+{
+    [BepInPlugin("wubarrk.vos-apitest", "VikingOS API test", "0.1.0")]
+    public class VosApiTest : BaseUnityPlugin
+    {
+        const string VikingOSId = "wubarrk.VikingOS";
+
+        // Read by VikingOS's client test (phase HK); a real mod needs none of these.
+        public static bool SawVikingOS, RuneRegistered, WidgetRegistered;
+        public static int Clicks, Measures, Draws;
+
+        private bool _tried;
+
+        private void Update()
+        {
+            // Late, on purpose: on the first frame in a world, both plugins have long been loaded, in whatever order BepInEx chose.
+            if (_tried || Player.m_localPlayer == null) return;
+            _tried = true;
+
+            if (!Chainloader.PluginInfos.TryGetValue(VikingOSId, out PluginInfo info) || info?.Instance == null)
+            {
+                Logger.LogInfo("VikingOS is not installed: nothing to register.");
+                return;
+            }
+            SawVikingOS = true;
+
+            Assembly vikingOS = info.Instance.GetType().Assembly;
+            Type runes = vikingOS.GetType("BarrkUI.VikingRunes");
+            Type widgets = vikingOS.GetType("BarrkUI.VikingWidgets");
+            if (ApiVersion(runes) != 1 || ApiVersion(widgets) != 1)
+            {
+                Logger.LogWarning("VikingOS is installed, but not with the VikingRunes / VikingWidgets this mod knows (ApiVersion 1): nothing registered.");
+                return;
+            }
+
+            // A rune stone on the Hall of Arms rune row. label and tip are this mod's own words, already in the player's language.
+            RuneRegistered = (bool)runes.GetMethod("RegisterRune").Invoke(null, new object[]
+            {
+                "VikingOS API test", "vosapitest.rune", "API test", "The VikingOS API test plugin's stone", "\u16A8",
+                (Action)(() => Clicks++)
+            });
+
+            // A HUD widget, placed, moved, sized and hidden with the HUD by VikingOS.
+            WidgetRegistered = (bool)widgets.GetMethod("RegisterWidget").Invoke(null, new object[]
+            {
+                "VikingOS API test", "vosapitest.widget", "API test", "left", 0.02f, 0.45f,
+                (Func<float, bool, Vector2>)Measure,
+                (Action<float, float, float, float, float, bool>)Draw
+            });
+            Logger.LogInfo($"VikingOS found: rune registered {RuneRegistered}, widget registered {WidgetRegistered}.");
+        }
+
+        private static int ApiVersion(Type api) =>
+            api?.GetField("ApiVersion", BindingFlags.Public | BindingFlags.Static)?.GetRawConstantValue() is int v ? v : 0;
+
+        // The size to draw at, in pixels, at the scale VikingOS passes in. Never zero while preview is true (the layout editor is open).
+        private static Vector2 Measure(float scale, bool preview)
+        {
+            Measures++;
+            return new Vector2(150f * scale, 34f * scale);
+        }
+
+        // Draws only: VikingOS owns the mouse on the widget, and puts the GUI colours back afterwards.
+        private static void Draw(float x, float y, float width, float height, float scale, bool preview)
+        {
+            Draws++;
+            GUI.Label(new Rect(x + 6f, y + 6f, width - 12f, height - 12f), "API test widget");
+        }
+    }
+}
+```
+
+**Load order.** Register late, as above (the first frame in a world), never in `Awake`: then it does not matter which of the two
+plugins BepInEx loaded first. With VikingOS absent the plugin above does nothing and logs `VikingOS is not installed: nothing to
+register.` once.
+
+**What VikingOS logs when it refuses** (one line each, in VikingOS's log; `RegisterRune` / `RegisterWidget` return false):
+
+| Case | Log line |
+|:--|:--|
+| a bad key | `VikingRunes: RegisterRune('<key>') from <owner> refused: the key must be 1-48 characters without ';' or '='` |
+| no callback | `VikingRunes: RegisterRune('<key>') from <owner> refused: no onClick` |
+| the key is another mod's | `VikingRunes: '<key>' is <their owner>'s; <owner> cannot register it (refused).` |
+| the row is full | `VikingRunes: the rune row has no free place for <owner>'s '<key>' (capacity <n>; refused).` |
+| not a Futhark rune (accepted, drawn as ᛟ) | `VikingRunes: '<key>' gave no Elder Futhark rune (U+16A0..U+16F8); it is drawn as ᛟ.` |
+| your onClick threw | `VikingRunes: <owner>'s '<key>' threw on click (<n> of 3): <message>`, then after the third `VikingRunes: '<key>' switched off for this session after 3 faults.` |
+| a widget's bad key, or no measure/draw | `VikingWidgets: RegisterWidget('<key>') from <owner> refused: <reason>` |
+| VikingOS not finished loading | `VikingWidgets: RegisterWidget('<key>') from <owner> refused: VikingOS's settings are not loaded yet` (register later: on the first frame in a world) |
+| the widget key is another mod's | `VikingWidgets: '<key>' is <their owner>'s; <owner> cannot register it (refused).` |
+| 8 widgets already | `VikingWidgets: 8 widgets are registered already; <owner>'s '<key>' is refused.` |
+| your measure or draw threw | `VikingWidgets: <owner>'s '<key>' threw in measure (<n> of 3): <message>` (or `in draw`), then `VikingWidgets: '<key>' switched off for this session after 3 faults.` |
+
+A successful registration logs `VikingRunes: <owner> registered '<key>'.` (or `VikingWidgets: ...`).
+
+**Checked** by the client test's phase HK, which calls both APIs by reflection as written here: a registration, a replacement,
+another owner's key, a bad key, the row full, a non-Futhark glyph, hiding a stone, a click, three throws from `onClick` and from
+`measure`, a widget's settings in a saved preset, and its preview size in the layout editor. With `run-autotest.ps1 -ApiTest` it
+also loads the plugin above beside VikingOS and checks its stone, its callback and its widget; with `-ApiTest -Baseline` (VikingOS
+absent) it checks the one "not installed" line. Not checked by a test: the missing-callback refusals, the ninth widget, a
+registration before VikingOS's settings load, and BepInEx loading the two plugins in the other order (the rig cannot choose the
+order; registering late makes it not matter, by design).
 
 ## 5. The main-menu API (not yet built)
 

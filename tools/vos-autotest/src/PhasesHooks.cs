@@ -29,6 +29,30 @@ namespace VOSAutoTest
             Func<int> runeCapacity = () => (int)runes.GetProperty("Capacity").GetValue(null, null);
             bool R(string owner, string key, string label, string tip, string glyph, Action click) => (bool)regRune.Invoke(null, new object[] { owner, key, label, tip, glyph, click });
 
+            // ---- a stranger's mod: the separate API test plugin (run-autotest.ps1 -ApiTest), loaded beside VikingOS with no reference to it
+            if (Chainloader.PluginInfos.TryGetValue("wubarrk.vos-apitest", out BepInEx.PluginInfo apiTest) && apiTest?.Instance != null)
+            {
+                Type t = apiTest.Instance.GetType();
+                Func<string, object> F = name => t.GetField(name, BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
+                Check((bool)F("SawVikingOS") && (bool)F("RuneRegistered") && (bool)F("WidgetRegistered"),
+                    "HK12 a separate plugin with its own id and no reference to VikingOS finds it and registers a rune and a widget",
+                    $"saw VikingOS {F("SawVikingOS")}, rune {F("RuneRegistered")}, widget {F("WidgetRegistered")}");
+                InventoryGui.instance.Show(null);
+                yield return Sec(1.5f);
+                GameObject theirs = GameObject.Find("VikingOS rune stone vosapitest.rune");
+                if (theirs != null) { theirs.GetComponent<Button>()?.onClick.Invoke(); yield return null; }
+                Check(theirs != null && (int)F("Clicks") == 1 && (int)F("Draws") > 0,
+                    "HK13 its stone is on the row and runs its callback; its widget is drawn on the HUD",
+                    $"stone {(theirs != null)}, clicks {F("Clicks")}, widget measured {F("Measures")}, drawn {F("Draws")}");
+                yield return Shot("HK0-a-strangers-mod");
+                InventoryGui.instance.Hide();
+                yield return Sec(0.5f);
+                // Its rune takes one of the free places; this phase's own checks below need both.
+                unregRune.Invoke(null, new object[] { "vosapitest.rune" });
+                yield return Sec(0.5f);
+            }
+            else Result("SKIP", "HK12-HK13 a separate plugin registering a rune and a widget", "NOT ASSESSED: the API test plugin is not in this run's pack (run-autotest.ps1 -ApiTest)");
+
             // ---- VikingRunes
             int cap = runeCapacity();
             Check(cap == 2, "HK2 with no quest mod journal the rune row has two free places", $"Capacity {cap}");

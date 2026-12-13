@@ -56,6 +56,7 @@ UI/VosWindow.cs	U,UT	-	every VikingOS window
 UI/VosWindows.cs	U	-	the window registry
 UI/ShippedLayoutPrompt.cs	ED	-	the main-menu layout prompt
 UI/*	U	-	the rest of the UI
+tools/vos-apitest/*	HK	-	the separate API test plugin (run with -ApiTest)
 tools/vos-autotest/*	-	-	the driver: the phases it changes are the ones named in the run that follows
 tools/slotmap-test/*	-	-	the offline SlotMap test (runs every time)
 tools/questapi-shape/*	-	-	the offline shape check (runs every time)
