@@ -224,6 +224,9 @@ namespace VOSAutoTest
                 yield break;
             }
             yield return RunPhase("W", "into a single-player world", EnterWorld);
+            // run-autotest.ps1 -QuestTestQuests: the quest mod's test quests on for the whole run, so the Hall of Arms shows the journal stone
+            // in every phase's pictures (the six-stone page's third column). Only with the quest mod in the pack.
+            if (Environment.GetEnvironmentVariable("VOS_QUEST_TESTQUESTS") == "1") yield return QuestTestQuestsOn();
             string only = Environment.GetEnvironmentVariable("VOS_ONLY");
             var table = SinglePlayerPhases();
             var chosen = new List<(string Id, string Title, Func<IEnumerator> Body)>();

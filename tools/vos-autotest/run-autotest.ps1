@@ -20,7 +20,7 @@
 #
 # Exit: 0 PASS, 1 FAIL, 2 setup error (nothing run), 3 not safe to start, 4 NOT ASSESSED (did not finish, or checks skipped).
 # -QuestDll <path>: the quest mod's DLL as its own chain passed it (copied into plugins\QuestMod, never built against), for phase QA.
-param([int]$Timeout = 1500, [switch]$Keep, [switch]$Dry, [switch]$Baseline, [string]$Only = "", [string]$QuestDll = "", [int]$Width = 1920, [int]$Height = 1080)
+param([int]$Timeout = 1500, [switch]$Keep, [switch]$Dry, [switch]$Baseline, [string]$Only = "", [string]$QuestDll = "", [int]$Width = 1920, [int]$Height = 1080, [switch]$QuestTestQuests)
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\..\stop-game.ps1"
 
@@ -134,7 +134,7 @@ Log "safety baseline: $($realBefore.Count) real game-data file(s) hashed in $($R
 
 # ---- the run --------------------------------------------------------------------------------------------------------------------------------------
 $client = $null; $finished = $false
-$envNames = "SteamAppId", "VOS_AUTOTEST_OUT", "VOS_AUTOTEST_TIMEOUT", "VOS_EXPECT_VERSION", "VOS_AUTOTEST_SAVEDIR", "VOS_AUTOTEST_TRANSLATIONS", "VOS_HITCH_BASELINE", "VOS_ONLY"
+$envNames = "SteamAppId", "VOS_AUTOTEST_OUT", "VOS_AUTOTEST_TIMEOUT", "VOS_EXPECT_VERSION", "VOS_AUTOTEST_SAVEDIR", "VOS_AUTOTEST_TRANSLATIONS", "VOS_HITCH_BASELINE", "VOS_ONLY", "VOS_QUEST_TESTQUESTS"
 try {
     $env:SteamAppId = "892970"
     $env:VOS_AUTOTEST_OUT = $Run
@@ -143,6 +143,7 @@ try {
     $env:VOS_AUTOTEST_SAVEDIR = "$Run\saves"
     $env:VOS_AUTOTEST_TRANSLATIONS = "$Mod\Translations"
     if ($Baseline) { $env:VOS_HITCH_BASELINE = "1" }
+    if ($QuestTestQuests) { $env:VOS_QUEST_TESTQUESTS = "1"; Log "the quest mod's test quests are switched on for the whole run (-QuestTestQuests)" }
     if ($Only) { $env:VOS_ONLY = $Only; Log "ONLY phases $Only (a short run: the other phases are not run, and the verdict is NOT ASSESSED for them)" }
     $cliArgs = @("--doorstop-enabled", "true", "--doorstop-target-assembly", "`"$ClientGame\BepInEx\core\BepInEx.Preloader.dll`"",
         "-screen-fullscreen", "0", "-screen-width", "$Width", "-screen-height", "$Height", "-logFile", "`"$Run\Player.log`"")

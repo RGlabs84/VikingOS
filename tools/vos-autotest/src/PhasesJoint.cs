@@ -33,6 +33,18 @@ namespace VOSAutoTest
             return m.Invoke(target, args);
         }
 
+        IEnumerator QuestTestQuestsOn()
+        {
+            if (!Chainloader.PluginInfos.TryGetValue(QuestApiShape.Guid, out BepInEx.PluginInfo info) || info?.Instance == null)
+            { Result("SKIP", "the quest mod's test quests on for the run", "NOT ASSESSED: the quest mod is not in this run's pack"); yield break; }
+            info.Instance.Config.TryGetEntry(new ConfigDefinition("1 - Server", "Test Quests"), out ConfigEntry<bool> testQuests);
+            if (testQuests == null) { Result("SKIP", "the quest mod's test quests on for the run", "NOT ASSESSED: no Test Quests setting"); yield break; }
+            testQuests.Value = true;
+            yield return WaitFor(() => QuestApiReader.JournalAvailable, 20f);
+            Result(waitOk ? "INFO" : "SKIP", "the quest mod's test quests on for the run", waitOk ? "the journal is available: the journal stone shows" : "NOT ASSESSED: the journal did not become available in 20 s");
+            yield return Sec(1.5f);   // the panel's plan takes the journal stone in (the row is rebuilt once)
+        }
+
         IEnumerator PhaseQA()
         {
             if (!Chainloader.PluginInfos.TryGetValue(QuestApiShape.Guid, out BepInEx.PluginInfo info) || info?.Instance == null)
