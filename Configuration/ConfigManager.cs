@@ -604,9 +604,11 @@ namespace BarrkUI.Configuration
             // ---- 7 - Layout ----------------------------------------------------------------------------
 
             // The owner's two picks of 2026-12-13, shipped as demos: off unless a player switches them on; then they appear in the F10
-            // preset row and load like any preset. Nothing is applied by switching this on.
+            // preset row and load like any preset. Nothing is applied by switching this on. The files carry no theme, colour, text-size
+            // or chat entries (the lead's decision, 2026-12-13: they move the HUD only), and a preset load leaves an entry it does not
+            // carry alone (LayoutPresets.RestoreSettings).
             exampleLayouts = BindLocal(config, "7 - Layout", "Example Layouts", false,
-                "Adds two example screens to the F10 preset row: \"Example: Modded Server\" (the bars and status effects by the minimap on the right) and \"Example: Split View\" (the bars on the left, the status effects under the minimap). Switching this on only lists them; a layout changes when you load one. Loading one also sets the theme colours and text sizes it was saved with.");
+                "Adds two example screens to the F10 preset row: \"Example: Modded Server\" (the bars and status effects by the minimap on the right) and \"Example: Split View\" (the bars on the left, the status effects under the minimap). Switching this on only lists them; a layout changes when you load one. The examples place the whole HUD (pieces they do not mention go back to their default spots); your colours, text sizes, chat settings and which widgets are switched on stay as they are.");
             exampleLayouts.SettingChanged += (_, __) => { if (exampleLayouts.Value) Layout.ShippedLayout.ExtractDemos(); };
 
             layoutEditorKey = BindLocal(config, "7 - Layout", "Edit Mode Key",

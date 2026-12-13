@@ -31,3 +31,11 @@ Both are embedded in the DLL and written into `config/VikingOS/presets/` only wh
 **NOT ASSESSED yet:** a second resolution (the page said so). Phase ED loads each shipped file and checks it; it needs a client run
 (`run-autotest.ps1 -Only ED -Width 1600 -Height 900`), which waits for the test lane.
 Take 2 was not picked and not rejected with a reason: it is not shipped.
+
+**The lead decided on 2026-12-13 that the two demos move the HUD only** (reversible): the "2 - Theme", "3 - Theme Colours", "4 - Text
+Sizes" and "5 - Chat" entries were taken out of both files (50 settings to 29 each). Why, in the lead's words: "he picked two
+arrangements of bars, effects, minimap and chat. Nothing he saw or said was about colours or text sizes, and what the files carry
+there is only the test profile's defaults." Loading one therefore leaves a player's colours, text sizes and chat settings alone.
+Later the same day the lead took out every "6 - HUD Widgets" entry as well (which widgets are switched on, the compass-pin choices,
+the quest tracker's opacity: 29 settings to 18 each), keeping every position and size: "he chose where things go, not which widgets
+a player has switched on." Pieces a demo does not name go back to their default spots on load, as with every preset.

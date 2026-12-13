@@ -36,6 +36,14 @@ namespace VOSAutoTest
             if (t.Values.Any(x => x == null)) { Result("FAIL", "the six elements of the demo layouts are found", string.Join(", ", t.Select(kv => kv.Key + "=" + (kv.Value?.Id ?? "MISSING")))); yield break; }
 
             bool was = ConfigManager.exampleLayouts.Value;
+            // The demos move the HUD only (the lead's decision, 2026-12-13): a player's own metal colour, text scale and Say colour are set
+            // to values no default has, and must be the same after each demo is loaded. Put back afterwards.
+            Color metalWas = ConfigManager.uiGoldColour.Value, sayWas = ConfigManager.chatColourSay.Value;
+            float scaleWas = ConfigManager.uiTextScale.Value;
+            Color metalMine = new Color(0.31f, 0.62f, 0.47f, 1f), sayMine = new Color(0.9f, 0.4f, 0.7f, 1f);
+            float scaleMine = Mathf.Clamp(scaleWas + 0.15f, 0.8f, 1.6f);
+            bool clockWas = ConfigManager.hudClock.Value; float rangeWas = ConfigManager.hudCompassPinRange.Value;
+            float rangeMine = Mathf.Approximately(rangeWas, 150f) ? 200f : 150f;
             holdBars = true;
             StartCoroutine(HoldBars(p));
             try
@@ -62,8 +70,16 @@ namespace VOSAutoTest
                     yield return Sec(1f);
                     HudState(p);
                     yield return Sec(1.5f);
+                    ConfigManager.uiGoldColour.Value = metalMine; ConfigManager.uiTextScale.Value = scaleMine; ConfigManager.chatColourSay.Value = sayMine;
+                    ConfigManager.hudClock.Value = false; ConfigManager.hudCompassPinRange.Value = rangeMine;
                     bool loaded = LayoutPresets.Load(d.File, out string msg, english: true);
                     Check(loaded, $"{shown}: loads from its shipped file (the owner's {d.From})", msg);
+                    bool kept = ConfigManager.uiGoldColour.Value == metalMine && Mathf.Approximately(ConfigManager.uiTextScale.Value, scaleMine) && ConfigManager.chatColourSay.Value == sayMine;
+                    Check(kept, $"{shown}: moves the HUD only (a player's metal colour, text scale and Say colour are unchanged by the load)",
+                        $"metal {ConfigManager.uiGoldColour.Value} (set {metalMine}), text scale {ConfigManager.uiTextScale.Value:0.00} (set {scaleMine:0.00}), Say {ConfigManager.chatColourSay.Value} (set {sayMine})");
+                    bool widgetsKept = !ConfigManager.hudClock.Value && Mathf.Approximately(ConfigManager.hudCompassPinRange.Value, rangeMine);
+                    Check(widgetsKept, $"{shown}: leaves which widgets are switched on, and the pin choices, as the player had them",
+                        $"Clock {(ConfigManager.hudClock.Value ? "on" : "off")} (set off), Compass Pin Range {ConfigManager.hudCompassPinRange.Value:0} (set {rangeMine:0})");
                     yield return Sec(1.5f);
                     ShowChat();
                     yield return Sec(0.5f);
@@ -87,6 +103,8 @@ namespace VOSAutoTest
             }
             finally
             {
+                ConfigManager.uiGoldColour.Value = metalWas; ConfigManager.uiTextScale.Value = scaleWas; ConfigManager.chatColourSay.Value = sayWas;
+                ConfigManager.hudClock.Value = clockWas; ConfigManager.hudCompassPinRange.Value = rangeWas;
                 ConfigManager.exampleLayouts.Value = was;
                 Try(LayoutEngine.ResetAll, "back to the default"); LayoutEngine.Commit();
                 holdBars = false;

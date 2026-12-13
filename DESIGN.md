@@ -40,3 +40,4 @@ are checked in `DESIGN-CHECK.tsv` (the `design-check` skill).
 3. Switched on, both are written into `config/VikingOS/presets/` at once, and the F10 preset row lists them under their names in the player's language. Nothing is applied until a player loads one.
 4. Loaded, each keeps the promises of its take: nothing overlaps, everything keeps a 16 px margin from the screen edge, stamina's bar bottom is level with health's and eitr's middle with stamina's (within 2 px).
 5. Point 4 holds at a second resolution as well as at 1920 x 1080.
+6. The demos place the whole HUD (pieces they do not name go back to their default spots, as with every preset) and nothing else: loading one leaves the player's theme colours, text sizes, chat settings and which widgets are switched on (with their compass-pin choices) as they were. The files carry only "8 - Window Positions" entries (positions and sizes), and a preset load leaves any entry it does not carry alone.
