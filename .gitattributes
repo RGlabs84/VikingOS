@@ -1,0 +1,5 @@
+# Every text file checks out with CRLF line endings on every machine (2026-12-13). The DLL embeds text files (Presets, Translations,
+# EmojiAssets\emojimap.txt) and carries the PDB's id, which hashes the sources' bytes: so a working copy whose line endings had drifted
+# (a file rewritten with LF) built a different DLL from the same commit, and test evidence named a hash no clean checkout gave.
+# With this, a commit builds the same bytes wherever and however it is checked out. Binary files are left alone (text=auto).
+* text=auto eol=crlf
