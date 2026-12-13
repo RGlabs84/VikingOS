@@ -157,11 +157,18 @@ namespace BarrkUI.Layout
 
             if (lattice.Valid)
             {
-                Diagnostics.Trace(() =>
-                    $"layout: {id} is a {lattice.OriginalColumns}-column grid of {lattice.Cell.x:0}x{lattice.Cell.y:0} " +
-                    $"cells at {lattice.StepX:0}x{lattice.StepY:0} pitch in {lattice.BaselineWidth:0} units - it will re-flow when resized");
+                TraceLattice(id, lattice);
             }
         }
+
+        // A COLD METHOD ON PURPOSE (0.13.0, the per-frame allocation): a lambda that captures a parameter makes C# allocate its
+        // closure when the method that holds it is ENTERED, whether or not the lambda ever runs. Inline in a method called for
+        // every element every frame, that was one small object per element per frame with tracing off. Here it is made only
+        // when the trace actually fires.
+        private static void TraceLattice(string id, Lattice lattice) =>
+            Diagnostics.Trace(() =>
+                $"layout: {id} is a {lattice.OriginalColumns}-column grid of {lattice.Cell.x:0}x{lattice.Cell.y:0} " +
+                $"cells at {lattice.StepX:0}x{lattice.StepY:0} pitch in {lattice.BaselineWidth:0} units - it will re-flow when resized");
 
         // ---- the re-flow pass ---------------------------------------------------------------------------
 

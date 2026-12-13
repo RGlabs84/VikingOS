@@ -130,13 +130,22 @@ namespace BarrkUI.UI
             GUIStyle key = KeyStyle(scale);
             GUIStyle value = ValueStyle(scale);
 
-            ClockLabels[0] = VosText.L("vos_hud_clock_local");
-            ClockLabels[1] = VosText.L("vos_hud_clock_server");
-            ClockLabels[2] = VosText.L("vos_hud_clock_game");
+            // The six strings are made again only when the minute (real or in game), the day or the language changes (0.13.0, the
+            // per-frame allocation: they were made on every OnGUI pass, two or more a frame, for as long as the clock showed).
+            long realMinute = DateTime.UtcNow.Ticks / TimeSpan.TicksPerMinute;
+            int gameMinute = EnvMan.instance != null ? Mathf.FloorToInt(Mathf.Clamp01(EnvMan.instance.GetDayFraction()) * 24f * 60f) : -1;
+            int gameDay = EnvMan.instance != null ? EnvMan.instance.GetDay() : -1;
+            if (realMinute != _clockRealMinute || gameMinute != _clockGameMinute || gameDay != _clockGameDay || _clockLanguage != VosText.Language)
+            {
+                _clockRealMinute = realMinute; _clockGameMinute = gameMinute; _clockGameDay = gameDay; _clockLanguage = VosText.Language;
+                ClockLabels[0] = VosText.L("vos_hud_clock_local");
+                ClockLabels[1] = VosText.L("vos_hud_clock_server");
+                ClockLabels[2] = VosText.L("vos_hud_clock_game");
 
-            ClockValues[0] = DateTime.Now.ToShortTimeString();
-            ClockValues[1] = EasternNow().ToString("HH:mm") + " EST";
-            ClockValues[2] = GameTimeText();
+                ClockValues[0] = DateTime.Now.ToShortTimeString();
+                ClockValues[1] = EasternNow().ToString("HH:mm") + " EST";
+                ClockValues[2] = GameTimeText();
+            }
 
             // 2, the compass's pad, for the compass's reason: with no shell box the pad is invisible margin,
             // and snap lines would sit visibly clear of the text they claim to describe. Cannot creep the
@@ -150,8 +159,8 @@ namespace BarrkUI.UI
 
             for (int i = 0; i < 3; i++)
             {
-                Vector2 l = key.CalcSize(new GUIContent(ClockLabels[i]));
-                Vector2 v = value.CalcSize(new GUIContent(ClockValues[i]));
+                Vector2 l = Measure(key, ClockLabels[i]);
+                Vector2 v = Measure(value, ClockValues[i]);
 
                 labelW = Mathf.Max(labelW, l.x);
                 valueW = Mathf.Max(valueW, v.x);
@@ -184,6 +193,19 @@ namespace BarrkUI.UI
                 GiltFrameTheme.DrawShadowed(new Rect(x + labelW + gutter, y, valueW, rowH), ClockValues[i], value);
                 y += rowH;
             }
+        }
+
+        private static long _clockRealMinute = -1;
+        private static int _clockGameMinute = -2, _clockGameDay = -2;
+        private static string _clockLanguage;
+
+        // ONE GUIContent for every measurement in this file (0.13.0, the per-frame allocation: a new one per CalcSize, several per
+        // widget per OnGUI pass). CalcSize reads it at once and keeps nothing.
+        private static readonly GUIContent _measure = new GUIContent();
+        private static Vector2 Measure(GUIStyle style, string text)
+        {
+            _measure.text = text;
+            return style.CalcSize(_measure);
         }
 
         // The day counter and the day fraction mapped onto a 24h clock face.
@@ -231,7 +253,14 @@ namespace BarrkUI.UI
             bool over = current > max;
 
             string label = VosText.L("vos_hud_weight");
-            string plain = $"{current}/{max}";
+            // Made again only when a number changes (it was formatted on every OnGUI pass).
+            if (current != _weightCurrent || max != _weightMax || _weightPlain == null)
+            {
+                _weightCurrent = current; _weightMax = max;
+                _weightPlain = current + "/" + max;
+                _weightRed = "<color=red>" + current + "</color>/" + max;
+            }
+            string plain = _weightPlain;
 
             // 2 like the clock and compass (see DrawClock). This one anchors from its RIGHT edge, so the
             // pad shrink is a one-off six-unit step of the text towards that edge, not a creep - the box
@@ -240,8 +269,8 @@ namespace BarrkUI.UI
             float gutter = Px(10f, scale);
             float barH = Px(7f, scale);
 
-            Vector2 l = key.CalcSize(new GUIContent(label));
-            Vector2 v = value.CalcSize(new GUIContent(plain));
+            Vector2 l = Measure(key, label);
+            Vector2 v = Measure(value, plain);
 
             float rowH = Mathf.Max(l.y, v.y);
             float w = pad * 2f + l.x + gutter + v.x;
@@ -266,7 +295,7 @@ namespace BarrkUI.UI
             // The shadow pass is drawn from the PLAIN string: DrawShadowed recolours the style, and a
             // <color=red> tag overrides that, so shadowing the rich string would put a red shadow under
             // the red number.
-            string text = over && Mathf.Sin(Time.time * 10f) > 0f ? $"<color=red>{current}</color>/{max}" : plain;
+            string text = over && Mathf.Sin(Time.time * 10f) > 0f ? _weightRed : plain;
             var readout = new Rect(x + l.x + gutter, y, r.width - pad - (x + l.x + gutter - r.x), rowH);
             if (ReferenceEquals(text, plain))
             {
@@ -325,7 +354,15 @@ namespace BarrkUI.UI
             GUIStyle value = ValueStyle(scale);
 
             float heading = CurrentHeading();
-            string bearing = $"{Mathf.RoundToInt(heading) % 360:000}° {NearestCardinal(heading)}";
+            // Made again only when the whole degree, the cardinal or the language changes (it was formatted on every OnGUI pass).
+            int degree = ((Mathf.RoundToInt(heading) % 360) + 360) % 360;
+            string cardinal = NearestCardinal(heading);
+            if (degree != _bearingDegree || !ReferenceEquals(cardinal, _bearingCardinal) || _bearingText == null)
+            {
+                _bearingDegree = degree; _bearingCardinal = cardinal;
+                _bearingText = degree.ToString("000") + "° " + cardinal;
+            }
+            string bearing = _bearingText;
 
             bool marksOn = MarksWanted;
             bool labelOn = marksOn && Configuration.ConfigManager.hudCompassPinLabel != null
@@ -347,12 +384,12 @@ namespace BarrkUI.UI
             float tapeH = Px(22f, scale) + pinBand;
 
             // Measured, never guessed - the widget-scale/font-delta trap this whole file was rewritten for.
-            Vector2 b = value.CalcSize(new GUIContent(bearing));
+            Vector2 b = Measure(value, bearing);
             float headH = b.y;
 
             // The label row is RESERVED whether or not anything is named right now. It is a line that comes
             // and goes as you turn, and a box that changes height under the cursor is a box you cannot grab.
-            float labelH = labelOn ? key.CalcSize(new GUIContent("Ag")).y : 0f;
+            float labelH = labelOn ? Measure(key, "Ag").y : 0f;
             float labelGap = labelOn ? Px(3f, scale) : 0f;
 
             float w = pad * 2f + Mathf.Max(tapeW, b.x);
@@ -439,7 +476,14 @@ namespace BarrkUI.UI
 
             CompassPins.Mark m = marks[best];
             // Shadowed like the bearing readout above it, and for the same reason: no shell box behind it.
-            GiltFrameTheme.DrawShadowed(where, $"{m.Label}  {CompassPins.DistanceText(m.Distance)}", CentredKey(key));
+            // Made again only when the pin, its whole metres or the language changes.
+            int metres = Mathf.RoundToInt(m.Distance);
+            if (!ReferenceEquals(m.Label, _pinLabelFor) || metres != _pinLabelMetres || _pinLabelLanguage != VosText.Language || _pinLabelText == null)
+            {
+                _pinLabelFor = m.Label; _pinLabelMetres = metres; _pinLabelLanguage = VosText.Language;
+                _pinLabelText = m.Label + "  " + CompassPins.DistanceText(m.Distance);
+            }
+            GiltFrameTheme.DrawShadowed(where, _pinLabelText, CentredKey(key));
         }
 
         // Ticks and cardinal letters, clipped to the well so a letter half off the end is cut rather than
@@ -475,7 +519,7 @@ namespace BarrkUI.UI
                         int idx = (((step / 3) % 8) + 8) % 8;
                         string label = VosText.L(CardinalKeys[idx]);
 
-                        Vector2 size = key.CalcSize(new GUIContent(label));
+                        Vector2 size = Measure(key, label);
                         var at = new Rect(x - size.x * 0.5f, lettersTop + (lettersH - size.y) * 0.5f, size.x, size.y);
 
                         // North is the one you look for, so it is the one that is lit.
@@ -636,6 +680,13 @@ namespace BarrkUI.UI
         private static GUIStyle _key, _keySource, _value, _valueSource;
         private static float _keyScale = float.NaN, _valueScale = float.NaN;
 
+        private static int _weightCurrent = int.MinValue, _weightMax;
+        private static string _weightPlain, _weightRed;
+        private static int _bearingDegree = -1;
+        private static string _bearingCardinal, _bearingText;
+        private static string _pinLabelFor, _pinLabelText, _pinLabelLanguage;
+        private static int _pinLabelMetres = int.MinValue;
+
         private static GUIStyle KeyStyle(float scale)
         {
             if (_key != null && ReferenceEquals(_keySource, GiltFrameTheme.Key) && Mathf.Approximately(_keyScale, scale)) return _key;
@@ -725,7 +776,7 @@ namespace BarrkUI.UI
             }
         }
 
-        private static float TextHeight(GUIStyle style) => Mathf.Ceil(style.CalcSize(new GUIContent("Ag")).y);
+        private static float TextHeight(GUIStyle style) => Mathf.Ceil(Measure(style, "Ag").y);
 
         // ---- shared shell / input --------------------------------------------------------------------
 

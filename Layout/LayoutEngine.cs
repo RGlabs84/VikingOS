@@ -344,8 +344,7 @@ namespace BarrkUI.Layout
 
                 if (entry.PendingTotal >= MaxCaptureWait && entry.PendingStreak < StableCaptureFrames)
                 {
-                    Diagnostics.Trace(() =>
-                        $"layout: {entry.Target.Label} never held still - baseline captured from a moving pose");
+                    TraceMovingPose(entry);
                 }
 
                 entry.PendingStreak = 0;
@@ -363,6 +362,13 @@ namespace BarrkUI.Layout
 
             if (rt.gameObject.activeInHierarchy) LayoutReflow.Observe(entry.Target.Id, rt);
         }
+
+        // A COLD METHOD ON PURPOSE (0.13.0, the per-frame allocation): a lambda that captures a parameter makes C# allocate its
+        // closure when the method that holds it is ENTERED, whether or not the lambda ever runs. Inline in a method called for
+        // every element every frame, that was one small object per element per frame with tracing off. Here it is made only
+        // when the trace actually fires.
+        private static void TraceMovingPose(Entry entry) =>
+            Diagnostics.Trace(() => $"layout: {entry.Target.Label} never held still - baseline captured from a moving pose");
 
         private static void ApplyOne(Entry entry)
         {

@@ -38,7 +38,13 @@ namespace BarrkUI
         private static readonly double[] _frame = new double[(int)Section.Count];
         private static readonly double[] _worst = new double[(int)Section.Count];
         private static readonly long[] _bytes = new long[(int)Section.Count];
-        private static long _lastHeap;
+        private static long _lastHeap, _frameBytes;
+
+        // Bytes per frame split by whether the inventory was open (since Reset): the steady-state figures phase I reports.
+        public static long ShutBytes { get; private set; }
+        public static long OpenBytes { get; private set; }
+        public static int ShutFrames { get; private set; }
+        public static int OpenFrames { get; private set; }
         private static int _frameNo = -1;
 
         public static double WorstMs { get; private set; }
@@ -70,7 +76,7 @@ namespace BarrkUI
             _frame[(int)s] += (now - mark) * TicksToMs;
             mark = now;
             long heap = GC.GetTotalMemory(false);
-            if (heap > _lastHeap) _bytes[(int)s] += heap - _lastHeap;
+            if (heap > _lastHeap) { _bytes[(int)s] += heap - _lastHeap; _frameBytes += heap - _lastHeap; }
             _lastHeap = heap;
         }
 
@@ -78,6 +84,9 @@ namespace BarrkUI
         {
             Array.Clear(_worst, 0, _worst.Length);
             Array.Clear(_bytes, 0, _bytes.Length);
+            ShutBytes = OpenBytes = 0;
+            ShutFrames = OpenFrames = 0;
+            _frameBytes = 0;
             WorstMs = 0;
             WorstFrame = 0;
             FramesSeen = 0;
@@ -117,6 +126,8 @@ namespace BarrkUI
                 for (int i = 0; i < (int)Section.HallSurvey; i++) total += _frame[i];
                 LastMs = total;
                 FramesSeen++;
+                if (InventoryGui.IsVisible()) { OpenBytes += _frameBytes; OpenFrames++; }
+                else { ShutBytes += _frameBytes; ShutFrames++; }
 
                 if (total > WorstMs)
                 {
@@ -128,15 +139,20 @@ namespace BarrkUI
                 if (total > SlowMs)
                 {
                     SlowFrames++;
-                    string line = Describe(_frame);
-                    int frame = _frameNo;
-                    bool inv = InventoryGui.IsVisible();
-                    Diagnostics.Trace(() => $"slow VikingOS frame {frame}: {total:0.00} ms (inventory {(inv ? "open" : "closed")}): {line}");
+                    if (Diagnostics.Enabled) TraceSlow(_frameNo, total);   // cold, so no closure is made on the frames that are not slow
                 }
             }
 
             Array.Clear(_frame, 0, _frame.Length);
+            _frameBytes = 0;
             _frameNo = f;
+        }
+
+        private static void TraceSlow(int frame, double total)
+        {
+            string line = Describe(_frame);
+            bool inv = InventoryGui.IsVisible();
+            Diagnostics.Trace(() => $"slow VikingOS frame {frame}: {total:0.00} ms (inventory {(inv ? "open" : "closed")}): {line}");
         }
 
         // The sections that cost anything, largest first: "HallOfArmsPanel 6.10, PanelFrame 1.20, ...".

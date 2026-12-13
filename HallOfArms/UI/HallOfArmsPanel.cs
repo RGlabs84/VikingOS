@@ -149,6 +149,8 @@ namespace BarrkUI.HallOfArms
             _boxesAt = -1f;
             _driftFrames = 0;
             _redocks = 0;
+            _prewarmStep = 0;
+            _worldSince = -1f;
             Outlines.Clear();   // a new scene can bring another ObjectDB; the outlines are found again, a slice at a time (Outlines.Warm)
         }
 
@@ -240,6 +242,7 @@ namespace BarrkUI.HallOfArms
                     _redocks = 0;
                     _shownSince = -1f;
                     _surveyedSettled = false;
+                    Prewarm(gui, p, preset);
                     return;
                 }
                 if (_shownSince < 0f)
@@ -276,6 +279,36 @@ namespace BarrkUI.HallOfArms
         }
 
         private static bool _standalone;
+
+        // THE FIRST OPENING, MADE READY WHILE THE INVENTORY IS SHUT (0.13.0, the hitch: run 20261213-142818 put VikingOS's share of
+        // the first opening after world entry at 45.73 ms, HallSurvey 18.53 - which includes building the arrangement in
+        // RebuildIfChanged - and HallRefresh 17.54, the first refresh of every new socket, text and icon). Once per world, after the
+        // player has been in it PrewarmAfter seconds: one shut frame surveys and builds the arrangement, the next refreshes it, so
+        // the opening finds both done. What can only be measured against the OPEN bag (Compact's gutter and figure width) is still
+        // measured when the opening settles, as before; a guess made while shut that turns out wrong is rebuilt then, and the client
+        // rig counts that as a retire.
+        private const float PrewarmAfter = 2f;
+        private static int _prewarmStep;          // 0 not yet, 1 built, 2 refreshed (done for this world)
+        private static float _worldSince = -1f;
+
+        private static void Prewarm(InventoryGui gui, Player p, ArmsPreset preset)
+        {
+            if (_prewarmStep >= 2 || p == null || _panel == null) return;
+            if (_worldSince < 0f) { _worldSince = Time.unscaledTime; return; }
+            if (Time.unscaledTime - _worldSince < PrewarmAfter) return;
+
+            long prof = FrameProfiler.Mark();
+            if (_prewarmStep == 0)
+            {
+                if (RebuildIfChanged(gui, CurrentPlan(gui, preset))) _prewarmStep = 1;   // false: a retire or a half-built panel, tried again next frame
+                FrameProfiler.Lap(FrameProfiler.Section.HallSurvey, ref prof);
+                Diagnostics.Trace(() => "Hall of Arms panel: arrangement built ahead, the inventory shut");
+                return;
+            }
+            Refresh(gui, p);
+            FrameProfiler.Lap(FrameProfiler.Section.HallRefresh, ref prof);
+            _prewarmStep = 2;
+        }
 
         // THE PLAN IS NOT SURVEYED EVERY FRAME (0.13.0, the hitch's second cost). Survey allocates (two lists, a joined signature, the
         // look key) and measures the bag; run every frame the inventory was open it showed as 5 gen-2 collections in 20 open/close
