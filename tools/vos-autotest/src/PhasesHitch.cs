@@ -26,7 +26,7 @@ namespace VOSAutoTest
         const float HitchHold = 1.2f;     // seconds each state is held: longer than the one-second window that follows each event
         const float HitchWindow = 1f;     // "around" an event: from its call to one second after it
 
-        sealed class FrameRow { public float Ms, At; public string Tag = ""; public bool Gc0, Gc2; }
+        sealed class FrameRow { public float Ms, At; public int Frame; public string Tag = ""; public bool Gc0, Gc2; }
         static readonly List<FrameRow> frames = new List<FrameRow>();
         static bool recordingFrames;
         static string nextTag = "";
@@ -38,7 +38,7 @@ namespace VOSAutoTest
             {
                 yield return null;
                 int n0 = GC.CollectionCount(0), n2 = GC.CollectionCount(2);
-                frames.Add(new FrameRow { Ms = Time.unscaledDeltaTime * 1000f, At = Time.realtimeSinceStartup, Tag = nextTag, Gc0 = n0 != g0, Gc2 = n2 != g2 });
+                frames.Add(new FrameRow { Ms = Time.unscaledDeltaTime * 1000f, At = Time.realtimeSinceStartup, Frame = Time.frameCount - 1, Tag = nextTag, Gc0 = n0 != g0, Gc2 = n2 != g2 });
                 g0 = n0; g2 = n2;
                 nextTag = "";
             }
@@ -60,6 +60,11 @@ namespace VOSAutoTest
             InventoryGui.instance.Hide();
             yield return Sec(HitchHold);
             int retiresStart = PanelRetires(), redocksStart = PanelRedocks();
+            // The first opening after world entry, on its own line (the lead's ask, 2026-12-13): VikingOS's worst frame from the profiler's
+            // start to here, and what it allocated; then the profiler starts again, so the cycles' line is the cycles' alone.
+            Result("INFO", "the first opening after world entry (not counted in the cycles): VikingOS's share",
+                VosShare() + "; allocated: " + BarrkUI.FrameProfiler.AllocBreakdown);
+            BarrkUI.FrameProfiler.Reset();
 
             frames.Clear();
             recordingFrames = true;
@@ -106,19 +111,20 @@ namespace VOSAutoTest
             float median = sorted.Count > 0 ? sorted[sorted.Count / 2] : 0f;
             float worst = sorted.Count > 0 ? sorted[sorted.Count - 1] : 0f;
             string top5 = string.Join("; ", frames.Select((x, i) => new { x, i }).OrderByDescending(p => p.x.Ms).Take(5)
-                .Select(p => string.Format(IC, "#{0} {1:0.0} ms{2}", p.i, p.x.Ms, p.x.Gc2 ? " GC2" : p.x.Gc0 ? " GC0" : "")));
+                .Select(p => string.Format(IC, "#{0} (frame {3}, {4}) {1:0.0} ms{2}", p.i, p.x.Ms, p.x.Gc2 ? " GC2" : p.x.Gc0 ? " GC0" : "", p.x.Frame, EventOf(p.i))));
 
             string summary = string.Format(IC,
                 "with VikingOS (logging {0}): {1} frames, median {2:0.0} ms, worst {3:0.0} ms; worst within {4:0.#} s after an opening {5:0.0} ms, after a closing {6:0.0} ms, outside both {7:0.0} ms; GC during the cycles: {8} gen-0, {9} gen-2; worst five: {10}",
                 trace ? "TRACE" : "as found", frames.Count, median, worst, HitchWindow, Worst(openW), Worst(closeW), Worst(outside), gc0, gc2, top5);
             Result("INFO", "hitch measurement over " + HitchCycles + " open/close cycles", summary);
             Result("INFO", "VikingOS's own share of its worst frame (FrameProfiler)", VosShare());
+            Result("INFO", "what VikingOS allocated during the cycles, by section (the collector's cause)", BarrkUI.FrameProfiler.AllocBreakdown);
 
             try
             {
-                var rows = new List<string> { "frame\tms\tt\tevent\tgc0\tgc2" };
+                var rows = new List<string> { "frame\tms\tt\tevent\tgc0\tgc2\tunityframe" };
                 for (int i = 0; i < frames.Count; i++)
-                    rows.Add(string.Format(IC, "{0}\t{1:0.00}\t{2:0.000}\t{3}\t{4}\t{5}", i, frames[i].Ms, frames[i].At, frames[i].Tag, frames[i].Gc0 ? 1 : 0, frames[i].Gc2 ? 1 : 0));
+                    rows.Add(string.Format(IC, "{0}\t{1:0.00}\t{2:0.000}\t{3}\t{4}\t{5}\t{6}", i, frames[i].Ms, frames[i].At, frames[i].Tag, frames[i].Gc0 ? 1 : 0, frames[i].Gc2 ? 1 : 0, frames[i].Frame));
                 rows.Add("# " + summary);
                 rows.Add("# " + VosShare());
                 File.WriteAllLines(Path.Combine(Out, "hitch.tsv"), rows);
@@ -126,6 +132,14 @@ namespace VOSAutoTest
             catch (Exception e) { Log("hitch.tsv not written: " + e.Message); }
 
             VosProfilerStop();
+        }
+
+        // "after open7, 0.31 s" for a frame index: the last event before it and how long after it the frame ended.
+        static string EventOf(int i)
+        {
+            for (int j = i; j >= 0; j--)
+                if (frames[j].Tag != "") return string.Format(IC, "after {0}, {1:0.00} s", frames[j].Tag, frames[i].At - (frames[j].At - frames[j].Ms / 1000f));
+            return "before the first event";
         }
 
         static bool debugWas;

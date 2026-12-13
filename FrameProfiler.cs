@@ -15,6 +15,12 @@ namespace BarrkUI
     //
     // OnGUI runs several times a frame (one Layout and one Repaint pass at least, plus input events): all of them land in the same
     // frame's sums, which is the cost the frame actually paid.
+    //
+    // BYTES (0.13.0, to name what makes the collector run): beside the time, each section is charged the growth of the managed heap
+    // (GC.GetTotalMemory(false), no collection forced) since the last Mark or Lap, summed since Reset. A shared mark, so a detail
+    // section (HallSurvey ... HallRefresh) is charged its own bytes and the section around it only the rest; a collection in between
+    // shrinks the heap and is counted as 0, not as a negative. Unity's Mono collector has one generation in practice, so every
+    // collection shows in GC.CollectionCount(0) and (2) alike: the bytes are the cause to look at.
     internal static class FrameProfiler
     {
         public enum Section
@@ -31,6 +37,8 @@ namespace BarrkUI
 
         private static readonly double[] _frame = new double[(int)Section.Count];
         private static readonly double[] _worst = new double[(int)Section.Count];
+        private static readonly long[] _bytes = new long[(int)Section.Count];
+        private static long _lastHeap;
         private static int _frameNo = -1;
 
         public static double WorstMs { get; private set; }
@@ -50,6 +58,7 @@ namespace BarrkUI
         {
             if (!On) return 0;
             Roll();
+            _lastHeap = GC.GetTotalMemory(false);
             return Stopwatch.GetTimestamp();
         }
 
@@ -60,11 +69,15 @@ namespace BarrkUI
             long now = Stopwatch.GetTimestamp();
             _frame[(int)s] += (now - mark) * TicksToMs;
             mark = now;
+            long heap = GC.GetTotalMemory(false);
+            if (heap > _lastHeap) _bytes[(int)s] += heap - _lastHeap;
+            _lastHeap = heap;
         }
 
         public static void Reset()
         {
             Array.Clear(_worst, 0, _worst.Length);
+            Array.Clear(_bytes, 0, _bytes.Length);
             WorstMs = 0;
             WorstFrame = 0;
             FramesSeen = 0;
@@ -72,6 +85,25 @@ namespace BarrkUI
         }
 
         public static string WorstBreakdown => Describe(_worst);
+
+        // The bytes each section allocated since Reset, largest first, in KB: "HallOfArmsPanel 812.4 KB, ChatWindow 40.1 KB, ...".
+        public static string AllocBreakdown
+        {
+            get
+            {
+                var order = new int[_bytes.Length];
+                for (int i = 0; i < order.Length; i++) order[i] = i;
+                Array.Sort(order, (a, b) => _bytes[b].CompareTo(_bytes[a]));
+                var sb = new StringBuilder();
+                foreach (int i in order)
+                {
+                    if (_bytes[i] < 1024) break;
+                    if (sb.Length > 0) sb.Append(", ");
+                    sb.Append(((Section)i).ToString()).Append(' ').Append((_bytes[i] / 1024.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)).Append(" KB");
+                }
+                return sb.Length == 0 ? "(no section allocated 1 KB)" : sb.ToString();
+            }
+        }
 
         // A new Unity frame closes the last one's sums.
         private static void Roll()

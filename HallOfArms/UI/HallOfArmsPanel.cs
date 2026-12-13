@@ -149,6 +149,7 @@ namespace BarrkUI.HallOfArms
             _boxesAt = -1f;
             _driftFrames = 0;
             _redocks = 0;
+            Outlines.Clear();   // a new scene can bring another ObjectDB; the outlines are found again, a slice at a time (Outlines.Warm)
         }
 
         // The grid sizes its scroll content to the whole inventory, rows included; the rows' cells live in our sockets, so the bag's
@@ -206,6 +207,10 @@ namespace BarrkUI.HallOfArms
                 InventoryGui gui = InventoryGui.instance;
                 if (gui == null) return;
 
+                // The outlines of empty sockets are found here, a slice of ObjectDB a frame, from the first frame in a world, so the first
+                // opening of the inventory finds them ready (0.13.0, the hitch: they used to be found on the opening frames themselves).
+                if (Wanted && Player.m_localPlayer != null) Outlines.Warm();
+
                 if (!Wanted)
                 {
                     _between = false;
@@ -237,7 +242,14 @@ namespace BarrkUI.HallOfArms
                     _surveyedSettled = false;
                     return;
                 }
-                if (_shownSince < 0f) _shownSince = Time.unscaledTime;
+                if (_shownSince < 0f)
+                {
+                    _shownSince = Time.unscaledTime;
+                    // THE OPENING FRAME IS NOT A SURVEY FRAME (0.13.0, the hitch): the half-second timer has always run out while the
+                    // inventory was shut, so it used to fire on the very frame it opened. The plan from the last opening stands until
+                    // the opening has settled (OpenSettled), when it is surveyed once anyway; a change to the slots still marks it dirty.
+                    _nextSurvey = Time.unscaledTime + SurveyEvery;
+                }
 
                 long prof = FrameProfiler.Mark();
                 if (!RebuildIfChanged(gui, CurrentPlan(gui, preset))) return;
@@ -754,6 +766,7 @@ namespace BarrkUI.HallOfArms
                 BuildRunes(map.Runes, row: false);
 
                 _stats = NewText("Stats", _arrangement, 15f, TextAlignmentOptions.TopRight, NorseArt.Bone);
+                _statsArmor = int.MinValue;   // a new text: the sentence is written on the next refresh, whatever the numbers
                 if (map.Stats.W > 0f) Place(_stats.rectTransform, map.Stats.X, map.Stats.Y, map.Stats.W, map.Stats.H);
                 else _stats.gameObject.SetActive(false);
 
@@ -778,7 +791,8 @@ namespace BarrkUI.HallOfArms
             }
 
             _builtFor = plan.Signature;
-            Outlines.Clear();
+            // The outlines are NOT cleared here (0.13.0, the hitch): they depend on the slot and ObjectDB only, not on the panel, and
+            // finding them again after every rebuild put the whole ObjectDB walk on the frames the inventory opened.
 
             // New objects for F10: the layout engine walks again next frame (saved positions are kept, keyed by path).
             Layout.LayoutEngine.RediscoverSoon();
@@ -1073,7 +1087,6 @@ namespace BarrkUI.HallOfArms
             bool glowOn = Configuration.ConfigManager.hallOfArmsGlow?.Value ?? true;
             bool outlinesOn = Configuration.ConfigManager.hallOfArmsOutlines?.Value ?? true;
             bool anyFits = false;
-            Outlines.Budget = 2;
 
             foreach (Socket s in _sockets.Values)
             {
@@ -1141,12 +1154,21 @@ namespace BarrkUI.HallOfArms
 
             if (_stats.gameObject.activeSelf)
             {
-                float move = p.GetEquipmentMovementModifier() * 100f;
-                // The numbers are values, put into the sentence as words ($1..$4) so a language can set its own order.
-                _stats.text = VosText.L("vos_hall_strip", p.GetBodyArmor().ToString("0"), inv.GetTotalWeight().ToString("0"), p.GetMaxCarryWeight().ToString("0"),
-                    (move >= 0 ? "+" : "") + move.ToString("0") + "%");
+                // The sentence is made again only when one of its four numbers or the language changes (0.13.0, the hitch: it was
+                // formatted every frame the inventory was open, five strings a frame for the collector).
+                int armor = Mathf.RoundToInt(p.GetBodyArmor()), weight = Mathf.RoundToInt(inv.GetTotalWeight()),
+                    carry = Mathf.RoundToInt(p.GetMaxCarryWeight()), move = Mathf.RoundToInt(p.GetEquipmentMovementModifier() * 100f);
+                if (armor != _statsArmor || weight != _statsWeight || carry != _statsCarry || move != _statsMove || _statsLanguage != VosText.Language)
+                {
+                    _statsArmor = armor; _statsWeight = weight; _statsCarry = carry; _statsMove = move; _statsLanguage = VosText.Language;
+                    // The numbers are values, put into the sentence as words ($1..$4) so a language can set its own order.
+                    _stats.text = VosText.L("vos_hall_strip", armor.ToString(), weight.ToString(), carry.ToString(), (move >= 0 ? "+" : "") + move + "%");
+                }
             }
         }
+
+        private static int _statsArmor = int.MinValue, _statsWeight, _statsCarry, _statsMove;
+        private static string _statsLanguage;
 
         private static bool IsLeftHanded(ItemDrop.ItemData item) =>
             item != null && (item.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Shield || item.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Bow
@@ -1599,36 +1621,88 @@ namespace BarrkUI.HallOfArms
         {
             private static readonly Dictionary<string, Sprite> _found = new Dictionary<string, Sprite>(StringComparer.Ordinal);
 
-            // How many new lookups this frame may do: each walks the whole ObjectDB, so the first opening spreads them over a few frames.
-            public static int Budget;
+            // 0.13.0, the hitch: the lookup used to run inside Refresh, two slots a frame, each walking the WHOLE ObjectDB and cloning
+            // every item's data until one fitted; and the cache was emptied on every panel build, so it ran again on the frames the
+            // inventory opened (run 20261213-133751: HallRefresh 24.29 ms in VikingOS's worst frame, and the allocation behind the
+            // extra full collections). Now Refresh only reads the cache, and Warm does the walk a slice at a time on every frame in a
+            // world, open or shut: at most ItemsPerFrame items and SliceMs milliseconds a frame, resuming where it stopped.
+            private const int ItemsPerFrame = 48;
+            private const double SliceMs = 0.5;
+            private static readonly System.Diagnostics.Stopwatch _clock = new System.Diagnostics.Stopwatch();
+            private static string _key;          // the slot being looked for, or null
+            private static int _cursor;          // where in ObjectDB.m_items its walk has got to
+            private static int _dbCount = -1;    // ObjectDB's item count when the cache was filled: another count starts again
 
-            public static void Clear() => _found.Clear();
+            public static void Clear()
+            {
+                _found.Clear();
+                _key = null;
+                _cursor = 0;
+                _dbCount = -1;
+            }
 
             public static Sprite For(SlotDef def)
             {
                 if (def.Kind == SlotKind.Quick) return null;
-                if (_found.TryGetValue(def.Key, out Sprite s)) return s;
-                if (Budget <= 0) return null;
-                Budget--;
-                s = null;
-                if (ObjectDB.instance != null)
+                return _found.TryGetValue(def.Key, out Sprite s) ? s : null;
+            }
+
+            public static void Warm()
+            {
+                ObjectDB db = ObjectDB.instance;
+                if (db == null || db.m_items == null || db.m_items.Count == 0) return;
+                if (_dbCount != db.m_items.Count) { Clear(); _dbCount = db.m_items.Count; }   // items registered late (other mods): look again
+                if (_key == null && !NextKey()) return;
+
+                _clock.Restart();
+                SlotDef def = FindDef(_key);
+                for (int n = 0; n < ItemsPerFrame && _clock.Elapsed.TotalMilliseconds < SliceMs; n++)
                 {
-                    foreach (GameObject prefab in ObjectDB.instance.m_items)
+                    if (def == null || _cursor >= db.m_items.Count)
                     {
-                        ItemDrop drop = prefab != null ? prefab.GetComponent<ItemDrop>() : null;
-                        if (drop == null) continue;
-                        ItemDrop.ItemData data = drop.m_itemData.Clone();
-                        data.m_dropPrefab = prefab;
-                        bool fits;
-                        try { fits = SlotRegistry.CanHold(def, data); }
-                        catch { fits = false; }
-                        if (!fits) continue;
-                        s = data.GetIcon();
-                        if (s != null) break;
+                        _found[_key] = null;   // nothing in ObjectDB fits this slot: no outline
+                        if (!NextKey()) return;
+                        def = FindDef(_key);
+                        continue;
                     }
+                    GameObject prefab = db.m_items[_cursor++];
+                    ItemDrop drop = prefab != null ? prefab.GetComponent<ItemDrop>() : null;
+                    if (drop == null) continue;
+                    ItemDrop.ItemData data = drop.m_itemData.Clone();
+                    data.m_dropPrefab = prefab;
+                    bool fits;
+                    try { fits = SlotRegistry.CanHold(def, data); }
+                    catch { fits = false; }
+                    if (!fits) continue;
+                    Sprite s = data.GetIcon();
+                    if (s == null) continue;
+                    _found[_key] = s;
+                    if (!NextKey()) return;
+                    def = FindDef(_key);
                 }
-                _found[def.Key] = s;
-                return s;
+            }
+
+            // The next slot with no answer yet; false when every slot has one. Index loops: no enumerator to allocate each frame.
+            private static bool NextKey()
+            {
+                _cursor = 0;
+                IReadOnlyList<SlotDef> all = SlotRegistry.All;
+                for (int i = 0; i < all.Count; i++)
+                {
+                    SlotDef d = all[i];
+                    if (d.Kind == SlotKind.Quick || _found.ContainsKey(d.Key)) continue;
+                    _key = d.Key;
+                    return true;
+                }
+                _key = null;
+                return false;
+            }
+
+            private static SlotDef FindDef(string key)
+            {
+                IReadOnlyList<SlotDef> all = SlotRegistry.All;
+                for (int i = 0; i < all.Count; i++) if (string.Equals(all[i].Key, key, StringComparison.Ordinal)) return all[i];
+                return null;
             }
         }
 
