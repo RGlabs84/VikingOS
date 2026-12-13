@@ -11,7 +11,7 @@ Sections that say **not yet built** are the plan for 0.13.0 and change until the
 | `BarrkUI.VikingSlots` | adding a slot of your own to the Hall of Arms | [1](#1-vikingslots-a-slot-of-your-own-in-the-hall-of-arms) |
 | Your API, hosted by VikingOS | a journal rune and a pinned-quests widget for a quest mod | [2](#2-the-quest-mods-journal-and-pinned-quests-hosted-by-vikingos) |
 | Layout presets | shipping a screen layout a server or player can load | [3](#3-layout-presets-and-the-two-example-layouts) |
-| `VikingRunes`, `VikingWidgets` | a rune of your own; a HUD widget of your own | [4](#4-vikingrunes-and-vikingwidgets-not-yet-built) |
+| `VikingRunes`, `VikingWidgets` | a rune of your own; a HUD widget of your own | [4](#4-vikingrunes-and-vikingwidgets-a-rune-stone-and-a-hud-widget-of-your-own) |
 | The main-menu API | your own card on the main menu | [5](#5-the-main-menu-api-not-yet-built) |
 
 ---
@@ -98,14 +98,68 @@ A **preset** is a whole screen: `config/VikingOS/presets/<name>.json`, saved and
 
 ---
 
-## 4. VikingRunes and VikingWidgets (not yet built)
+## 4. VikingRunes and VikingWidgets: a rune stone and a HUD widget of your own
 
-Planned for 0.13.0, the signatures agreed with the lead; this section is written when they are built and checked.
+Both in namespace `BarrkUI`, `ApiVersion = 1`, found by reflection (`asm.GetType("BarrkUI.VikingRunes")`,
+`"BarrkUI.VikingWidgets"`). Check `ApiVersion` before any call.
 
-- **VikingRunes**: a rune stone of your own on the Hall of Arms rune row, with a click delegate.
-- **VikingWidgets**: a HUD widget of your own, measured and drawn by your delegates inside VikingOS's widget machinery (as the
-  pinned quests are in section 2). Up to 8 widgets; keys 1 to 48 characters without `;` or `=`; a widget that throws three times
-  stands down.
+```csharp
+public static class VikingRunes
+{
+    public const int ApiVersion = 1;
+    public static int Capacity { get; }   // free places on the rune row now: 2, or 1 while the quest mod's journal stone is there
+    public static bool RegisterRune(string owner, string key, string label, string tip, string rune, System.Action onClick);
+    public static bool SetRuneVisible(string key, bool visible);
+    public static bool UnregisterRune(string key);
+}
+
+public static class VikingWidgets
+{
+    public const int ApiVersion = 1;
+    public static int Capacity { get; }   // 8
+    public static bool RegisterWidget(string owner, string key, string label, string anchor, float defaultX, float defaultY,
+        System.Func<float, bool, UnityEngine.Vector2> measure,
+        System.Action<float, float, float, float, float, bool> draw);
+    public static bool UnregisterWidget(string key);
+}
+```
+
+The rules, for both:
+
+- **Keys**: 1 to 48 characters, without `;` or `=`, your mod's name in them, kept forever. The same key under the same owner
+  **replaces** the entry (new label, tip, glyph, callbacks: that is how a language change is handled); the same key under another
+  owner is **refused** (false, one log line naming both).
+- **Faults**: every call into your mod (`onClick`, `measure`, `draw`) runs inside VikingOS's own try/catch. A throw skips that call
+  with one log line; **three throws in a session switch the entry off** for the session. The Hall of Arms and the HUD go on.
+- **Words**: `label` and `tip` arrive already in the player's language: they are your text, and VikingOS's translation checker has
+  nothing to check there.
+
+VikingRunes:
+
+- The Hall of Arms rune row has **six places**: VikingOS's four (Skills, Stats, Wardrobe, Loadouts), the quest mod's journal while
+  its API offers one, and the rest free. A registration past `Capacity` is **refused**, never squeezed in.
+- `rune`: its first character must be an Elder Futhark rune (U+16A0 to U+16F8); anything else is drawn as ᛟ, with one log line.
+- `onClick` runs from the stone's button, on the main thread, outside any IMGUI pass.
+- A registration or `SetRuneVisible` rebuilds the row **once** (never per frame, never per opening).
+
+VikingWidgets:
+
+- `anchor`: `"left"`, `"right"` or `"center"`: which edge (or the middle) the saved x is; a right-anchored widget grows leftwards.
+  `defaultX`, `defaultY`: fractions of the screen, used until the player moves it.
+- `measure(scale, preview)` returns the size to draw at, in pixels; `Vector2.zero` means nothing to draw this frame. While the layout
+  editor is open `preview` is true and it **must** return a non-zero stand-in size, so an empty widget can be grabbed. A Vector2,
+  not an array, so the call makes no garbage every frame.
+- `draw(x, y, width, height, scale, preview)` **only draws**, at the scale passed in (the player's resize changes it). VikingOS owns
+  the mouse on a widget (drag, corner resize, snapping) and puts the GUI colours and matrix back after it. Buttons inside a widget
+  are not supported in ApiVersion 1.
+- Both run in VikingOS's OnGUI, in every event pass but Layout.
+- Each widget gets four **local** settings, bound at registration in `6 - HUD Widgets (other mods)`: `<key> X`, `<key> Y`,
+  `<key> Size`, `<key> Shown`. They are the player's own screen (never synced) and **layout presets carry them**. The two example
+  layouts carry none, so a registered widget stands at its own default there. A preset loaded while your mod is absent cannot place
+  your widget; its values stay in the preset file for the next time.
+- The widget hides with the HUD, as VikingOS's own do.
+
+Checked by the client test's phase HK, which calls both APIs by reflection only, as another mod would.
 
 ## 5. The main-menu API (not yet built)
 
