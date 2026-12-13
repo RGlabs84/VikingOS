@@ -232,11 +232,14 @@ namespace BarrkUI.HallOfArms
                 {
                     _redocks = 0;
                     _shownSince = -1f;
+                    _surveyedSettled = false;
                     return;
                 }
                 if (_shownSince < 0f) _shownSince = Time.unscaledTime;
 
-                if (!RebuildIfChanged(gui, Survey(gui, preset))) return;
+                long prof = FrameProfiler.Mark();
+                if (!RebuildIfChanged(gui, CurrentPlan(gui, preset))) return;
+                FrameProfiler.Lap(FrameProfiler.Section.HallSurvey, ref prof);
                 if (!alone)
                 {
                     if (_compact && Redock(gui))
@@ -244,10 +247,13 @@ namespace BarrkUI.HallOfArms
                         Diagnostics.Trace(() => $"Hall of Arms panel redocked (frame {Time.frameCount}, redock {_redocks})");
                         return;
                     }
+                    FrameProfiler.Lap(FrameProfiler.Section.HallRedock, ref prof);
                     KeepBelowDialogs(gui);
                     AdoptCells(gui, p);
+                    FrameProfiler.Lap(FrameProfiler.Section.HallAdopt, ref prof);
                 }
                 Refresh(gui, p);
+                FrameProfiler.Lap(FrameProfiler.Section.HallRefresh, ref prof);
             }
             catch (Exception ex)
             {
@@ -256,6 +262,33 @@ namespace BarrkUI.HallOfArms
         }
 
         private static bool _standalone;
+
+        // THE PLAN IS NOT SURVEYED EVERY FRAME (0.13.0, the hitch's second cost). Survey allocates (two lists, a joined signature, the
+        // look key) and measures the bag; run every frame the inventory was open it showed as 5 gen-2 collections in 20 open/close
+        // cycles against the game's own 2 (client runs 20261213-105304 and -111706). The plan only changes when the slots change
+        // (ArmsEngine.Changed), the arrangement changes, the opening has just settled, or the bag's surroundings move - so it is
+        // surveyed then, and otherwise every SurveyEvery seconds.
+        private const float SurveyEvery = 0.5f;
+        private static float _nextSurvey;
+        private static bool _surveyDirty = true, _surveyedSettled, _subscribed;
+
+        private static Plan CurrentPlan(InventoryGui gui, ArmsPreset preset)
+        {
+            if (!_subscribed)
+            {
+                _subscribed = true;
+                ArmsEngine.Changed += () => _surveyDirty = true;
+            }
+            bool settled = OpenSettled(gui);
+            if (_plan == null || _plan.Preset != preset || _surveyDirty || Time.unscaledTime >= _nextSurvey || (settled && !_surveyedSettled))
+            {
+                _surveyDirty = false;
+                _nextSurvey = Time.unscaledTime + SurveyEvery;
+                if (settled) _surveyedSettled = true;
+                return Survey(gui, preset);
+            }
+            return _plan;
+        }
 
         // The two arrangements that hang on the bag at its own cell size.
         private static bool IsCompact(ArmsPreset preset) => preset == ArmsPreset.Compact || preset == ArmsPreset.Preview;
@@ -1364,10 +1397,16 @@ namespace BarrkUI.HallOfArms
         private static readonly List<RectTransform> _bagBoxes = new List<RectTransform>();
         private static readonly List<RectTransform> _otherBoxes = new List<RectTransform>();
         private static float _boxesAt = -1f;
+        private const float BoxesEvery = 5f;
 
         private static void ScanBoxes(InventoryGui gui)
         {
-            if (_boxesAt >= 0f && Time.unscaledTime - _boxesAt < 1f) return;
+            // Walking every Image under the bag, the crafting and the info panel (inactive ones included) allocates an array of all of
+            // them: done when first needed, once on each opening after it has settled (the crafting list may hold other recipes), and
+            // every BoxesEvery seconds while it stays open - not every second as before 0.13.0.
+            bool settledThisOpening = _shownSince >= 0f && _boxesAt >= _shownSince + OpenSettleFloor;
+            if (_boxesAt >= 0f && (_shownSince < 0f || settledThisOpening) && Time.unscaledTime - _boxesAt < BoxesEvery) return;
+            if (_boxesAt >= 0f && _shownSince >= 0f && Time.unscaledTime - _shownSince < OpenSettleFloor) return;   // not mid-slide
             _boxesAt = Time.unscaledTime;
             _bagBoxes.Clear();
             _otherBoxes.Clear();

@@ -21,6 +21,8 @@ namespace BarrkUI
         {
             Update, StatusEffectNames, LayoutEngine, PaperdollSkin, HallOfArmsPanel, AzuNorseSkin, QuickBarLate,
             PanelFrame, HudWidgets, QuickBarGui, MinimapSkin, ChatWindow, TradeWindow, QuestWindows, LayoutEditor, OtherGui,
+            // DETAIL sections, inside HallOfArmsPanel above: shown in the breakdown, NOT added to a frame's total (they are part of it).
+            HallSurvey, HallRedock, HallAdopt, HallRefresh,
             Count
         }
 
@@ -80,7 +82,7 @@ namespace BarrkUI
             if (_frameNo >= 0)
             {
                 double total = 0;
-                for (int i = 0; i < _frame.Length; i++) total += _frame[i];
+                for (int i = 0; i < (int)Section.HallSurvey; i++) total += _frame[i];
                 LastMs = total;
                 FramesSeen++;
 
