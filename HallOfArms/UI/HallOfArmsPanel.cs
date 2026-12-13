@@ -231,8 +231,10 @@ namespace BarrkUI.HallOfArms
                 if (!alone && !InventoryGui.IsVisible())
                 {
                     _redocks = 0;
+                    _shownSince = -1f;
                     return;
                 }
+                if (_shownSince < 0f) _shownSince = Time.unscaledTime;
 
                 if (!RebuildIfChanged(gui, Survey(gui, preset))) return;
                 if (!alone)
@@ -416,6 +418,7 @@ namespace BarrkUI.HallOfArms
         {
             // The hitch measurement (FrameProfiler): a teardown is a suspect for the inventory's open/close hitch, so its frame is logged.
             Diagnostics.Trace(() => $"Hall of Arms panel retired (frame {Time.frameCount}, inventory {(InventoryGui.IsVisible() ? "open" : "closed")})");
+            Retires++;
             ReturnCells(gui);
             HallPage.Close();
             if (_panel != null)
@@ -1390,6 +1393,39 @@ namespace BarrkUI.HallOfArms
         private static int _driftFrames, _redocks;
         private static float _redockedAt = -10f;
 
+        // THE INVENTORY HITCH (0.13.0, measured: client runs 20261213-085156 and -093526). The inventory slides open (its Animator, bool
+        // "visible", InventoryGui.Show), and for its first frames the bag stands still at an early pose: the spot measured there held for
+        // DriftFrames, the panel was retired and rebuilt there (about 10 to 14 ms that frame, and 4 to 6 ms of measuring the next), and
+        // rebuilt AGAIN half a second later at the settled spot - twice on every opening (40 rebuilds in 20 openings), because each opening
+        // starts from the early pose again. So the spot is not measured until the opening has SETTLED: the Animator has finished its
+        // transition and its state has played through (OpenAnimationDone), and the spot then holds for DriftFrames as before. By then it is
+        // where it was last time, Same(now, _placed) holds, and nothing is rebuilt. A spot that really changed (F10, another mod, a new
+        // resolution) is still followed once the opening has settled. OpenSettleFloor and OpenSettleCap bound it on a machine whose Animator
+        // reports oddly: never before the floor, always by the cap.
+        private const float OpenSettleFloor = 0.15f, OpenSettleCap = 2f;
+        private static float _shownSince = -1f;
+
+        // For the client rig (phase I): how many times the panel was retired and how many of those were redocks, since the game started.
+        // Counted whatever the logging level, so a run with logging off can still say "0 rebuilds in 20 openings".
+        internal static int Retires { get; private set; }
+        internal static int Redocks { get; private set; }
+
+        private static bool OpenAnimationDone(InventoryGui gui)
+        {
+            Animator a = gui.m_animator;
+            if (a == null || !a.isActiveAndEnabled) return true;
+            if (a.IsInTransition(0)) return false;
+            return a.GetCurrentAnimatorStateInfo(0).normalizedTime >= 1f;
+        }
+
+        private static bool OpenSettled(InventoryGui gui)
+        {
+            if (_shownSince < 0f) return false;
+            float open = Time.unscaledTime - _shownSince;
+            if (open < OpenSettleFloor) return false;
+            return open >= OpenSettleCap || OpenAnimationDone(gui);
+        }
+
         // Keeps the Compact panel on the bag after it was built: the bag moved (F10, another mod, a new resolution), the spot was
         // first measured while the inventory was shut or still sliding in, or the crafting panel now leaves room where it did not.
         // The panel cannot simply be moved: the layout engine has measured it where it stands and holds the player's offset against
@@ -1400,6 +1436,13 @@ namespace BarrkUI.HallOfArms
         {
             RectTransform root = gui.m_inventoryRoot as RectTransform;
             if (root == null || _plan == null || _redocks >= MaxRedocks || UI.PanelTheme.ActiveOverlay(gui) != null) return false;
+
+            // Still opening: what the bag says now is not where it will stand (see OpenSettleFloor).
+            if (!OpenSettled(gui))
+            {
+                _driftFrames = 0;
+                return false;
+            }
 
             Placement now = CompactSpot(gui, root, _plan.Map, out bool measured);
             if (!measured || Same(now, _placed))
@@ -1417,6 +1460,7 @@ namespace BarrkUI.HallOfArms
 
             _redockedAt = Time.unscaledTime;
             _redocks++;
+            Redocks++;
             if (_redocks == MaxRedocks) Log.LogWarning("Hall of Arms: the bag's place kept changing, so the Compact panel stays where it is until the inventory is opened again.");
             Retire(gui);
             return true;

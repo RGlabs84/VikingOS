@@ -35,6 +35,7 @@ namespace VOSAutoTest
             yield return WaitFor(() => ZNet.instance != null && ZRoutedRpc.instance != null && ZNet.instance.IsServer() && ZDOMan.instance != null, 900f);
             if (!waitOk) { Result("FAIL", "server up", "no ZNet within 900 s"); yield break; }
             ZRoutedRpc.instance.Register<string>("VosMP_Cmd", (sender, cmd) => ServerDo(sender, cmd));
+            InstallPartnerPatches();   // the trade partner (MultiplayerTrade.cs): driver-only patches, never in the mod
             Result("PASS", "server up", $"listening for VosMP_Cmd; session {ZDOMan.GetSessionID()}; VikingOS {BarrkUI.Plugin.PluginVersion}");
 
             // A hidden Windows server cannot be sent Ctrl+C: the runner drops stop-request.txt here instead, the server saves the world
@@ -93,7 +94,7 @@ namespace VOSAutoTest
                     BarrkUI.Configuration.ConfigManager.allowHiddenShouts.Value = cmd == "allow on";
                     reply = "allow: " + BarrkUI.Configuration.ConfigManager.allowHiddenShouts.Value;
                 }
-                else reply = "unknown command " + cmd;
+                else reply = ServerTradeCommand(cmd, sender) ?? "unknown command " + cmd;
             }
             catch (Exception e) { reply = "server error: " + e.Message; }
             Log($"server: '{cmd}' from {sender}: {reply}");
@@ -147,6 +148,7 @@ namespace VOSAutoTest
             if (!inWorld) yield break;
             yield return RunPhase("M", "a second party sees the helmet: worn, hidden with one click, shown again", MpHelmet);
             yield return RunPhase("N", "the hidden shout as the server holds it: off the map while allowed, the real place back when not", MpHiddenShout);
+            yield return RunPhase("T", "a trade with a second party (the server's stand-in): the wire, the escrow, forged senders refused", MpTrade);
         }
 
         // "sent x y z" out of the server's reply to "shout".
@@ -192,14 +194,19 @@ namespace VOSAutoTest
             Check(waitOk && !BarrkUI.ChatOverhaul.HiddenShout.Active, "Allow Hidden Shouts off reaches the client through ServerSync, and it stops hiding",
                 $"allowed here {BarrkUI.ChatOverhaul.HiddenShout.AllowedByServer}, active {BarrkUI.ChatOverhaul.HiddenShout.Active}");
 
-            // ... and a client that sends the off-map point anyway gets its real position put back BY THE SERVER (hard rule 3).
+            // ... and a client that sends the off-map point anyway gets its real position put back BY THE SERVER (hard rule 3). Judged by
+            // the server's restored count (up by exactly one for one shout) and the position it forwarded, not by the last action label:
+            // one shout to everybody passes the server twice (run 20261213-090459).
+            yield return Ask("shout");
+            int restoredBefore = Field(mpReply, "restored");
             Try(() => ShoutToEverybody(BarrkUI.ChatOverhaul.HiddenShout.OffMapPoint, "vos mp forced"), "a shout that hides against the rule");
             yield return Sec(3f);
             yield return Ask("shout");
             sent = SentOf(mpReply);
             Vector3 head = p.GetHeadPoint();
-            Check(ActionOf(mpReply) == "restored" && Vector3.Distance(sent, head) < 6f,
-                "with Allow Hidden Shouts off the server puts the real position back", $"{mpReply} (client head {head}, {Vector3.Distance(sent, head):0.0} m apart)");
+            Check(Field(mpReply, "restored") == restoredBefore + 1 && Vector3.Distance(sent, head) < 6f,
+                "with Allow Hidden Shouts off the server puts the real position back (once, at the shouter's head)",
+                $"{mpReply} (restored before {restoredBefore}; client head {head}, {Vector3.Distance(sent, head):0.0} m apart)");
 
             // 3. Put back as the run found it.
             yield return Ask("allow on");

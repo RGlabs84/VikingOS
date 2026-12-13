@@ -36,6 +36,10 @@ namespace BarrkUI.Trading
         [JsonProperty("crafterName")] public string CrafterName = string.Empty;
         [JsonProperty("worldLevel")] public int WorldLevel;
         [JsonProperty("pickedUp")] public bool PickedUp;
+
+        // The game's own "spawned with cheats" mark (ItemDrop.ItemData.m_cheated, decompile 1.0.32 ItemDrop.cs:447). Carried since 0.13.0:
+        // before, a cheated item that went through a trade came back without it, as a clean one (payload version 1 had no field for it).
+        [JsonProperty("cheated")] public bool Cheated;
         [JsonProperty("custom")] public Dictionary<string, string> CustomData = new Dictionary<string, string>();
 
         // ---- capture -----------------------------------------------------------------------------------
@@ -52,7 +56,8 @@ namespace BarrkUI.Trading
                 CrafterID = item.m_crafterID,
                 CrafterName = item.m_crafterName ?? string.Empty,
                 WorldLevel = item.m_worldLevel,
-                PickedUp = item.m_pickedUp
+                PickedUp = item.m_pickedUp,
+                Cheated = item.m_cheated
             };
 
             if (item.m_customData != null)
@@ -93,6 +98,7 @@ namespace BarrkUI.Trading
             item.m_crafterID = CrafterID;
             item.m_crafterName = CrafterName ?? string.Empty;
             item.m_pickedUp = PickedUp;
+            item.m_cheated = Cheated;
             item.m_dropPrefab = prefab;
 
             // Prefab ItemData is Unity-deserialized, so the `= Game.m_worldLevel` field initializer never
@@ -150,7 +156,7 @@ namespace BarrkUI.Trading
 
         // ---- the wire ----------------------------------------------------------------------------------
 
-        private const int PayloadVersion = 1;
+        private const int PayloadVersion = 2;   // 2 (0.13.0): the cheated mark
 
         // Count-prefixed and versioned, so a later build can add a field without every older client choking
         // on the read. A list rather than a single item because an offer is always sent WHOLE - see
@@ -174,6 +180,7 @@ namespace BarrkUI.Trading
                 pkg.Write(item.CrafterName ?? string.Empty);
                 pkg.Write(item.WorldLevel);
                 pkg.Write(item.PickedUp);
+                pkg.Write(item.Cheated);
 
                 pkg.Write(item.CustomData?.Count ?? 0);
                 if (item.CustomData == null) continue;
@@ -233,7 +240,8 @@ namespace BarrkUI.Trading
                         CrafterID = pkg.ReadLong(),
                         CrafterName = pkg.ReadString(),
                         WorldLevel = pkg.ReadInt(),
-                        PickedUp = pkg.ReadBool()
+                        PickedUp = pkg.ReadBool(),
+                        Cheated = pkg.ReadBool()
                     };
 
                     int custom = pkg.ReadInt();

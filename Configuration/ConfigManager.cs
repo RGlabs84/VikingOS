@@ -456,7 +456,7 @@ namespace BarrkUI.Configuration
 
             chatLog = BindLocal(config, "5 - Chat", "Chat Transcript",
                 Legacy("3 - Chat", "Chat Transcript", true),
-                "Writes every chat message this machine sees to config/VikingOS/Chats/chat-YYYY-MM-DD.log, one file per day. On a SERVER that is every message it relays, which is the closest thing Valheim has to a shout log. The same folder holds outbox.txt: anything written into that file is broadcast to every player as a shout and the file is then emptied, which is how a headless server can talk without a console.");
+                "Writes every chat message this machine sees to config/VikingOS/Chats/chat-YYYY-MM-DD.log, one file per day. On a SERVER that is every message it relays, which is the closest thing Valheim has to a shout log. The same folder holds outbox.txt: anything written into that file is broadcast to every player as a shout and the file is then emptied, which is how a headless server can talk without a console. Players see these lines in their chat under the name given; on a server running VikingOS only the server itself can send a line like that, but on a server without VikingOS such a line is only as trustworthy as that server.");
 
             chatStripPlacement = BindLocal(config, "5 - Chat", "Chat Button Bar",
                 Legacy("3 - Chat", "Chat Button Bar", ChatStripPlacement.Top),

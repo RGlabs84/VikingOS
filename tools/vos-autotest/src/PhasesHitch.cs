@@ -1,11 +1,16 @@
-// VOSAutoTest, phase I: the hitch when the inventory opens and closes (0.13.0). A MEASUREMENT, not a fix: it opens and closes the
-// inventory twenty times and records every frame's length (Time.unscaledDeltaTime), the worst frame overall, around each opening and
-// around each closing, and, with VikingOS loaded, VikingOS's own share of the worst frame from FrameProfiler (BarrkUI/FrameProfiler.cs).
+// VOSAutoTest, phase I: the hitch when the inventory opens and closes (0.13.0). It opens and closes the inventory twenty times and records
+// every frame: its length (Time.unscaledDeltaTime), its time, the event that preceded it, and whether a garbage collection ran in it
+// (GC.CollectionCount for generations 0 and 2, read each frame). Reported: the median frame, the worst frame, the worst within one second
+// after an opening and within one second after a closing (each event's window is the call and the second after it; the next event comes
+// HitchHold later, so the windows never overlap), the worst frame outside both, and the collections during the cycles. VikingOS's own share
+// of its worst frame comes from FrameProfiler (BarrkUI/FrameProfiler.cs), and the Hall of Arms panel's rebuild counters
+// (HallOfArmsPanel.Retires / Redocks) are checked: the 0.13.0 fix promises 0 rebuilds across 20 openings at an unchanged spot.
 //
-// THE BASELINE. run-autotest.ps1 -Baseline installs the driver WITHOUT VikingOS and sets VOS_HITCH_BASELINE=1: Awake starts BaselineMain,
-// which enters the same world and runs the same twenty cycles. Nothing on that path touches a VikingOS type (the profiler is read in
-// VosShare, a method the baseline never calls, so the JIT never asks for VikingOS.dll). The two runs' hitch.tsv files compare directly:
-// if the hitch is as large without VikingOS, it is not VikingOS's (said plainly in the report).
+// LOGGING. VikingOS's debug logging stays as the run found it (off in the rig), so before and after numbers come from runs at the same
+// logging level. VOS_HITCH_TRACE=1 turns it on for the cycles, for a diagnosis run (its Trace lines cost time of their own).
+//
+// THE BASELINE (the game without VikingOS) is not here: this driver cannot load without VikingOS. It is tools/vos-hitch-baseline
+// (run-autotest.ps1 -Baseline), which runs the same cycles and writes hitch-baseline.tsv.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -17,24 +22,24 @@ namespace VOSAutoTest
 {
     public partial class AutoTest
     {
-        static bool Baseline => Environment.GetEnvironmentVariable("VOS_HITCH_BASELINE") == "1";
-
         const int HitchCycles = 20;
-        const float HitchHold = 0.8f;      // seconds each state is held: long enough for the panel to settle, short enough to stay a test
-        const int HitchWindowFrames = 6;   // frames after a Show/Hide call that count as "around" it
+        const float HitchHold = 1.2f;     // seconds each state is held: longer than the one-second window that follows each event
+        const float HitchWindow = 1f;     // "around" an event: from its call to one second after it
 
-        static readonly List<float> frameMs = new List<float>();
-        static readonly List<string> frameTags = new List<string>();
+        sealed class FrameRow { public float Ms, At; public string Tag = ""; public bool Gc0, Gc2; }
+        static readonly List<FrameRow> frames = new List<FrameRow>();
         static bool recordingFrames;
         static string nextTag = "";
 
         IEnumerator RecordFrames()
         {
+            int g0 = GC.CollectionCount(0), g2 = GC.CollectionCount(2);
             while (recordingFrames)
             {
                 yield return null;
-                frameMs.Add(Time.unscaledDeltaTime * 1000f);
-                frameTags.Add(nextTag);
+                int n0 = GC.CollectionCount(0), n2 = GC.CollectionCount(2);
+                frames.Add(new FrameRow { Ms = Time.unscaledDeltaTime * 1000f, At = Time.realtimeSinceStartup, Tag = nextTag, Gc0 = n0 != g0, Gc2 = n2 != g2 });
+                g0 = n0; g2 = n2;
                 nextTag = "";
             }
         }
@@ -43,14 +48,24 @@ namespace VOSAutoTest
         {
             if (InventoryGui.instance == null || Player.m_localPlayer == null) { Result("FAIL", "inventory present", "no InventoryGui or player"); yield break; }
 
-            if (!Baseline) VosProfilerStart();
+            bool trace = Environment.GetEnvironmentVariable("VOS_HITCH_TRACE") == "1";
+            VosProfilerStart(trace);
+            int retires0 = PanelRetires();
             if (InventoryGui.IsVisible()) InventoryGui.instance.Hide();
             yield return Sec(2f);
 
-            frameMs.Clear(); frameTags.Clear();
+            // One opening first, not counted: the panel may be built or placed for the first time on it (a fresh profile, a new spot).
+            InventoryGui.instance.Show(null);
+            yield return Sec(HitchHold);
+            InventoryGui.instance.Hide();
+            yield return Sec(HitchHold);
+            int retiresStart = PanelRetires(), redocksStart = PanelRedocks();
+
+            frames.Clear();
             recordingFrames = true;
             StartCoroutine(RecordFrames());
             yield return Sec(1f);   // a quiet second first: the floor the cycles are compared with
+            int gc0Before = GC.CollectionCount(0), gc2Before = GC.CollectionCount(2);
 
             int opened = 0, closed = 0;
             for (int i = 0; i < HitchCycles; i++)
@@ -65,88 +80,74 @@ namespace VOSAutoTest
                 yield return Sec(HitchHold);
                 if (!InventoryGui.IsVisible()) closed++;
             }
+            int gc0 = GC.CollectionCount(0) - gc0Before, gc2 = GC.CollectionCount(2) - gc2Before;
             recordingFrames = false;
             yield return null;
 
             Check(opened == HitchCycles && closed == HitchCycles, $"the inventory opened and closed {HitchCycles} times", $"opened {opened}, closed {closed} of {HitchCycles}");
 
-            // Frames within HitchWindowFrames after each tag belong to that event.
-            var around = new Dictionary<string, float>();
-            string current = null; int left = 0;
-            for (int i = 0; i < frameMs.Count; i++)
-            {
-                if (frameTags[i] != "") { current = frameTags[i]; left = HitchWindowFrames; }
-                if (left-- > 0 && current != null) around[current] = Math.Max(around.TryGetValue(current, out float v) ? v : 0f, frameMs[i]);
-            }
+            int retires = PanelRetires() - retiresStart, redocks = PanelRedocks() - redocksStart;
+            Check(retires == 0 && redocks == 0, $"the gear panel is not rebuilt on any of {HitchCycles} openings at an unchanged spot",
+                $"{retires} retired, {redocks} redocked in the {HitchCycles} cycles ({PanelRetires() - retires0} retired since the phase began, the uncounted first opening included)");
 
-            List<float> sorted = frameMs.OrderBy(x => x).ToList();
+            // Each frame belongs to the last event before it while it is within HitchWindow seconds of that event's call.
+            string evt = null; float evtAt = -1f;
+            var openW = new List<FrameRow>(); var closeW = new List<FrameRow>(); var outside = new List<FrameRow>();
+            foreach (FrameRow f in frames)
+            {
+                if (f.Tag != "") { evt = f.Tag; evtAt = f.At - f.Ms / 1000f; }
+                bool inWindow = evt != null && f.At - evtAt <= HitchWindow;
+                if (inWindow && evt.StartsWith("open")) openW.Add(f);
+                else if (inWindow && evt.StartsWith("close")) closeW.Add(f);
+                else outside.Add(f);
+            }
+            float Worst(List<FrameRow> l) => l.Count == 0 ? 0f : l.Max(x => x.Ms);
+            List<float> sorted = frames.Select(x => x.Ms).OrderBy(x => x).ToList();
             float median = sorted.Count > 0 ? sorted[sorted.Count / 2] : 0f;
             float worst = sorted.Count > 0 ? sorted[sorted.Count - 1] : 0f;
-            float worstOpen = around.Where(k => k.Key.StartsWith("open")).Select(k => k.Value).DefaultIfEmpty(0f).Max();
-            float worstClose = around.Where(k => k.Key.StartsWith("close")).Select(k => k.Value).DefaultIfEmpty(0f).Max();
-            float worstOpenLater = around.Where(k => k.Key.StartsWith("open") && k.Key != "open0").Select(k => k.Value).DefaultIfEmpty(0f).Max();
-            float firstOpen = around.TryGetValue("open0", out float f0) ? f0 : 0f;
+            string top5 = string.Join("; ", frames.Select((x, i) => new { x, i }).OrderByDescending(p => p.x.Ms).Take(5)
+                .Select(p => string.Format(IC, "#{0} {1:0.0} ms{2}", p.i, p.x.Ms, p.x.Gc2 ? " GC2" : p.x.Gc0 ? " GC0" : "")));
 
-            string who = Baseline ? "WITHOUT VikingOS (baseline)" : "with VikingOS";
-            string summary = string.Format(IC, "{0}: {1} frames, median {2:0.0} ms, worst {3:0.0} ms; worst around an opening {4:0.0} ms (first {5:0.0}, later {6:0.0}); worst around a closing {7:0.0} ms",
-                who, frameMs.Count, median, worst, worstOpen, firstOpen, worstOpenLater, worstClose);
+            string summary = string.Format(IC,
+                "with VikingOS (logging {0}): {1} frames, median {2:0.0} ms, worst {3:0.0} ms; worst within {4:0.#} s after an opening {5:0.0} ms, after a closing {6:0.0} ms, outside both {7:0.0} ms; GC during the cycles: {8} gen-0, {9} gen-2; worst five: {10}",
+                trace ? "TRACE" : "as found", frames.Count, median, worst, HitchWindow, Worst(openW), Worst(closeW), Worst(outside), gc0, gc2, top5);
             Result("INFO", "hitch measurement over " + HitchCycles + " open/close cycles", summary);
+            Result("INFO", "VikingOS's own share of its worst frame (FrameProfiler)", VosShare());
 
             try
             {
-                var rows = new List<string> { "frame\tms\tevent" };
-                for (int i = 0; i < frameMs.Count; i++) rows.Add(string.Format(IC, "{0}\t{1:0.00}\t{2}", i, frameMs[i], frameTags[i]));
+                var rows = new List<string> { "frame\tms\tt\tevent\tgc0\tgc2" };
+                for (int i = 0; i < frames.Count; i++)
+                    rows.Add(string.Format(IC, "{0}\t{1:0.00}\t{2:0.000}\t{3}\t{4}\t{5}", i, frames[i].Ms, frames[i].At, frames[i].Tag, frames[i].Gc0 ? 1 : 0, frames[i].Gc2 ? 1 : 0));
                 rows.Add("# " + summary);
-                if (!Baseline) rows.Add("# " + VosShare());
-                File.WriteAllLines(Path.Combine(Out, Baseline ? "hitch-baseline.tsv" : "hitch.tsv"), rows);
+                rows.Add("# " + VosShare());
+                File.WriteAllLines(Path.Combine(Out, "hitch.tsv"), rows);
             }
             catch (Exception e) { Log("hitch.tsv not written: " + e.Message); }
 
-            if (!Baseline) { Result("INFO", "VikingOS's own share of its worst frame (FrameProfiler)", VosShare()); VosProfilerStop(); }
+            VosProfilerStop();
         }
 
-        // The only VikingOS-touching methods of this phase: kept apart so the baseline never JIT-compiles them.
         static bool debugWas;
-        static void VosProfilerStart()
+        static void VosProfilerStart(bool trace)
         {
             BarrkUI.FrameProfiler.ForceOn = true;
             BarrkUI.FrameProfiler.Reset();
-            // Debug logging for the cycles: VikingOS's Trace lines (a slow frame with its breakdown, the Hall of Arms panel retired or
-            // redocked, each with its frame number) land in LogOutput.log beside hitch.tsv's frames.
             debugWas = BarrkUI.Configuration.ConfigManager.debugLogging.Value;
-            BarrkUI.Configuration.ConfigManager.debugLogging.Value = true;
+            if (trace) BarrkUI.Configuration.ConfigManager.debugLogging.Value = true;
         }
 
-        static void VosProfilerStop() => BarrkUI.Configuration.ConfigManager.debugLogging.Value = debugWas;
+        static void VosProfilerStop()
+        {
+            BarrkUI.Configuration.ConfigManager.debugLogging.Value = debugWas;
+            BarrkUI.FrameProfiler.ForceOn = false;
+        }
+
+        static int PanelRetires() => BarrkUI.HallOfArms.HallOfArmsPanel.Retires;
+        static int PanelRedocks() => BarrkUI.HallOfArms.HallOfArmsPanel.Redocks;
 
         static string VosShare() => string.Format(IC, "VikingOS's worst frame {0:0.00} ms (frame {1}); {2} of {3} frames over 8 ms; breakdown: {4}",
             BarrkUI.FrameProfiler.WorstMs, BarrkUI.FrameProfiler.WorstFrame, BarrkUI.FrameProfiler.SlowFrames, BarrkUI.FrameProfiler.FramesSeen,
             BarrkUI.FrameProfiler.WorstBreakdown);
-
-        // ------------------------------------------------------------------------------------------ the baseline run (no VikingOS)
-        IEnumerator BaselineMain()
-        {
-            Log($"VOSAutoTest BASELINE (no VikingOS): results in {Out}");
-            yield return WaitFor(() => FejdStartup.instance != null, 300f);
-            if (!waitOk) { Result("FAIL", "main menu", "FejdStartup never appeared within 300 s"); yield return Quit(); yield break; }
-            StartCoroutine(Mute());
-            yield return new WaitForSecondsRealtime(4f);
-
-            string savePath = Utils.GetSaveDataPath(FileHelpers.FileSource.Local);
-            if (saveRefusal == null && !string.IsNullOrEmpty(saveDir) && !Path.GetFullPath(savePath).StartsWith(Path.GetFullPath(saveDir), StringComparison.OrdinalIgnoreCase))
-                saveRefusal = $"the save path is {savePath}, not the run's {saveDir}";
-            if (saveRefusal != null) { phase = "safety"; Result("FAIL", "saves redirected to the run folder", saveRefusal + ": nothing run"); yield return Quit("safety refusal"); yield break; }
-
-            phase = "A";
-            Check(!BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey("wubarrk.VikingOS"), "VikingOS is NOT loaded (baseline)",
-                string.Join(", ", BepInEx.Bootstrap.Chainloader.PluginInfos.Keys));
-            yield return RunPhase("W", "into a single-player world", EnterWorld);
-            if (inWorld && Player.m_localPlayer != null)
-                yield return RunPhase("I", "the inventory opened and closed twenty times, every frame timed (baseline)", PhaseI);
-            else { phase = "I"; Result("SKIP", "the baseline cycles", "not in a world (phase W failed)"); }
-            phase = "end";
-            ReportErrors(0, "log over the whole run");
-            yield return Quit();
-        }
     }
 }

@@ -19,9 +19,7 @@ using UnityEngine;
 namespace VOSAutoTest
 {
     [BepInPlugin("wubarrk.vosautotest", "VOS AutoTest", "0.1.0")]
-    // Soft since 0.13.0: the hitch baseline (run-autotest.ps1 -Baseline, PhasesHitch.cs) runs this driver WITHOUT VikingOS. Every other
-    // run installs VikingOS, and phase A checks it loaded.
-    [BepInDependency("wubarrk.VikingOS", BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency("wubarrk.VikingOS")]
     public partial class AutoTest : BaseUnityPlugin
     {
         internal static string Out, Img;
@@ -66,7 +64,7 @@ namespace VOSAutoTest
             }) { IsBackground = true, Name = "VOSAutoTest backstop" };
             backstop.Start();
             // The two-party test (run-mp.ps1): the dedicated server runs the server role, the client joins it (Multiplayer.cs).
-            mainRoutine = StartCoroutine(MpRole == "server" ? MpServerMain() : Baseline ? BaselineMain() : Main());
+            mainRoutine = StartCoroutine(MpRole == "server" ? MpServerMain() : Main());
             StartCoroutine(Watchdog());
             StartCoroutine(Heartbeat());
         }

@@ -56,6 +56,10 @@ namespace BarrkUI
             typeof(ChatOverhaul.HiddenShout.SenderPatch),
             typeof(ChatOverhaul.HiddenShout.ServerPatch),
 
+            // On the server: a chat or VikingOS packet must come from the connection it claims (ChatSenderGate). Both halves: a
+            // listen-server host is a server too.
+            typeof(ChatOverhaul.ChatSenderGate.GatePatch),
+
             // Emotes run on BOTH halves: the server scans, publishes and serves the files; only the
             // rendering half (EmoteRenderer, in UiPatchTypes below) is client-only.
             typeof(ChatOverhaul.EmoteLibrary.SessionPatch)
@@ -71,6 +75,9 @@ namespace BarrkUI
             typeof(ChatOverhaul.ChatWindowFix),
             typeof(ChatOverhaul.ChatOverhaulWindow.DropOutsidePatch),
             typeof(ChatOverhaul.HiddenShout.ReceiverPatch),
+
+            // The server's own lines (the outbox) reach the chat log again (ServerLines).
+            typeof(ChatOverhaul.ServerLines.ReceivePatch),
 
             // Each player's own chat colours (Say, Shout, Whisper; Guild and Group hooked by reflection when the first Chat wakes).
             typeof(ChatOverhaul.ChatColours.VanillaPatch),
@@ -174,6 +181,9 @@ namespace BarrkUI
 
             // Creates config/VikingOS/Chats and its outbox stub, on whichever machine will write there.
             ChatOverhaul.ChatRelay.Init();
+
+            // The sender check's self-test (the header peek against the game's own RoutedRPCData): if it fails, the check stays off.
+            ChatOverhaul.ChatSenderGate.RunSelfTest();
 
             ApplyPatches();
 

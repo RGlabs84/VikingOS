@@ -21,8 +21,8 @@ namespace VOSHitchBaseline
         static readonly CultureInfo IC = CultureInfo.InvariantCulture;
         const string WorldName = "VOSAutoTest", WorldSeed = "VOSTest01", CharacterFile = "vosautotest";
         const int Cycles = 20;
-        const float Hold = 0.8f;
-        const int WindowFrames = 6;
+        const float Hold = 1.2f;      // as the driver's phase I (PhasesHitch.cs): longer than the one-second window after each event
+        const float Window = 1f;      // "around" an event: from its call to one second after it
 
         static string Out, saveDir;
         static readonly List<string> results = new List<string>();
@@ -30,6 +30,8 @@ namespace VOSHitchBaseline
         static string phase = "-";
         static bool waitOk, done;
         static readonly List<float> frameMs = new List<float>();
+        static readonly List<float> frameAt = new List<float>();
+        static readonly List<bool> frameGc0 = new List<bool>(), frameGc2 = new List<bool>();
         static readonly List<string> frameTags = new List<string>();
         static bool recording;
         static string nextTag = "";
@@ -140,10 +142,15 @@ namespace VOSHitchBaseline
 
         IEnumerator Record()
         {
+            int g0 = GC.CollectionCount(0), g2 = GC.CollectionCount(2);
             while (recording)
             {
                 yield return null;
+                int n0 = GC.CollectionCount(0), n2 = GC.CollectionCount(2);
                 frameMs.Add(Time.unscaledDeltaTime * 1000f);
+                frameAt.Add(Time.realtimeSinceStartup);
+                frameGc0.Add(n0 != g0); frameGc2.Add(n2 != g2);
+                g0 = n0; g2 = n2;
                 frameTags.Add(nextTag);
                 nextTag = "";
             }
@@ -154,9 +161,15 @@ namespace VOSHitchBaseline
             if (InventoryGui.instance == null) { Result("FAIL", "inventory present", "no InventoryGui"); yield break; }
             if (InventoryGui.IsVisible()) InventoryGui.instance.Hide();
             yield return new WaitForSecondsRealtime(2f);
+            // One opening first, not counted, as the driver does.
+            InventoryGui.instance.Show(null);
+            yield return new WaitForSecondsRealtime(Hold);
+            InventoryGui.instance.Hide();
+            yield return new WaitForSecondsRealtime(Hold);
             recording = true;
             StartCoroutine(Record());
             yield return new WaitForSecondsRealtime(1f);
+            int gc0Before = GC.CollectionCount(0), gc2Before = GC.CollectionCount(2);
 
             int opened = 0, closed = 0;
             for (int i = 0; i < Cycles; i++)
@@ -170,29 +183,33 @@ namespace VOSHitchBaseline
                 yield return new WaitForSecondsRealtime(Hold);
                 if (!InventoryGui.IsVisible()) closed++;
             }
+            int gc0 = GC.CollectionCount(0) - gc0Before, gc2 = GC.CollectionCount(2) - gc2Before;
             recording = false;
             yield return null;
             Result(opened == Cycles && closed == Cycles ? "PASS" : "FAIL", $"the inventory opened and closed {Cycles} times", $"opened {opened}, closed {closed} of {Cycles}");
 
-            var around = new Dictionary<string, float>();
-            string current = null; int left = 0;
+            // Each frame belongs to the last event before it while it is within Window seconds of that event's call (as PhasesHitch.cs).
+            string evt = null; float evtAt = -1f;
+            var openW = new List<float>(); var closeW = new List<float>(); var outside = new List<float>();
             for (int i = 0; i < frameMs.Count; i++)
             {
-                if (frameTags[i] != "") { current = frameTags[i]; left = WindowFrames; }
-                if (left-- > 0 && current != null) around[current] = Math.Max(around.TryGetValue(current, out float v) ? v : 0f, frameMs[i]);
+                if (frameTags[i] != "") { evt = frameTags[i]; evtAt = frameAt[i] - frameMs[i] / 1000f; }
+                bool inWindow = evt != null && frameAt[i] - evtAt <= Window;
+                if (inWindow && evt.StartsWith("open")) openW.Add(frameMs[i]);
+                else if (inWindow && evt.StartsWith("close")) closeW.Add(frameMs[i]);
+                else outside.Add(frameMs[i]);
             }
             List<float> sorted = frameMs.OrderBy(x => x).ToList();
             float median = sorted.Count > 0 ? sorted[sorted.Count / 2] : 0f, worst = sorted.Count > 0 ? sorted[sorted.Count - 1] : 0f;
-            float worstOpen = around.Where(k => k.Key.StartsWith("open")).Select(k => k.Value).DefaultIfEmpty(0f).Max();
-            float worstClose = around.Where(k => k.Key.StartsWith("close")).Select(k => k.Value).DefaultIfEmpty(0f).Max();
-            float worstOpenLater = around.Where(k => k.Key.StartsWith("open") && k.Key != "open0").Select(k => k.Value).DefaultIfEmpty(0f).Max();
-            float firstOpen = around.TryGetValue("open0", out float f0) ? f0 : 0f;
-            string summary = string.Format(IC, "WITHOUT VikingOS (baseline): {0} frames, median {1:0.0} ms, worst {2:0.0} ms; worst around an opening {3:0.0} ms (first {4:0.0}, later {5:0.0}); worst around a closing {6:0.0} ms",
-                frameMs.Count, median, worst, worstOpen, firstOpen, worstOpenLater, worstClose);
+            string top5 = string.Join("; ", frameMs.Select((x, i) => new { x, i }).OrderByDescending(p => p.x).Take(5)
+                .Select(p => string.Format(IC, "#{0} {1:0.0} ms{2}", p.i, p.x, frameGc2[p.i] ? " GC2" : frameGc0[p.i] ? " GC0" : "")));
+            string summary = string.Format(IC,
+                "WITHOUT VikingOS (baseline): {0} frames, median {1:0.0} ms, worst {2:0.0} ms; worst within {3:0.#} s after an opening {4:0.0} ms, after a closing {5:0.0} ms, outside both {6:0.0} ms; GC during the cycles: {7} gen-0, {8} gen-2; worst five: {9}",
+                frameMs.Count, median, worst, Window, openW.DefaultIfEmpty(0f).Max(), closeW.DefaultIfEmpty(0f).Max(), outside.DefaultIfEmpty(0f).Max(), gc0, gc2, top5);
             Result("INFO", "hitch measurement over " + Cycles + " open/close cycles", summary);
 
-            var rows = new List<string> { "frame\tms\tevent" };
-            for (int i = 0; i < frameMs.Count; i++) rows.Add(string.Format(IC, "{0}\t{1:0.00}\t{2}", i, frameMs[i], frameTags[i]));
+            var rows = new List<string> { "frame\tms\tt\tevent\tgc0\tgc2" };
+            for (int i = 0; i < frameMs.Count; i++) rows.Add(string.Format(IC, "{0}\t{1:0.00}\t{2:0.000}\t{3}\t{4}\t{5}", i, frameMs[i], frameAt[i], frameTags[i], frameGc0[i] ? 1 : 0, frameGc2[i] ? 1 : 0));
             rows.Add("# " + summary);
             try { File.WriteAllLines(Path.Combine(Out, "hitch-baseline.tsv"), rows); } catch (Exception e) { Log("hitch-baseline.tsv not written: " + e.Message); }
         }

@@ -9,6 +9,9 @@
 
 ### 🐛 Fixed
 - **Server messages no longer pin the middle of the world.** A line a server broadcast through `outbox.txt` used to drop a Shout pin at the world centre on every map. It now carries no position.
+- **Server messages reach the chat again.** Lines a server broadcast through `outbox.txt` were dropped by every player's game since an update of Valheim's; they now show in the chat under the name given.
+- **The server checks who sent each VikingOS message.** Trades, whispers, shares and chat lines are refused when they do not come from the player they name. This closes a way to interfere with another player's trade.
+- **The inventory no longer hitches as it opens.** The gear panel beside the bag was rebuilt twice every time the inventory opened; it now stays as it is.
 
 ### 🔧 Changed
 - With VikingOS's debug logging on, any frame where VikingOS's own work takes more than 8 ms is now written to the log, with what took the time. This is to find the hitch when the inventory opens and closes; on its own it fixes nothing.

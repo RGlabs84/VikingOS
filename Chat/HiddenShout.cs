@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using BepInEx.Logging;
 using HarmonyLib;
 using UnityEngine;
@@ -137,6 +138,10 @@ namespace BarrkUI.ChatOverhaul
 
                 if (!TryReadHead(data.m_parameters, out Vector3 pos, out int type) || type != ShoutType) return;
 
+                // One shout to everybody passes the server twice (HandleRoutedRPC, then RouteRPC, ZRoutedRpc.cs:179-186): counted
+                // and decided once per message (two-player run 20261213-090459 read the second sighting as the result).
+                if (!FirstSighting(data.m_msgID)) return;
+
                 ServerShoutsSeen++;
                 LastServerSeen = pos;
 
@@ -166,6 +171,21 @@ namespace BarrkUI.ChatOverhaul
             {
                 Log.LogError($"checking a shout's position on the server failed (non-fatal). Reason: {ex.Message}");
             }
+        }
+
+        // The message ids already handled, oldest first, at most SeenCapacity of them: a bounded memory, because one message is seen
+        // at most twice and within the same server frame.
+        private const int SeenCapacity = 64;
+        private static readonly Queue<long> _seenOrder = new Queue<long>();
+        private static readonly HashSet<long> _seen = new HashSet<long>();
+
+        private static bool FirstSighting(long msgId)
+        {
+            if (_seen.Contains(msgId)) return false;
+            _seen.Add(msgId);
+            _seenOrder.Enqueue(msgId);
+            while (_seenOrder.Count > SeenCapacity) _seen.Remove(_seenOrder.Dequeue());
+            return true;
         }
 
         // The sender's player as the server holds it: the character ZDO from the player list, else the peer's reference
