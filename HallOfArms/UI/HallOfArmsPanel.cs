@@ -1016,21 +1016,25 @@ namespace BarrkUI.HallOfArms
         // in the box and narrowed when the panel is a single column wide.
         // The stones on the row, in order: the quest mod's journal (only while its journal is there: 0.13.0, the journal is that mod's),
         // then VikingOS's four. Stones other mods register (VikingRunes) follow, up to SlotMap.RuneRowSize places.
-        private static readonly List<(char rune, string name, RuneAction action)> _stones = new List<(char, string, RuneAction)>();
+        private static readonly List<(char rune, string name, RuneAction action, VikingRunes.Entry other)> _stones =
+            new List<(char, string, RuneAction, VikingRunes.Entry)>();
 
-        private static List<(char rune, string name, RuneAction action)> RuneStones()
+        private static List<(char rune, string name, RuneAction action, VikingRunes.Entry other)> RuneStones()
         {
             _stones.Clear();
-            if (Quests.QuestApiReader.JournalAvailable) _stones.Add(('ᛚ', "Journal", RuneAction.Journal));
-            _stones.Add(('ᚲ', "Skills", RuneAction.Skills));
-            _stones.Add(('ᛊ', "Stats", RuneAction.Stats));
-            _stones.Add(('ᚹ', "Wardrobe", RuneAction.Wardrobe));
-            _stones.Add(('ᛚ', "Loadouts", RuneAction.Loadouts));
+            if (Quests.QuestApiReader.JournalAvailable) _stones.Add(('ᛚ', "Journal", RuneAction.Journal, null));
+            _stones.Add(('ᚲ', "Skills", RuneAction.Skills, null));
+            _stones.Add(('ᛊ', "Stats", RuneAction.Stats, null));
+            _stones.Add(('ᚹ', "Wardrobe", RuneAction.Wardrobe, null));
+            _stones.Add(('ᛚ', "Loadouts", RuneAction.Loadouts, null));
+            // Other mods' stones (VikingRunes), shown and not switched off, in the places that are left.
+            foreach (VikingRunes.Entry e in VikingRunes.Entries)
+                if (e.Visible && !e.Off && _stones.Count < SlotMap.RuneRowSize) _stones.Add((e.Glyph, e.Key, RuneAction.Journal, e));
             return _stones;
         }
 
         // What decides the row, for the plan's signature: a change rebuilds the arrangement once.
-        private static string RuneStonesKey() => Quests.QuestApiReader.JournalAvailable ? "J" : "-";
+        private static string RuneStonesKey() => (Quests.QuestApiReader.JournalAvailable ? "J" : "-") + VikingRunes.Version;
 
         private static void BuildRunes(SlotMap.Box b, bool row)
         {
@@ -1045,7 +1049,7 @@ namespace BarrkUI.HallOfArms
             var stones = RuneStones();
             for (int i = 0; i < stones.Count && i < places; i++)
             {
-                var (rune, name, action) = stones[i];
+                var (rune, name, action, other) = stones[i];
                 Image stone = NewImage("VikingOS rune stone " + name, column, NorseArt.ButtonStone(), true);
                 if (row) Place(stone.rectTransform, first + i * (w + gap), 0f, w, h);
                 else Place(stone.rectTransform, 0f, i * 54f, w, h);
@@ -1054,11 +1058,19 @@ namespace BarrkUI.HallOfArms
                 if (!row)
                 {
                     TextMeshProUGUI k = NewText("VikingOS key", stone.rectTransform, 10f, TextAlignmentOptions.Bottom, NorseArt.StoneInk);
-                    k.text = RuneActions.KeyLetter(action);
+                    k.text = other != null ? (string.IsNullOrEmpty(other.Label) ? "" : other.Label.Substring(0, 1).ToUpperInvariant()) : RuneActions.KeyLetter(action);
                     Place(k.rectTransform, 0f, 34f, 40f, 12f);
                 }
                 Button button = stone.gameObject.AddComponent<Button>();
                 button.targetGraphic = stone;
+                if (other != null)
+                {
+                    // Another mod's stone: its own words (already in the player's language) and its callback, in VikingOS's try/catch.
+                    VikingRunes.Entry entry = other;
+                    button.onClick.AddListener(() => VikingRunes.Click(entry));
+                    Tooltip(stone.gameObject, other.Label, other.Tip);
+                    continue;
+                }
                 RuneAction captured = action;
                 button.onClick.AddListener(() => RuneActions.Run(captured));
                 Tooltip(stone.gameObject, RuneActions.Label(action), RuneActions.Describe(action));

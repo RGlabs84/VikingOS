@@ -181,6 +181,7 @@ namespace VOSAutoTest
             ("Y", "the hidden shout: no floating text, no map pin, the server's rule, the outbox line", PhaseY),
             ("Y2", "the hidden shout from the receiver's side, vanilla map code, item and GIF shares", PhaseY2),
             ("O", "personal chat colours: Say, Shout, Whisper, Guild, Group", PhaseO),
+            ("HK", "VikingRunes and VikingWidgets called by reflection as another mod calls them: rules, the row, the HUD, presets, faults", PhaseHK),
             ("QA", "the quest mod's API hosted by VikingOS: the journal rune, the pinned quests in the widget, a preset, the claim", PhaseQA),
             ("E", "the example layout's three takes for the review page, each saved as a preset", PhaseE),
             ("ED", "the two shipped demo layouts: written only when switched on, loaded from their files, lined up, nothing overlapping", PhaseED),

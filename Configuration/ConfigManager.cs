@@ -281,8 +281,12 @@ namespace BarrkUI.Configuration
         public static ConfigEntry<bool> debugLogging;
         public static ConfigEntry<bool> debugOverlay;
 
+        // VikingOS's own settings file, for settings bound later (VikingWidgets binds a registered widget's place at registration).
+        internal static ConfigFile SettingsFile { get; private set; }
+
         public static void Init(ConfigFile config)
         {
+            SettingsFile = config;
             LoadLegacy(config);
 
             serverConfigLocked = config.Bind("1 - General", "Lock Configuration", true,
@@ -817,6 +821,14 @@ namespace BarrkUI.Configuration
         // Serialised through ConfigEntryBase.GetSerializedValue rather than by hand, so Color and float alike
         // round-trip in BepInEx's own spelling and a preset file stays diffable against the .cfg.
         public static ConfigEntryBase[] PresetEntries()
+        {
+            // Other mods' widgets (VikingWidgets) are part of the screen too: their place, size and shown, after VikingOS's own.
+            var all = new List<ConfigEntryBase>(OwnPresetEntries());
+            all.AddRange(VikingWidgets.PresetEntries());
+            return all.ToArray();
+        }
+
+        private static ConfigEntryBase[] OwnPresetEntries()
         {
             return new ConfigEntryBase[]
             {

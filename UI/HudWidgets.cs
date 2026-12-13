@@ -93,7 +93,7 @@ namespace BarrkUI.UI
                 bool weightOn = Configuration.ConfigManager.hudWeight != null && Configuration.ConfigManager.hudWeight.Value;
                 bool compassOn = Configuration.ConfigManager.hudCompass != null && Configuration.ConfigManager.hudCompass.Value;
                 bool questsOn = Configuration.ConfigManager.hudQuestTracker != null && Configuration.ConfigManager.hudQuestTracker.Value;
-                if (!clockOn && !weightOn && !compassOn && !questsOn) return;
+                if (!clockOn && !weightOn && !compassOn && !questsOn && VikingWidgets.Entries.Count == 0) return;
 
                 Configuration.ConfigManager.ApplyTheme();
 
@@ -106,6 +106,10 @@ namespace BarrkUI.UI
                 if (compassOn) DrawCompass();
                 FrameProfiler.Lap(FrameProfiler.Section.HudCompass, ref prof);
                 if (questsOn) DrawQuestTracker();
+                FrameProfiler.Lap(FrameProfiler.Section.HudTracker, ref prof);
+                // Other mods' widgets (VikingWidgets), each through the same place, drag, resize and snapping as VikingOS's own.
+                IReadOnlyList<VikingWidgets.Entry> others = VikingWidgets.Entries;
+                for (int i = 0; i < others.Count; i++) DrawRegistered(others[i]);
                 FrameProfiler.Lap(FrameProfiler.Section.HudTracker, ref prof);
 
                 // AFTER the three draws, because it arranges them from the boxes they just measured
@@ -870,6 +874,29 @@ namespace BarrkUI.UI
             }
         }
 
+        // One other mod's widget: its measure (a stand-in size while the layout editor is open), VikingOS's place and input and shell,
+        // then its draw with the GUI state put back whatever it does. A throw skips the frame; three switch it off (VikingWidgets.Fault).
+        private static void DrawRegistered(VikingWidgets.Entry e)
+        {
+            if (e.Off || e.Shown == null || !e.Shown.Value) return;
+            bool preview = Layout.LayoutEditor.Active;
+            float scale = ScaleOf(e.Id, e.Size);
+            Vector2 size;
+            try { size = e.Measure(scale, preview); }
+            catch (Exception ex) { VikingWidgets.Fault(e, "measure", ex); return; }
+            if (!(size.x > 0f) || !(size.y > 0f)) return;
+
+            Rect r = WidgetRect(e.Id, e.X, e.Y, size.x, size.y);
+            HandleInput(e.Id, ref r, e.X, e.Y, e.Size, size.x / Mathf.Max(0.01f, scale));
+            DrawShell(r, scale);
+
+            Color color = GUI.color, content = GUI.contentColor, background = GUI.backgroundColor;
+            Matrix4x4 matrix = GUI.matrix;
+            try { e.Draw(r.x, r.y, r.width, r.height, scale, preview); }
+            catch (Exception ex) { VikingWidgets.Fault(e, "draw", ex); }
+            finally { GUI.color = color; GUI.contentColor = content; GUI.backgroundColor = background; GUI.matrix = matrix; }
+        }
+
         private static float TextHeight(GUIStyle style) => Mathf.Ceil(Measure(style, "Ag").y);
 
         // ---- shared shell / input --------------------------------------------------------------------
@@ -970,6 +997,13 @@ namespace BarrkUI.UI
                     return Anchor.TopRight;
 
                 default:
+                    // Another mod's widget (VikingWidgets): the edge it declared.
+                    if (id >= VikingWidgets.FirstId)
+                    {
+                        IReadOnlyList<VikingWidgets.Entry> others = VikingWidgets.Entries;
+                        for (int i = 0; i < others.Count; i++)
+                            if (others[i].Id == id) return others[i].Anchor == "right" ? Anchor.TopRight : others[i].Anchor == "center" || others[i].Anchor == "centre" ? Anchor.TopCentre : Anchor.TopLeft;
+                    }
                     return Anchor.TopLeft;
             }
         }
