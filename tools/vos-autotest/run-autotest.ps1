@@ -57,7 +57,11 @@ $newer = @(Get-ChildItem $Mod -Include *.cs -Recurse -File | Where-Object { $_.F
 if ($newer.Count -gt 0) { Write-Output "the mod source is newer than $ModDll ($($newer[0].Name)): rebuild first"; exit 2 }
 $newerDrv = @(Get-ChildItem "$Here\src" -Filter *.cs -File | Where-Object { $_.LastWriteTime -gt (Get-Item $DriverDll).LastWriteTime })
 if ($newerDrv.Count -gt 0) { Write-Output "the driver source is newer than $DriverDll ($($newerDrv[0].Name)): rebuild first"; exit 2 }
-if ((Get-Item $ModDll).LastWriteTime -gt (Get-Item $DriverDll).LastWriteTime) { Write-Output "VikingOS.dll is newer than the driver built against it: rebuild the driver first"; exit 2 }
+# The driver must have been built against THIS VikingOS.dll: compared by hash (VOSAutoTest.csproj writes it), not by file time.
+$builtAgainst = "$Here\bin\VOSAutoTest.built-against.txt"
+if (-not (Test-Path $builtAgainst)) { Write-Output "the driver does not record the VikingOS.dll it was built against ($builtAgainst): rebuild the driver first"; exit 2 }
+$wantHash = (Get-Content $builtAgainst -TotalCount 1).Trim(); $haveHash = (Get-FileHash $ModDll -Algorithm SHA256).Hash
+if ($wantHash -ne $haveHash) { Write-Output "VikingOS.dll ($($haveHash.Substring(0,12))) is not the one the driver was built against ($($wantHash.Substring(0, [Math]::Min(12, $wantHash.Length)))): rebuild the driver first"; exit 2 }
 if (-not (Get-Process steam -ErrorAction SilentlyContinue)) { Write-Output "REFUSING: Steam is not running (the game cannot start SteamAPI without it)"; exit 3 }
 $foreign = @(Get-Process valheim, valheim_server -ErrorAction SilentlyContinue)
 if ($foreign.Count -gt 0) { Write-Output "REFUSING: a Valheim client or server is already running (pid $($foreign.Id -join ', ')): the owner may be playing, or another job is running"; exit 3 }
