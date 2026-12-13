@@ -14,6 +14,7 @@
 # Results: %USERPROFILE%\valheim-testbed\autotest-vikingos-mp\runs\<stamp>\ . Exit 0 PASS, 1 FAIL, 2 setup error, 3 not safe to start, 4 NOT ASSESSED.
 param([switch]$Keep, [switch]$Dry)
 $ErrorActionPreference = "Stop"
+. "$PSScriptRoot\..\stop-game.ps1"
 
 $Here = $PSScriptRoot
 $Mod = (Resolve-Path "$Here\..\..").Path
@@ -126,7 +127,7 @@ function Stop-Server {
     $t0 = Get-Date
     while (-not $script:server.HasExited -and ((Get-Date) - $t0).TotalSeconds -lt 90) { Start-Sleep -Seconds 1 }
     $saved = if (Test-Path "$W\server-out\stop-saved.txt") { (Get-Content "$W\server-out\stop-saved.txt" -Raw).Trim() } else { "no stop-saved.txt" }
-    if (-not $script:server.HasExited) { Log "the server did not quit in 90 s ($saved): killing it"; Stop-Process -Id $script:server.Id -Force; Start-Sleep -Seconds 5 }
+    if (-not $script:server.HasExited) { Log "the server did not quit in 90 s ($saved): killing it and waiting for it to exit"; [void](Stop-RigGame $script:server $ServerGame) }
     else { Log "the server quit: $saved" }
     Copy-Item "$ServerGame\BepInEx\LogOutput.log" "$W\server-out\LogOutput.log" -ErrorAction SilentlyContinue
 }
@@ -160,8 +161,9 @@ function Run-Client {
         $script:client.CloseMainWindow() | Out-Null
         if (-not $script:client.WaitForExit(20000)) { $script:client.Kill(); $script:client.WaitForExit(10000) | Out-Null }
     }
+    # Waited out, the rig's own client folder only (stop-game.ps1): the old wait looked at ANY valheim.exe, the owner's included.
+    [void](Stop-RigGame $script:client $ClientGame)
     $script:client = $null
-    for ($i = 0; $i -lt 6 -and @(Get-Process valheim -ErrorAction SilentlyContinue).Count -gt 0; $i++) { Start-Sleep -Seconds 5 }
     Copy-Item "$ClientGame\BepInEx\LogOutput.log" "$O\" -ErrorAction SilentlyContinue
     $first = if (Test-Path "$O\results.txt") { (Get-Content "$O\results.txt" -TotalCount 1) } else { "no results" }
     Log "    $first"
@@ -177,8 +179,10 @@ try {
 catch { Log "stopped early: $($_.Exception.Message)" }
 finally {
     $ErrorActionPreference = "Continue"
-    if ($script:client -and -not $script:client.HasExited) { $script:client.Kill() }
+    if ($script:client -and -not $script:client.HasExited) { [void](Stop-RigGame $script:client $ClientGame) }
     if ($script:server -and -not $script:server.HasExited) { Stop-Server }
+    # Never return while a game this rig started is alive: the last sweep of both its own game folders (stop-game.ps1).
+    $leftRunning = (Stop-RigGame $null $ClientGame) + (Stop-RigGame $null $ServerGame)
     Clear-MpEnv
     if ($hadReg) {
         cmd /c "reg export `"$RegKey`" `"$W\registry-after-run.reg`" /y >nul 2>&1"
@@ -216,6 +220,7 @@ if (Test-Path "$W\client-1\phases-expected.txt") {
 } else {
     $rows += "[rig] FAIL  the client driver wrote the list of phases it meant to run (client-1\phases-expected.txt is missing)"
 }
+$rows += "[rig] $(if ($leftRunning -eq 0) { 'PASS' } else { 'FAIL' })  no Valheim process from this rig's own game folders is left running when the run ends ($leftRunning left)"
 $rows += "[rig] $(if ($regOk) { 'PASS' } else { 'FAIL' })  the game's registry settings ($RegKey) are exactly as before"
 $rows += "[rig] $(if ($realDiff.Count -eq 0) { 'PASS' } else { 'FAIL' })  the real game data ($($realBefore.Count) file(s)) is byte-identical before and after$(if ($realDiff.Count) { ': SAFETY VIOLATION ' + (($realDiff | Select-Object -First 3) -join ' | ') })"
 $rows | Set-Content $Res -Encoding utf8

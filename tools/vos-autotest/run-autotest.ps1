@@ -22,6 +22,7 @@
 # -QuestDll <path>: the quest mod's DLL as its own chain passed it (copied into plugins\QuestMod, never built against), for phase QA.
 param([int]$Timeout = 1500, [switch]$Keep, [switch]$Dry, [switch]$Baseline, [string]$Only = "", [string]$QuestDll = "")
 $ErrorActionPreference = "Stop"
+. "$PSScriptRoot\..\stop-game.ps1"
 
 $Here = $PSScriptRoot
 $Mod = (Resolve-Path "$Here\..\..").Path
@@ -173,7 +174,10 @@ try {
 }
 finally {
     $ErrorActionPreference = "Continue"
-    if ($client -and -not $client.HasExited) { $client.Kill() }
+    # Never return while the client is alive (the watchdog's stop included): stopped, waited out, and any valheim.exe left from this
+    # rig's own client-game folder too (stop-game.ps1). A Valheim outside that folder is never touched: it may be the owner's.
+    $leftRunning = Stop-RigGame $client $ClientGame
+    Check "R93-no-game-left" "no Valheim process from this rig's own game folder is left running when the run ends ($leftRunning left)" ($leftRunning -eq 0) "$leftRunning still running from $ClientGame after 60 s"
     foreach ($v in $envNames) { Remove-Item "Env:\$v" -ErrorAction SilentlyContinue }
     Copy-Item "$ClientGame\BepInEx\LogOutput.log" "$Run\LogOutput.log" -ErrorAction SilentlyContinue
     Copy-Item "$ClientGame\BepInEx\config\wubarrk.VikingOS.cfg" "$Run\wubarrk.VikingOS.cfg" -ErrorAction SilentlyContinue

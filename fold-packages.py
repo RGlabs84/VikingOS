@@ -27,13 +27,17 @@ A zip that exists is left alone unless --force: an uploaded version is frozen, a
 same version number is how two different files end up carrying one name. Change anything that ships and
 bump the version instead.
 
-The fold is deterministic (fixed timestamps and attributes), so the same inputs give the same bytes.
+Every entry carries the BUILD TIME (the owner, 2026-12-13: "The build time"), taken once when the fold runs, so the same inputs
+no longer give the same bytes: a fixed 1980 stamp let an update land its new DLL with the old one's write time, and BepInEx's
+plugin cache then loaded the new code under the old cached metadata. The stamp, the zip's sha256 and the inner DLL's are
+printed; the zip that is tested is the zip that ships, never refolded. Attributes stay fixed.
 """
 import hashlib
 import json
 import os
 import re
 import sys
+import time
 import zipfile
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -124,12 +128,20 @@ def validate():
 
 
 def fold(manifest_path, out_path):
+    # THE BUILD TIME on every entry (the owner, 2026-12-13: "The build time"), taken ONCE per fold: local time, because a zip entry's
+    # DOS stamp has no zone, and the seconds rounded down to even, because it has two-second steps. A fixed 1980-01-01 stamp let an
+    # update extract its new DLL with the old one's write time, and BepInEx's plugin cache trusts a cached entry while the path and
+    # the write time are unchanged (BepInEx 5.4.2360 TypeLoader.cs:116, chainloader cache from Chainloader.cs:302): the new code then
+    # loaded under the old cached version, dependency list and process filters. Matched to AwayFromHome's fold-package.py (42e9dcb).
+    # The zip that is tested is the zip that ships: never refolded afterwards.
+    t = time.localtime()
+    stamp = (t.tm_year, t.tm_mon, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec - t.tm_sec % 2)
     sources = {e: (manifest_path if e == "manifest.json" else os.path.join(HEX, e)) for e in ENTRIES}
     tmp = out_path + ".tmp"
 
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zf:
         for entry in ENTRIES:
-            info = zipfile.ZipInfo(entry, date_time=(1980, 1, 1, 0, 0, 0))
+            info = zipfile.ZipInfo(entry, date_time=stamp)
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o644 << 16
             zf.writestr(info, read(sources[entry]))
@@ -139,8 +151,10 @@ def fold(manifest_path, out_path):
         assert zf.namelist() == ENTRIES, f"unexpected entries: {zf.namelist()}"
         for entry in ENTRIES:
             assert zf.read(entry) == read(sources[entry]), f"{entry} in the zip differs from the file on disk"
+        assert all(i.date_time == stamp for i in zf.infolist()), "an entry does not carry the build time"
 
     os.replace(tmp, out_path)
+    return stamp
 
 
 def describe(path):
@@ -148,6 +162,11 @@ def describe(path):
         m = json.loads(zf.read("manifest.json").decode("utf-8-sig"))
         dll = md5(zf.read("plugins/VikingOS.dll"))
     print(f"    {os.path.relpath(path, ROOT)}  {os.path.getsize(path):,} bytes  md5 {md5(read(path))[:12]}")
+    with zipfile.ZipFile(path) as zf:
+        print(f"    zip sha256 {hashlib.sha256(read(path)).hexdigest()}")
+        print(f"    inner DLL sha256 {hashlib.sha256(zf.read('plugins/VikingOS.dll')).hexdigest()}")
+        stamps = sorted({'%04d-%02d-%02d %02d:%02d:%02d' % i.date_time for i in zf.infolist()})
+        print(f"    entry stamp {', '.join(stamps)} (local build time, every entry)")
     print(f"    manifest: name={m['name']}  version={m['version_number']}  dependencies={', '.join(m['dependencies'])}")
     print(f"    inner DLL md5 {dll[:12]}")
 

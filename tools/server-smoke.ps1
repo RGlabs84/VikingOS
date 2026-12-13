@@ -13,6 +13,7 @@
 # Exit 0 PASS, 1 FAIL, 4 NOT ASSESSED, 2/3 could not run.
 param([int]$Wait = 300)
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot\stop-game.ps1"
 $Mod = (Resolve-Path "$PSScriptRoot\..").Path
 $LT = (Resolve-Path "$Mod\..\libs-Tools").Path
 $Steam = 'C:\Program Files (x86)\Steam\steamapps\common\Valheim dedicated server'
@@ -62,7 +63,8 @@ $p = Start-Process -FilePath "$Game\valheim_server.exe" -WorkingDirectory $Game 
   '-nographics', '-batchmode', '-name', 'VOSSmoke', '-port', "$Port", '-world', 'VOSDedi', '-password', 'vossmoke1234',
   '-public', '0', '-savedir', "`"$Out\saves`"", '-logFile', "`"$Out\console.log`"")
 Write-Output "smoke: server pid $($p.Id), port $Port, waiting up to ${Wait}s"
-$ready = $false; $t0 = Get-Date
+$ready = $false; $t0 = Get-Date; $exitedEarly = $false; $leftRunning = -1
+try {
 while (-not $p.HasExited -and ((Get-Date) - $t0).TotalSeconds -lt $Wait) {
   Start-Sleep -Seconds 5
   if (Select-String -Path "$Out\console.log" -Pattern 'Game server connected|Done generating locations|Opened Steam server' -Quiet -ErrorAction SilentlyContinue) {
@@ -70,7 +72,11 @@ while (-not $p.HasExited -and ((Get-Date) - $t0).TotalSeconds -lt $Wait) {
   }
 }
 $exitedEarly = $p.HasExited
-if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force; Start-Sleep -Seconds 3 }
+}
+finally {
+  # Never return while the server is alive: stopped, waited out, and anything left from this rig's own server-game folder too (stop-game.ps1).
+  $leftRunning = Stop-RigGame $p $Game
+}
 Remove-Item Env:\SteamAppId -ErrorAction SilentlyContinue
 cmd /c "reg export `"$RegKey`" `"$Out\registry-after.reg`" /y >nul 2>&1"
 $regDiff = @(Compare-Object (Get-Content "$Out\registry-before.reg") (Get-Content "$Out\registry-after.reg") | ForEach-Object { $_.InputObject })
@@ -118,6 +124,7 @@ $checks = @(
   @('9L: TEMPLATE-English.json written beside the overrides', $tmpl),
   @("0 error / exception lines naming VikingOS ($($errs.Count); $($allErrs.Count - $errs.Count) other)", ($errs.Count -eq 0)),
   @("registry $RegKey exactly as before ($(if ($regKeys.Count) { "the run wrote $($regKeys -join ', '); put back" } else { 'untouched' }))", $regRestored),
+  @("no Valheim process from this rig's own game folder is left running when the run ends ($leftRunning left)", ($leftRunning -eq 0)),
   @("registry: no player setting written ($(if ($regForeign.Count) { $regForeign -join ', ' } else { 'only Unity session bookkeeping' }))", ($regForeign.Count -eq 0))
 )
 $nf = 0
