@@ -1185,12 +1185,57 @@ namespace BarrkUI.HallOfArms
             item != null && item.IsEquipable() && SlotRegistry.HomeOf(item) == null && item.m_shared.m_itemType != ItemDrop.ItemData.ItemType.Ammo;
 
         // The live figure and its glow, wherever there is one.
+        // THE FIGURE IS RENDERED AT MOST EVERY OTHER FRAME (0.13.0, the hitch: the render, about 3.3 ms, was VikingOS's whole worst
+        // frame in the open-inventory cycles, run 20261213-161917). It stays alive - a render every second frame - and anything it
+        // shows that changes is drawn at once, on its own frame and the next (the game's equipment models update a frame after the
+        // item does): the worn items (eight slots, by reference), the drag glow, and the figure's size.
+        private const int DollEvery = 2;
+        private static int _dollLastFrame = -10, _dollForceFrames, _dollW, _dollH;
+        private static bool _dollGlowWas;
+        private static readonly ItemDrop.ItemData[] _dollWorn = new ItemDrop.ItemData[8];
+
+        // For the client rig (phase I): renders done, and the frame of the last change seen and whether it was drawn on that frame.
+        internal static int DollRenders { get; private set; }
+        internal static int DollLastChangeFrame { get; private set; } = -1;
+        internal static bool DollChangeDrawnAtOnce { get; private set; }
+
+        private static bool DollWornChanged(Player p)
+        {
+            bool changed = false;
+            changed |= Swap(0, p.m_rightItem); changed |= Swap(1, p.m_leftItem); changed |= Swap(2, p.m_chestItem); changed |= Swap(3, p.m_legItem);
+            changed |= Swap(4, p.m_helmetItem); changed |= Swap(5, p.m_shoulderItem); changed |= Swap(6, p.m_utilityItem); changed |= Swap(7, p.m_trinketItem);
+            return changed;
+        }
+
+        private static bool Swap(int i, ItemDrop.ItemData item)
+        {
+            if (ReferenceEquals(_dollWorn[i], item)) return false;
+            _dollWorn[i] = item;
+            return true;
+        }
+
         private static void RefreshDoll(Player p, ItemDrop.ItemData dragging, bool glowOn, bool anyFits)
         {
-            _dollGlow.enabled = dragging != null && glowOn && (anyFits || Wieldable(dragging));
+            bool glow = dragging != null && glowOn && (anyFits || Wieldable(dragging));
+            _dollGlow.enabled = glow;
             RectTransform doll = _preview.rectTransform;
-            _camera.Render(p, Mathf.RoundToInt(doll.rect.width * 1.5f), Mathf.RoundToInt(doll.rect.height * 1.5f));
+            int w = Mathf.RoundToInt(doll.rect.width * 1.5f), h = Mathf.RoundToInt(doll.rect.height * 1.5f);
+
+            bool changed = DollWornChanged(p) | glow != _dollGlowWas | w != _dollW | h != _dollH;
+            _dollGlowWas = glow; _dollW = w; _dollH = h;
+            int frame = Time.frameCount;
+            if (changed) { _dollForceFrames = 2; DollLastChangeFrame = frame; DollChangeDrawnAtOnce = false; }
+
+            bool due = _dollForceFrames > 0 || frame - _dollLastFrame >= DollEvery;
+            if (!due) return;
+            if (_dollForceFrames > 0) _dollForceFrames--;
+            if (frame == _dollLastFrame) return;   // Refresh can run twice in a frame (the shut-frame prewarm): one render a frame
+
+            _camera.Render(p, w, h);
             _preview.texture = _camera.Texture;
+            _dollLastFrame = frame;
+            DollRenders++;
+            if (DollLastChangeFrame == frame) DollChangeDrawnAtOnce = true;
         }
 
         // The figure arrangements' own pieces: the hands, the plaque, the stats strip.

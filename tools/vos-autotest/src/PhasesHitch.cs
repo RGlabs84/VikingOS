@@ -140,6 +140,10 @@ namespace VOSAutoTest
             catch (Exception e) { Log("hitch.tsv not written: " + e.Message); }
 
             VosProfilerStop();
+
+            // The figure (0.13.0): rendered at most every other frame with the inventory open and idle, and a gear change drawn on its
+            // own frame. After the cycles, so it cannot move their figures.
+            yield return DollChecks();
         }
 
         // "after open7, 0.31 s" for a frame index: the last event before it and how long after it the frame ended.
@@ -148,6 +152,43 @@ namespace VOSAutoTest
             for (int j = i; j >= 0; j--)
                 if (frames[j].Tag != "") return string.Format(IC, "after {0}, {1:0.00} s", frames[j].Tag, frames[i].At - (frames[j].At - frames[j].Ms / 1000f));
             return "before the first event";
+        }
+
+        IEnumerator DollChecks()
+        {
+            Player p = Player.m_localPlayer;
+            InventoryGui.instance.Show(null);
+            yield return Sec(1.0f);
+            if (BarrkUI.HallOfArms.HallOfArmsPanel._preview == null)
+            {
+                Result("SKIP", "the figure is rendered at most every other frame while the inventory is open", "NOT ASSESSED: this arrangement has no figure");
+                InventoryGui.instance.Hide();
+                yield break;
+            }
+            int r0 = BarrkUI.HallOfArms.HallOfArmsPanel.DollRenders, f0 = Time.frameCount;
+            yield return Sec(2.0f);
+            int renders = BarrkUI.HallOfArms.HallOfArmsPanel.DollRenders - r0, frames = Time.frameCount - f0;
+            Check(frames > 0 && renders * 2 <= frames + 2 && renders * 3 >= frames, "the figure is rendered at most every other frame while the inventory is open and idle (and still alive)",
+                $"{renders} render(s) in {frames} frames over 2 s ({renders / 2f:0} a second)");
+
+            ItemDrop.ItemData helm = null;
+            bool equipped = false;
+            try
+            {
+                helm = Make("HelmetLeather", 1);
+                if (helm != null && p.GetInventory().AddItem(helm)) equipped = p.EquipItem(helm, true);
+            }
+            catch (Exception e) { Log("equipping a helmet for the figure check failed: " + e.Message); }
+            int c0 = Time.frameCount;
+            for (int k = 0; k < 4; k++) yield return null;
+            int changeAt = BarrkUI.HallOfArms.HallOfArmsPanel.DollLastChangeFrame;
+            bool atOnce = BarrkUI.HallOfArms.HallOfArmsPanel.DollChangeDrawnAtOnce;
+            if (!equipped) Result("SKIP", "a gear change is drawn on the figure on its own frame", "NOT ASSESSED: the test helmet could not be equipped");
+            else Check(changeAt >= c0 && atOnce, "a gear change is drawn on the figure on its own frame",
+                $"change seen on frame {changeAt} (equipped on {c0}), drawn at once {atOnce}");
+            try { if (helm != null) { p.UnequipItem(helm, false); p.GetInventory().RemoveItem(helm); } } catch { }
+            InventoryGui.instance.Hide();
+            yield return Sec(0.5f);
         }
 
         static bool debugWas;

@@ -28,6 +28,11 @@ are checked in `DESIGN-CHECK.tsv` (the `design-check` skill).
 1. With debug logging on, a frame where VikingOS's own work takes over 8 ms is logged with a per-section breakdown.
 2. The client rig opens and closes the inventory twenty times and records every frame. It records the same with VikingOS removed (`-Baseline`), so the two can be compared.
 3. No fix is claimed until the numbers name a cause.
+4. With the fixes, the worst frame within a second of opening and of closing the inventory is no worse than the game's own without VikingOS (the same 20 cycles, the baseline run).
+5. VikingOS's own work stays under 8 ms in every frame of the 20 cycles.
+6. VikingOS allocates nothing on every frame of normal play in the layout engine, so the collector runs no more often than without VikingOS.
+7. VikingOS's share of the first opening after entering a world is under 16 ms.
+8. The figure in the gear panel is drawn at most every other frame while the inventory is open, and a gear change on its own frame.
 
 ## 4. Traps
 
