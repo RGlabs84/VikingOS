@@ -1,9 +1,10 @@
 <!-- CHECKPOINT -->
-- **Updated:** 2026-12-13 (W3; lead session "Dude in charge").
-- **Where:** two checkouts. `BarrkUI` (feat/hidden-shout-chat-colours) holds 3a/3b/3c and the rig; `..\BarrkUI-wt` (feat/hidden-shout-wt, a git worktree) holds the fixes (583df16a31c825266a8151703b54069c66ed5e64), hitch fix 2 (a0b9957b1f96ca941f8fe6d5faa63779d77894df), fix 3 (4099e54249b35e79a35c63f2985910356b855337) and the VALtima/UO-skin removal (in progress). Fast-forward BarrkUI to the worktree's branch when its runs are done, then remove the worktree.
-- **Current task:** the removal commit (build and refcheck), then the example layout, the main-menu API, VikingRunes/VikingWidgets + the QuestingQuestAPI reader, the nearby-chests bag, docs (API.md, README section, AI skill doc).
-- **Next step:** read the removal build log; commit; measure hitch fix 3 (phase I + baseline, same sitting, with the first-opening line).
-- **Blocked on:** the gate (heavy queue), and the owner's pictures for the example layout and the six-stone rune row.
+- **Updated:** 2026-12-13 15:3x (W3; lead session "Dude in charge").
+- **Where:** the work is on `..\BarrkUI-wt` (branch feat/hidden-shout-wt, a git worktree), HEAD 6ae4793686fc554c9415325a068821d58715980e, DLL 89381952316206e2399f9f9af71d68d03aa11b06c18badf98eed21d11bc353cc (rebuilds to the same hash after commit). `BarrkUI` (feat/hidden-shout-chat-colours, 7c46a3b) is behind it and holds only uncommitted copies of rig changes the worktree also carries.
+- **Current task:** hitch fixes 4+5 (allocation, first opening) and the rule-7 tooltip fix are built; one `-Only I` run and one `-Only ED -Width 1600 -Height 900` run are queued (lead's word) on 89381952.
+- **Next step:** read both runs, report to the lead (bytes a frame shut/open, collections against the baseline's 1/1, first opening against 16 ms, retires, worst five; ED with the HUD-scaled margin, D5.5). Then the six-stone rune row.
+- **FAST-FORWARD PROCEDURE (only on the owner's word; the lead puts it to him at the publish decision):** (1) in `BarrkUI`, drop the uncommitted rig copies (the worktree carries the same changes): `git restore .` and remove `tools/stop-game.ps1`; (2) `git merge --ff-only refs/heads/feat/hidden-shout-wt`; (3) the main checkout's files are LF from an older checkout and `.gitattributes` now pins CRLF: `git rm -r --cached -q . ; git reset --hard` to write every text file CRLF, then `git ls-files --eol` must show no `w/lf` or `w/mixed` outside `-text` (chain step 1a checks it). Then remove the worktrees `BarrkUI-wt` and `BarrkUI-v0120` (the latter after the upgrade test).
+- **Blocked on:** the test lane (one mod at a time; Fatty first). The upgrade test (published 0.12.0 -> 0.13.0) and its control wait for VikingOS's turn.
 - **Open questions for the owner:** none waiting in chat; decisions go to review pages.
 <!-- /CHECKPOINT -->
 
