@@ -54,7 +54,13 @@ function Finish($why) {
 # Run one step through the memory gate. $ok = the exit codes that are a PASS; 4 (the rigs' NOT ASSESSED) stops the chain too.
 function Step($n, $what, $cap, $label, [string[]]$cmd, [int[]]$ok = @(0)) {
     if ($Dry) { Write-Output "[plan] step $n $what : heavy.ps1 $cap $label $($cmd -join ' ')"; return }
-    $out = & $PS @PSArgs $Gate $cap $label @cmd 2>&1 | Where-Object { $_ -notmatch 'heavy\.ps1: waiting' }
+    # Windows PowerShell 5.1: with "Stop" in force, ANY line a native program writes to stderr becomes a terminating error at this
+    # redirect, the chain dies mid-step and the gate's job object kills the running job with no END line in heavy.log (found on
+    # ALICE's fold, 2026-12-13). So "Continue" around the native call, and pass or fail from $LASTEXITCODE only.
+    $eap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try { $out = & $PS @PSArgs $Gate $cap $label @cmd 2>&1 | Where-Object { $_ -notmatch 'heavy\.ps1: waiting' } | ForEach-Object { "$_" } }
+    finally { $ErrorActionPreference = $eap }
     $code = $LASTEXITCODE
     New-Item -ItemType Directory -Force $Ev | Out-Null
     $out | Set-Content "$Ev\step-$n-$label.txt" -Encoding utf8
