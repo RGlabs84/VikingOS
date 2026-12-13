@@ -13,6 +13,7 @@
 // Roles (environment): VOS_MP_ROLE=server runs MpServerMain on the dedicated server; VOS_MP_TARGET=host:port makes the client join it.
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using BarrkUI.HallOfArms;
@@ -142,13 +143,22 @@ namespace VOSAutoTest
             inWorld = true;
         }
 
+        // THE one list of the two-player client's phases (after J, the join). run-mp.ps1 reads phases-expected.txt, written from it, and
+        // FAILS any phase that printed no result lines of its own.
+        List<(string Id, string Title, Func<IEnumerator> Body)> MultiplayerPhases() => new List<(string, string, Func<IEnumerator>)>
+        {
+            ("M", "a second party sees the helmet: worn, hidden with one click, shown again", MpHelmet),
+            ("N", "the hidden shout as the server holds it: off the map while allowed, the real place back when not", MpHiddenShout),
+            ("T", "a trade with a second party (the server's stand-in): the wire, the escrow, forged senders refused", MpTrade),
+        };
+
         IEnumerator MpClientMain()
         {
+            var table = MultiplayerPhases();
+            WriteExpected(new[] { "A", "J" }.Concat(table.Select(x => x.Id)));
             yield return RunPhase("J", "join the dedicated server", MpJoin);
             if (!inWorld) yield break;
-            yield return RunPhase("M", "a second party sees the helmet: worn, hidden with one click, shown again", MpHelmet);
-            yield return RunPhase("N", "the hidden shout as the server holds it: off the map while allowed, the real place back when not", MpHiddenShout);
-            yield return RunPhase("T", "a trade with a second party (the server's stand-in): the wire, the escrow, forged senders refused", MpTrade);
+            foreach (var ph in table) yield return RunPhase(ph.Id, ph.Title, ph.Body);
         }
 
         // "sent x y z" out of the server's reply to "shout".

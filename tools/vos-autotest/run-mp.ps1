@@ -202,6 +202,20 @@ $Res = "$W\results.txt"
 $rows = foreach ($s in "server-out", "client-1") {
     if (Test-Path "$W\$s\results.txt") { Get-Content "$W\$s\results.txt" -Encoding utf8 | Where-Object { $_ -match '^(PASS|FAIL|INFO|WARN)' } | ForEach-Object { "[$s] $_" } }
 }
+# Every phase the client driver meant to run printed result lines of its own (phases-expected.txt, written from the driver's one table,
+# Multiplayer.MultiplayerPhases): a phase with none FAILS here.
+$PhaseCounts = @()
+if (Test-Path "$W\client-1\phases-expected.txt") {
+    $driverRows = if (Test-Path "$W\client-1\results.tsv") { @(Get-Content "$W\client-1\results.tsv" -Encoding utf8 | Select-Object -Skip 1) } else { @() }
+    foreach ($id in @(Get-Content "$W\client-1\phases-expected.txt" -Encoding utf8 | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
+        $n = @($driverRows | Where-Object { $c = $_ -split "`t"; $c.Count -ge 3 -and $c[1] -eq $id -and $c[2] -notlike "log during phase*" -and $c[2] -ne "the phase printed no result lines of its own" }).Count
+        $PhaseCounts += "$id $n"
+        $rows += "[rig] $(if ($n -gt 0) { 'PASS' } else { 'FAIL' })  phase $id printed result lines of its own ($n)$(if ($n -eq 0) { ': the phase did not run, or ran and said nothing' })"
+    }
+    Log "client phases run, with their own result lines: $($PhaseCounts -join ', ')"
+} else {
+    $rows += "[rig] FAIL  the client driver wrote the list of phases it meant to run (client-1\phases-expected.txt is missing)"
+}
 $rows += "[rig] $(if ($regOk) { 'PASS' } else { 'FAIL' })  the game's registry settings ($RegKey) are exactly as before"
 $rows += "[rig] $(if ($realDiff.Count -eq 0) { 'PASS' } else { 'FAIL' })  the real game data ($($realBefore.Count) file(s)) is byte-identical before and after$(if ($realDiff.Count) { ': SAFETY VIOLATION ' + (($realDiff | Select-Object -First 3) -join ' | ') })"
 $rows | Set-Content $Res -Encoding utf8

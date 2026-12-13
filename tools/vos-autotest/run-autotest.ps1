@@ -19,7 +19,8 @@
 # normal run's hitch.tsv. Same safety rules, same gate, same owner's go (it takes the screen).
 #
 # Exit: 0 PASS, 1 FAIL, 2 setup error (nothing run), 3 not safe to start, 4 NOT ASSESSED (did not finish, or checks skipped).
-param([int]$Timeout = 1500, [switch]$Keep, [switch]$Dry, [switch]$Baseline, [string]$Only = "")
+# -QuestDll <path>: the quest mod's DLL as its own chain passed it (copied into plugins\QuestMod, never built against), for phase QA.
+param([int]$Timeout = 1500, [switch]$Keep, [switch]$Dry, [switch]$Baseline, [string]$Only = "", [string]$QuestDll = "")
 $ErrorActionPreference = "Stop"
 
 $Here = $PSScriptRoot
@@ -48,6 +49,7 @@ function Check($id, $what, [bool]$ok, $why = "") {
 
 # ---- preflight (nothing changes before these pass) ------------------------------------------------------------------------------------------------
 foreach ($f in @($BepZip, $Json, "$SteamClient\valheim.exe", $DriverDll, $ModDll)) { if (-not (Test-Path $f)) { Write-Output "missing $f"; exit 2 } }
+if ($QuestDll -and -not (Test-Path $QuestDll)) { Write-Output "missing $QuestDll (-QuestDll)"; exit 2 }
 $newer = @(Get-ChildItem $Mod -Include *.cs -Recurse -File | Where-Object { $_.FullName -notmatch '\\(bin|obj|tools|HexiumDist|compat-against|HELPER)\\' } | Where-Object { $_.LastWriteTime -gt (Get-Item $ModDll).LastWriteTime })
 if ($newer.Count -gt 0) { Write-Output "the mod source is newer than $ModDll ($($newer[0].Name)): rebuild first"; exit 2 }
 $newerDrv = @(Get-ChildItem "$Here\src" -Filter *.cs -File | Where-Object { $_.LastWriteTime -gt (Get-Item $DriverDll).LastWriteTime })
@@ -78,6 +80,14 @@ Copy-Item "$bp\BepInEx\core" "$ClientGame\BepInEx\" -Recurse -Force
 Copy-Item "$bp\BepInEx\config\BepInEx.cfg" "$ClientGame\BepInEx\config\" -Force
 if ($Baseline) { Remove-Item "$ClientGame\BepInEx\plugins\Wubarrk-VikingOS" -Recurse -Force; Log "BASELINE: VikingOS and the mods it works with are NOT installed" }
 else { Copy-Item $ModDll "$ClientGame\BepInEx\plugins\Wubarrk-VikingOS\" -Force }
+# The quest mod for phase QA, under its own folder name (as its own rig installs it). Removed when not asked for, so a run without
+# -QuestDll never carries a stale copy.
+if (Test-Path "$ClientGame\BepInEx\plugins\QuestMod") { Remove-Item "$ClientGame\BepInEx\plugins\QuestMod" -Recurse -Force }
+if ($QuestDll -and -not $Baseline) {
+    New-Item -ItemType Directory -Force "$ClientGame\BepInEx\plugins\QuestMod" | Out-Null
+    Copy-Item $QuestDll "$ClientGame\BepInEx\plugins\QuestMod\QuestMod.dll" -Force
+    Log "the quest mod for phase QA: $QuestDll, sha256 $((Get-FileHash $QuestDll).Hash)"
+}
 Copy-Item $Json "$ClientGame\BepInEx\plugins\ValheimModding-JsonDotNET\" -Force
 if ($Baseline) {
     if (-not (Test-Path $BaselineDll)) { Log "missing $BaselineDll (build tools\vos-hitch-baseline first)"; exit 2 }
@@ -189,6 +199,24 @@ finally {
 # ---- report ---------------------------------------------------------------------------------------------------------------------------------------
 $errs = @(Select-String -Path "$Run\LogOutput.log" -Pattern "\[(Error|Fatal)|Exception" -ErrorAction SilentlyContinue | Where-Object { $_.Line -notmatch "RESULT" } | ForEach-Object { $_.Line })
 if (-not $Keep) { Remove-Item "$Run\saves" -Recurse -Force -ErrorAction SilentlyContinue }
+
+# Every phase the driver meant to run printed result lines of its own. The list is the DRIVER's (phases-expected.txt, written from its one
+# phase table, AutoTest.SinglePlayerPhases), never a second list kept here, so a phase added to the driver is expected here at once.
+# A phase with none FAILS: "skipped without a word" cannot pass (the lead's lesson from ALICE's run, 2026-12-13).
+$PhaseCounts = @()
+if (-not $Baseline) {
+    if (Test-Path "$Run\phases-expected.txt") {
+        $driverRows = if (Test-Path "$Run\results.tsv") { @(Get-Content "$Run\results.tsv" -Encoding utf8 | Select-Object -Skip 1) } else { @() }
+        foreach ($id in @(Get-Content "$Run\phases-expected.txt" -Encoding utf8 | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
+            $n = @($driverRows | Where-Object { $c = $_ -split "`t"; $c.Count -ge 3 -and $c[1] -eq $id -and $c[2] -notlike "log during phase*" -and $c[2] -ne "the phase printed no result lines of its own" }).Count
+            $PhaseCounts += "$id $n"
+            Check "R-phase-$id" "phase $id printed result lines of its own ($n)" ($n -gt 0) "0 lines: the phase did not run, or ran and said nothing"
+        }
+        Log "phases run, with their own result lines: $($PhaseCounts -join ', ')"
+    } else {
+        Check "R-phases" "the driver wrote the list of phases it meant to run (phases-expected.txt)" $false "missing: which phases were meant to run is unknown"
+    }
+}
 $rows = @()
 if (Test-Path "$Run\results.tsv") { $rows += @(Get-Content "$Run\results.tsv" -Encoding utf8 | Select-Object -Skip 1) }
 $rows += @(Get-Content $Results -Encoding utf8)

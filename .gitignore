@@ -39,3 +39,6 @@ HexiumDist/*-hexium/
 
 # Python bytecode from the README generator.
 __pycache__/
+
+# The quest mod's DLL copied in for the joint rows (phase J): another team's build, never committed here.
+tools/vos-autotest/joint/

@@ -139,7 +139,10 @@ namespace VOSAutoTest
             float t0 = Time.realtimeSinceStartup;
             IEnumerator e = null;
             try { e = body(); } catch (Exception ex) { Result("FAIL", "phase setup", ex.ToString()); }
+            int before = results.Count;
             if (e != null) yield return StartCoroutine(Flat(e, "phase " + name));
+            int own = results.Count - before;
+            if (own == 0) Result("FAIL", "the phase printed no result lines of its own", "phase " + name + " ran without a single PASS, FAIL, SKIP or INFO line");
             ReportErrors(mark, "log during phase " + name);
             Log($"==== phase {name} done in {Time.realtimeSinceStartup - t0:0.0} s");
         }
@@ -153,6 +156,44 @@ namespace VOSAutoTest
             else Result("PASS", label, "no error or exception lines");
         }
         static string Short(string s) => s.Length > 400 ? s.Substring(0, 400) + "..." : s;
+
+        // ------------------------------------------------------------------------------------------ the phase table
+        // THE one list of single-player phases. A full run runs every row, in this order; -Only picks rows from it by id. The runner
+        // (run-autotest.ps1) reads phases-expected.txt, written from this list, and FAILS any phase that printed no result lines of its own,
+        // so a phase can never be skipped without a word (the lead's lesson from ALICE's run, 2026-12-13: a stale second list in a runner
+        // hid two phases behind "404 of 407").
+        List<(string Id, string Title, Func<IEnumerator> Body)> SinglePlayerPhases() => new List<(string, string, Func<IEnumerator>)>
+        {
+            ("C", "the chat box grows to its button bar on its first showing", PhaseC),
+            ("S", "vikingos_slotstest all (throwaway inventories)", PhaseS),
+            ("H", "the Compact panel: there, every slot a socket, the bag's cell size, on the bag's edge", PhaseH),
+            ("D", "Skills, Trophies, Achievements and the Compendium are drawn over the panel", PhaseD),
+            ("R", "arrow slots: default two, hold, shoot from, equip, top up, counts 4 and 0", PhaseR),
+            ("G", "the arrangements: figure panels and back to Compact", PhaseG),
+            ("K", "a chest open beside the Compact panel", PhaseK),
+            ("P", "the Stats, Wardrobe and Loadouts pages, and the Hall of Arms on its own (P)", PhaseP),
+            ("X", "an F10 move of the Compact panel across an arrangement switch, and a reset", PhaseX),
+            ("Q", "worn gear goes to its slots, three utility pieces together, a quick slot is used", PhaseQ),
+            ("V", "the Preview arrangement, the helm's eye, the Wings slot", PhaseV),
+            ("Z", "a real bow shot takes its arrow from the arrow slots", PhaseZ),
+            ("B", "the HUD bars: pouch and quiver, moved by a direct drag", PhaseB),
+            ("U", "menus schema v2: the F10 menu, the Hall of Arms window and the chat pickers under the window rules", PhaseU),
+            ("Y", "the hidden shout: no floating text, no map pin, the server's rule, the outbox line", PhaseY),
+            ("Y2", "the hidden shout from the receiver's side, vanilla map code, item and GIF shares", PhaseY2),
+            ("O", "personal chat colours: Say, Shout, Whisper, Guild, Group", PhaseO),
+            ("QA", "the quest mod's API hosted by VikingOS: the journal rune, the pinned quests in the widget, a preset, the claim", PhaseQA),
+            ("E", "the example layout's three takes for the review page, each saved as a preset", PhaseE),
+            ("I", "the inventory opened and closed twenty times, every frame timed, VikingOS's share of the worst", PhaseI),
+            ("L", "9L: every word in ten languages, the override folder, the English fallback, screenshots", PhaseL),
+        };
+
+        // phases-expected.txt: one phase id a line, what this run means to run. The runner checks every id against results.tsv.
+        static void WriteExpected(IEnumerable<string> ids)
+        {
+            var list = ids.ToList();
+            Log("phases expected: " + string.Join(",", list));
+            try { File.WriteAllText(Path.Combine(Out, "phases-expected.txt"), string.Join("\n", list) + "\n"); } catch (Exception e) { Log("phases-expected.txt not written: " + e.Message); }
+        }
 
         // ------------------------------------------------------------------------------------------ main
         static bool inWorld;
@@ -182,35 +223,24 @@ namespace VOSAutoTest
             }
             yield return RunPhase("W", "into a single-player world", EnterWorld);
             string only = Environment.GetEnvironmentVariable("VOS_ONLY");
-            if (inWorld && Player.m_localPlayer != null && !string.IsNullOrEmpty(only))
+            var table = SinglePlayerPhases();
+            var chosen = new List<(string Id, string Title, Func<IEnumerator> Body)>();
+            if (string.IsNullOrEmpty(only)) chosen.AddRange(table);
+            else
             {
-                // A short run of named phases only (run-autotest.ps1 -Only "E"): the rest are not run, and the rig says so.
-                var named = new Dictionary<string, Func<IEnumerator>> { { "E", PhaseE }, { "I", PhaseI }, { "Y", PhaseY }, { "Y2", PhaseY2 }, { "O", PhaseO } };
-                foreach (string ph in only.Split(','))
-                    if (named.TryGetValue(ph.Trim(), out var body)) yield return RunPhase(ph.Trim(), "phase " + ph.Trim() + " only (VOS_ONLY)", body);
-                    else { phase = ph.Trim(); Result("FAIL", "VOS_ONLY names a phase this driver cannot run alone", ph); }
+                // A short run of named phases only (run-autotest.ps1 -Only "E,I"): any phase of the table, the rest not run, and the rig
+                // marks the run NOT ASSESSED for them.
+                foreach (string id in only.Split(',').Select(x => x.Trim()).Where(x => x.Length > 0))
+                {
+                    var hit = table.FirstOrDefault(x => x.Id == id);
+                    if (hit.Body != null) chosen.Add(hit);
+                    else { phase = id; Result("FAIL", "VOS_ONLY names a phase this driver does not have", id + " (the table: " + string.Join(",", table.Select(x => x.Id)) + ")"); }
+                }
             }
-            else if (inWorld && Player.m_localPlayer != null)
+            WriteExpected(new[] { "A", "W" }.Concat(chosen.Select(x => x.Id)));
+            if (inWorld && Player.m_localPlayer != null)
             {
-                yield return RunPhase("C", "the chat box grows to its button bar on its first showing", PhaseC);
-                yield return RunPhase("S", "vikingos_slotstest all (throwaway inventories)", PhaseS);
-                yield return RunPhase("H", "the Compact panel: there, every slot a socket, the bag's cell size, on the bag's edge", PhaseH);
-                yield return RunPhase("D", "Skills, Trophies, Achievements and the Compendium are drawn over the panel", PhaseD);
-                yield return RunPhase("R", "arrow slots: default two, hold, shoot from, equip, top up, counts 4 and 0", PhaseR);
-                yield return RunPhase("G", "the arrangements: figure panels and back to Compact", PhaseG);
-                yield return RunPhase("K", "a chest open beside the Compact panel", PhaseK);
-                yield return RunPhase("P", "the Stats, Wardrobe and Loadouts pages, and the Hall of Arms on its own (P)", PhaseP);
-                yield return RunPhase("X", "an F10 move of the Compact panel across an arrangement switch, and a reset", PhaseX);
-                yield return RunPhase("Q", "worn gear goes to its slots, three utility pieces together, a quick slot is used", PhaseQ);
-                yield return RunPhase("V", "the Preview arrangement, the helm's eye, the Wings slot", PhaseV);
-                yield return RunPhase("Z", "a real bow shot takes its arrow from the arrow slots", PhaseZ);
-                yield return RunPhase("B", "the HUD bars: pouch and quiver, moved by a direct drag", PhaseB);
-                yield return RunPhase("U", "menus schema v2: the F10 menu, the Hall of Arms window and the chat pickers under the window rules", PhaseU);
-                yield return RunPhase("Y", "the hidden shout: no floating text, no map pin, the server's rule, the outbox line", PhaseY);
-                yield return RunPhase("Y2", "the hidden shout from the receiver's side, vanilla map code, item and GIF shares", PhaseY2);
-                yield return RunPhase("O", "personal chat colours: Say, Shout, Whisper, Guild, Group", PhaseO);
-                yield return RunPhase("I", "the inventory opened and closed twenty times, every frame timed, VikingOS's share of the worst", PhaseI);
-                yield return RunPhase("L", "9L: every word in ten languages, the override folder, the English fallback, screenshots", PhaseL);
+                foreach (var ph in chosen) yield return RunPhase(ph.Id, ph.Title, ph.Body);
             }
             else { phase = "S"; Result("SKIP", "every in-world phase", "not in a world (phase W failed)"); }
             phase = "end";
