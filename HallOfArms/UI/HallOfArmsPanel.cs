@@ -526,9 +526,13 @@ namespace BarrkUI.HallOfArms
             if (IsCompact(preset))
             {
                 bool known = _plan != null && _plan.BaseSignature == baseSignature;
-                if (known && _standalone)
+                // The window (P) has no bag: the panel keeps the shape it was built with. And while the inventory is still opening the
+                // bag stands at an early pose (see OpenSettleFloor): a gutter or figure width measured there is not the one it settles
+                // to, and a plan built from it retired the panel (3 of the 6 rebuilds left in 20 openings after the redock fix, client
+                // run 20261213-095722). So the built shape is kept until the opening has settled.
+                if (known && (_standalone || !OpenSettled(gui)))
                 {
-                    gutter = _plan.Gutter;   // the window (P) has no bag: the panel keeps the shape it was built with
+                    gutter = _plan.Gutter;
                     figure = _plan.Figure;
                 }
                 else
