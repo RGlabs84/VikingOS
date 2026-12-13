@@ -167,6 +167,13 @@ namespace BarrkUI.Configuration
         public static ConfigEntry<bool> hideShoutPosition;
         public static ConfigEntry<bool> allowHiddenShouts;
 
+        // Each player's own chat colours, one per channel (Chat/ChatColours.cs). Alpha 0 = leave the channel's colour as it is.
+        public static ConfigEntry<Color> chatColourSay;
+        public static ConfigEntry<Color> chatColourShout;
+        public static ConfigEntry<Color> chatColourWhisper;
+        public static ConfigEntry<Color> chatColourGuild;
+        public static ConfigEntry<Color> chatColourGroup;
+
         public static ConfigEntry<float> chatTextSize;
 
         // Whether the chat history is clipped to the chat box. See ChatWindowFix.ApplyLogClip for why
@@ -427,6 +434,18 @@ namespace BarrkUI.Configuration
 
             allowHiddenShouts = BindServerOwned(config, "5 - Chat", "Allow Hidden Shouts", true,
                 "Whether players on this server may shout without putting a pin on everyone's map (each player's own Hide My Position When Shouting). Server-owned: it changes what other players see, so it is the server's to decide. Turn it off and the server puts the real position back on every shout that passes through it, so a hidden shout pins again even from a client that ignores this setting.");
+
+            const string colourNote = " Your own screen only. Fully transparent (alpha 0, the default) leaves it as it is; pick any colour with alpha above 0 to use it.";
+            chatColourSay = BindLocal(config, "5 - Chat", "Say Colour", new Color(1f, 1f, 1f, 0f),
+                "The colour your chat shows ordinary (said) lines in, in the chat log and above the speaker's head. Valheim's own is white." + colourNote);
+            chatColourShout = BindLocal(config, "5 - Chat", "Shout Colour", new Color(1f, 0.92f, 0.016f, 0f),
+                "The colour your chat shows shouts in, in the chat log and above the shouter's head. Valheim's own is yellow." + colourNote);
+            chatColourWhisper = BindLocal(config, "5 - Chat", "Whisper Colour", new Color(0.89f, 0.61f, 1f, 0f),
+                "The colour your chat shows whispers in: VikingOS's private /w messages (violet unless you pick one) and Valheim's own close-range whispers (grey)." + colourNote);
+            chatColourGuild = BindLocal(config, "5 - Chat", "Guild Colour", new Color(0.4f, 0.8f, 1f, 0f),
+                "The colour your chat shows guild chat in (the Guilds mod's /g). Only with that mod installed; otherwise unused. Unset, the Guilds mod's own colour is kept." + colourNote);
+            chatColourGroup = BindLocal(config, "5 - Chat", "Group Colour", new Color(0.4f, 1f, 0.5f, 0f),
+                "The colour your chat shows group chat in (the Groups mod's /p). Only with that mod installed; otherwise unused. Unset, the Groups mod's own colour is kept." + colourNote);
 
             embeddedEmoji = BindLocal(config, "5 - Chat", "Embedded Emoji Library",
                 Legacy("3 - Chat", "Embedded Emoji Library", true),

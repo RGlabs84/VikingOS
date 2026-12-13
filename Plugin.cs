@@ -72,6 +72,10 @@ namespace BarrkUI
             typeof(ChatOverhaul.ChatOverhaulWindow.DropOutsidePatch),
             typeof(ChatOverhaul.HiddenShout.ReceiverPatch),
 
+            // Each player's own chat colours (Say, Shout, Whisper; Guild and Group hooked by reflection when the first Chat wakes).
+            typeof(ChatOverhaul.ChatColours.VanillaPatch),
+            typeof(ChatOverhaul.ChatColours.ModHookPatch),
+
             // Whisper is client-to-client end to end - the server only routes it, and needs no handler -
             // so unlike the trade RPCs this hangs off Chat.Awake and is client-only.
             typeof(ChatOverhaul.WhisperRpc.RegisterPatch),

@@ -197,6 +197,7 @@ namespace VOSAutoTest
                 yield return RunPhase("B", "the HUD bars: pouch and quiver, moved by a direct drag", PhaseB);
                 yield return RunPhase("U", "menus schema v2: the F10 menu, the Hall of Arms window and the chat pickers under the window rules", PhaseU);
                 yield return RunPhase("Y", "the hidden shout: no floating text, no map pin, the server's rule, the outbox line", PhaseY);
+                yield return RunPhase("O", "personal chat colours: Say, Shout, Whisper, Guild, Group", PhaseO);
                 yield return RunPhase("L", "9L: every word in ten languages, the override folder, the English fallback, screenshots", PhaseL);
             }
             else { phase = "S"; Result("SKIP", "every in-world phase", "not in a world (phase W failed)"); }

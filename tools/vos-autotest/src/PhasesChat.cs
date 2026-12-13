@@ -1,4 +1,4 @@
-// VOSAutoTest, the 0.13.0 chat phases (single-player world): Y the hidden shout.
+// VOSAutoTest, the 0.13.0 chat phases (single-player world): Y the hidden shout, O the personal chat colours (below PhaseY).
 //
 // Y proves, on the client: the setting and the server's rule exist with their defaults; with "Hide My Position When Shouting" on, a real
 // shout (Chat.SendText) leaves with the off-map point and puts no floating text and no Shout pin on the map; the vanilla map refuses to
@@ -111,5 +111,78 @@ namespace VOSAutoTest
             ClearWorldTexts();
             yield return Shot("Y1-chat-hide-button");
         }
+
+        static string LastLine() => Chat.instance.m_chatBuffer.Count > 0 ? Chat.instance.m_chatBuffer[Chat.instance.m_chatBuffer.Count - 1] : "";
+
+        // O: each player's own chat colours. A colour with alpha 0 (the default) leaves a channel alone; a picked one shows in the chat log
+        // (Terminal.AddString) and above the speaker (Chat.AddInworldText). Real sends for Say, Shout and Whisper (Chat.SendText); Guild and
+        // Group through the same recolour path their mods' receive calls take, plus whether those mods were found and hooked.
+        IEnumerator PhaseO()
+        {
+            if (Chat.instance == null) { Result("FAIL", "chat present", "Chat missing"); yield break; }
+            var entries = new[] { Cfg.chatColourSay, Cfg.chatColourShout, Cfg.chatColourWhisper, Cfg.chatColourGuild, Cfg.chatColourGroup };
+            Check(entries.All(e => e != null && !ChatColours.IsSet(e)), "five colour settings, all unset by default (nobody's chat changes)",
+                string.Join(", ", entries.Select(e => e == null ? "missing" : e.Definition.Key + " a=" + e.Value.a.ToString("0.##", IC))));
+
+            Cfg.hideShoutPosition.Value = false;
+            var picks = new (Talker.Type type, BepInEx.Configuration.ConfigEntry<Color> entry, Color colour, string word)[]
+            {
+                (Talker.Type.Normal, Cfg.chatColourSay, new Color(0.2f, 0.9f, 0.3f, 1f), "vos colour say"),
+                (Talker.Type.Shout, Cfg.chatColourShout, new Color(1f, 0.4f, 0.1f, 1f), "vos colour shout"),
+                (Talker.Type.Whisper, Cfg.chatColourWhisper, new Color(0.3f, 0.6f, 1f, 1f), "vos colour whisper"),
+            };
+
+            // Unset first: the line keeps vanilla's colour only (no extra tag).
+            Try(() => Chat.instance.SendText(Talker.Type.Normal, "vos colour unset"), "saying a line with no colour picked");
+            yield return Sec(1f);
+            Check(LastLine().IndexOf("vos colour unset", System.StringComparison.OrdinalIgnoreCase) >= 0 && LastLine().Split(new[] { "<color=" }, System.StringSplitOptions.None).Length == 3,
+                "with no colour picked a said line is exactly vanilla's (name tag + message tag)", LastLine());
+
+            foreach (var pick in picks)
+            {
+                ClearWorldTexts();
+                pick.entry.Value = pick.colour;
+                string hex = ChatColours.Hex(pick.colour);
+                Try(() => Chat.instance.SendText(pick.type, pick.word), "sending a " + pick.type + " line");
+                yield return Sec(1.5f);
+                string line = LastLine();
+                Check(line.IndexOf("<color=" + hex + ">", System.StringComparison.OrdinalIgnoreCase) >= 0 && line.IndexOf(pick.word, System.StringComparison.OrdinalIgnoreCase) >= 0,
+                    $"a {pick.type} line shows in the picked colour in the chat log", $"{line} (want {hex})");
+                Chat.WorldTextInstance w = Chat.instance.m_worldTexts.FirstOrDefault(x => x.m_type == pick.type);
+                if (pick.type == Talker.Type.Whisper && w == null)
+                    Result("INFO", "a Whisper floating text", "none drawn for a whisper in this run (vanilla draws close-range whispers only near the speaker)");
+                else
+                    Check(w != null && w.m_textMeshField != null && Close(w.m_textMeshField.color, pick.colour),
+                        $"a {pick.type} floating text is drawn in the picked colour", w == null ? "no floating text" : $"{w.m_textMeshField.color} (want {pick.colour})");
+            }
+
+            Check(ChatColours.WhisperHex("#E39BFF") == ChatColours.Hex(Cfg.chatColourWhisper.Value), "VikingOS's /w lines use the Whisper colour",
+                $"{ChatColours.WhisperHex("#E39BFF")}");
+
+            // Guild and Group: the recolour path their receive calls take, with each mod's own line shape.
+            foreach (var (ch, entry, colour) in new[] { (ChatColours.Channel.Guild, Cfg.chatColourGuild, new Color(1f, 0.85f, 0.2f, 1f)),
+                                                         (ChatColours.Channel.Group, Cfg.chatColourGroup, new Color(0.6f, 1f, 0.6f, 1f)) })
+            {
+                entry.Value = colour;
+                Try(() => ChatColours.SimulateModLine(ch, "<color=orange>Ann</color>: <color=#00FF00FF>vos " + ch + " line</color>"), "a " + ch + " line");
+                string line = LastLine();
+                Check(line.Contains("<color=" + ChatColours.Hex(colour) + ">vos " + ch + " line") && line.StartsWith("<color=orange>Ann</color>: "),
+                    $"a {ch} line is recoloured and its name kept", line);
+                Try(() => Chat.instance.AddString("<color=orange>Ann</color>: <color=#00FF00FF>vos plain line</color>"), "a line outside any mod call");
+                Check(LastLine().Contains("<color=#00FF00FF>vos plain line"), $"a line outside a {ch} call is left alone", LastLine());
+            }
+
+            bool guilds = HarmonyLib.AccessTools.TypeByName("Guilds.GuildChat") != null, groups = HarmonyLib.AccessTools.TypeByName("Groups.RPC") != null;
+            if (guilds) Check(ChatColours.GuildHooked, "the Guilds mod's chat receive call is hooked", "Guilds.GuildChat.onChatMessageReceived");
+            else Result("INFO", "the Guilds hook", "NOT ASSESSED here: the Guilds mod is not in this run's pack");
+            if (groups) Check(ChatColours.GroupHooked, "the Groups mod's chat receive call is hooked", "Groups.RPC.onChatMessageReceived");
+            else Result("INFO", "the Groups hook", "NOT ASSESSED here: the Groups mod is not in this run's pack");
+
+            yield return Shot("O1-chat-colours");
+            foreach (var e in entries) e.Value = new Color(e.Value.r, e.Value.g, e.Value.b, 0f);
+            ClearWorldTexts();
+        }
+
+        static bool Close(Color a, Color b) => Mathf.Abs(a.r - b.r) < 0.02f && Mathf.Abs(a.g - b.g) < 0.02f && Mathf.Abs(a.b - b.b) < 0.02f && Mathf.Abs(a.a - b.a) < 0.02f;
     }
 }

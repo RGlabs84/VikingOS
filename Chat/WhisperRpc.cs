@@ -252,7 +252,7 @@ namespace BarrkUI.ChatOverhaul
             Chat chat = Chat.instance;
             if (chat == null) return;
 
-            chat.AddString($"<color={Colour}>{tag}</color> {text}");
+            chat.AddString($"<color={ChatColours.WhisperHex(Colour)}>{tag}</color> {text}");
 
             // Vanilla hides the chat box on a ten-second timer that only its OWN incoming messages reset
             // (34392). A whisper that arrived into a hidden window would be a private message the player
@@ -266,7 +266,7 @@ namespace BarrkUI.ChatOverhaul
             Chat chat = Chat.instance;
             if (chat == null) return;
 
-            chat.AddString($"<color={Colour}>{text}</color>");
+            chat.AddString($"<color={ChatColours.WhisperHex(Colour)}>{text}</color>");
             chat.m_hideTimer = 0f;
         }
 
