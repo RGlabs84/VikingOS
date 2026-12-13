@@ -19,7 +19,9 @@ using UnityEngine;
 namespace VOSAutoTest
 {
     [BepInPlugin("wubarrk.vosautotest", "VOS AutoTest", "0.1.0")]
-    [BepInDependency("wubarrk.VikingOS")]
+    // Soft since 0.13.0: the hitch baseline (run-autotest.ps1 -Baseline, PhasesHitch.cs) runs this driver WITHOUT VikingOS. Every other
+    // run installs VikingOS, and phase A checks it loaded.
+    [BepInDependency("wubarrk.VikingOS", BepInDependency.DependencyFlags.SoftDependency)]
     public partial class AutoTest : BaseUnityPlugin
     {
         internal static string Out, Img;
@@ -64,7 +66,7 @@ namespace VOSAutoTest
             }) { IsBackground = true, Name = "VOSAutoTest backstop" };
             backstop.Start();
             // The two-party test (run-mp.ps1): the dedicated server runs the server role, the client joins it (Multiplayer.cs).
-            mainRoutine = StartCoroutine(MpRole == "server" ? MpServerMain() : Main());
+            mainRoutine = StartCoroutine(MpRole == "server" ? MpServerMain() : Baseline ? BaselineMain() : Main());
             StartCoroutine(Watchdog());
         }
 
@@ -198,6 +200,7 @@ namespace VOSAutoTest
                 yield return RunPhase("U", "menus schema v2: the F10 menu, the Hall of Arms window and the chat pickers under the window rules", PhaseU);
                 yield return RunPhase("Y", "the hidden shout: no floating text, no map pin, the server's rule, the outbox line", PhaseY);
                 yield return RunPhase("O", "personal chat colours: Say, Shout, Whisper, Guild, Group", PhaseO);
+                yield return RunPhase("I", "the inventory opened and closed twenty times, every frame timed, VikingOS's share of the worst", PhaseI);
                 yield return RunPhase("L", "9L: every word in ten languages, the override folder, the English fallback, screenshots", PhaseL);
             }
             else { phase = "S"; Result("SKIP", "every in-world phase", "not in a world (phase W failed)"); }

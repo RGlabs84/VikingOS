@@ -198,6 +198,9 @@ namespace BarrkUI
 
             if (!RunMode.HasUI) return;
 
+            // The hitch measurement (FrameProfiler): the client half of Update as one section. Off unless debug logging is on.
+            long prof = FrameProfiler.Mark();
+
             // Menus schema v2 rules 8, 8b, 9 and 10 for every VikingOS window, before any of them reads this frame's input.
             UI.VosWindows.Tick();
 
@@ -240,6 +243,7 @@ namespace BarrkUI
             }
 
             Layout.LayoutEditor.Tick();
+            FrameProfiler.Lap(FrameProfiler.Section.Update, ref prof);
         }
 
         // Unity runs Update -> Animator write-back -> LateUpdate, so this is the earliest point in the frame
@@ -254,59 +258,78 @@ namespace BarrkUI
             // strip, LayoutUpright collects these very nodes - running the flip first means it collects
             // the corrected pose as the baseline, and the two compose instead of fighting. See the
             // header of StatusEffectNames.
+            long prof = FrameProfiler.Mark();
             Layout.StatusEffectNames.LateUpdate();
+            FrameProfiler.Lap(FrameProfiler.Section.StatusEffectNames, ref prof);
 
             Layout.LayoutEngine.LateUpdate();
+            FrameProfiler.Lap(FrameProfiler.Section.LayoutEngine, ref prof);
 
             // AFTER the engine: the box it has settled on is the box the paperdoll skin fits to.
             Skin.PaperdollSkin.LateUpdate();
+            FrameProfiler.Lap(FrameProfiler.Section.PaperdollSkin, ref prof);
 
             // Hall of Arms: puts the slot cells into their sockets and keeps the panel current (only with the Hall of Arms engine on).
             HallOfArms.HallOfArmsPanel.LateUpdate();
+            FrameProfiler.Lap(FrameProfiler.Section.HallOfArmsPanel, ref prof);
             HallOfArms.AzuNorseSkin.LateUpdate();
+            FrameProfiler.Lap(FrameProfiler.Section.AzuNorseSkin, ref prof);
             HallOfArms.QuickBar.LateUpdate();
+            FrameProfiler.Lap(FrameProfiler.Section.QuickBarLate, ref prof);
         }
 
         private void OnGUI()
         {
             if (!RunMode.HasUI) return;
 
+            long prof = FrameProfiler.Mark();
+
             // The VALtima mode signal, read before anything draws so the look is right this frame. Cheap once it is found.
             Skin.ValtimaMode.Poll();
+            FrameProfiler.Lap(FrameProfiler.Section.OtherGui, ref prof);
 
             // The ornate frame around the inventory screen draws first so every interactive window -
             // chat panel, pickers, tooltips - sits above it.
             UI.PanelFrame.Draw();
+            FrameProfiler.Lap(FrameProfiler.Section.PanelFrame, ref prof);
 
             UI.HudWidgets.Draw();
+            FrameProfiler.Lap(FrameProfiler.Section.HudWidgets, ref prof);
 
             // The Hall of Arms pouch and quiver bars, dragged directly like the widgets above (through the layout engine's offset).
             // After the widgets, so one lying over a bar takes the press; before the minimap, which the bars are drawn above.
             HallOfArms.QuickBar.OnGUI();
+            FrameProfiler.Lap(FrameProfiler.Section.QuickBarGui, ref prof);
 
             // The small minimap interactive layer: zoom buttons and direct dragging without F10
             Skin.MinimapSkin.OnGUI();
+            FrameProfiler.Lap(FrameProfiler.Section.MinimapSkin, ref prof);
 
             if (ChatOverhaul.ChatFeatures.Enabled) ChatOverhaul.ChatOverhaulWindow.Draw();
+            FrameProfiler.Lap(FrameProfiler.Section.ChatWindow, ref prof);
 
             // After the chat window, so a trade window dragged over the chat strip is the one on top - it
             // is a modal-ish thing you opened deliberately, and the strip is ambient. Not gated on the chat
             // switch: a server that has turned VikingOS chat off has not thereby turned off trading, which
             // is neither a chat feature nor drawn inside the chat window.
             Trading.TradeWindow.Draw();
+            FrameProfiler.Lap(FrameProfiler.Section.TradeWindow, ref prof);
 
             // The VALtima quest dialog and journal: modal, so after the windows that are not.
             Quests.QuestWindows.Draw();
+            FrameProfiler.Lap(FrameProfiler.Section.QuestWindows, ref prof);
 
             // Last, so the edit overlay and its legend draw on top of VikingOS's own windows as well as the
             // game's - the whole point of it is to sit above everything it can move.
             Layout.LayoutEditor.Draw();
+            FrameProfiler.Lap(FrameProfiler.Section.LayoutEditor, ref prof);
 
             // The one VikingOS window that lives at the MAIN MENU rather than in a world. It gates itself
             // on FejdStartup and stands down entirely unless a shipped layout (Wonderland, or VALtima Online
             // for a profile with that mod) is pending. Since 0.11.4 it is a modal VosWindow like the rest
             // (UI/VosWindows.cs): the registry's rules find nothing to close it for at the main menu.
             UI.ShippedLayoutPrompt.Draw();
+            FrameProfiler.Lap(FrameProfiler.Section.OtherGui, ref prof);
         }
 
         private void ApplyPatches()

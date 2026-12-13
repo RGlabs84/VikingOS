@@ -1,7 +1,7 @@
-# run-autotest.ps1 [-Timeout SEC] [-Keep] [-Dry]
+# run-autotest.ps1 [-Timeout SEC] [-Keep] [-Dry] [-Baseline]
 #
 # VikingOS's unattended in-game test on WINDOWS. Copied from AwayFromHome's tools/afh-autotest/run-autotest.ps1 (2026-12-06).
-# The real Valheim client, WINDOWED 1280 x 720, single-player world, BepInEx 5.4.2360 + VikingOS + Newtonsoft.Json (its one
+# The real Valheim client, WINDOWED 1920 x 1080 (Autotester Standard v2.2), single-player world, BepInEx 5.4.2360 + VikingOS + Newtonsoft.Json (its one
 # dependency) + the VOSAutoTest driver. A fresh BepInEx folder every run, so VikingOS starts from its default settings.
 #
 # IT IS ONE HEAVY JOB (a game client): one at a time on this machine, and only with the owner's go.
@@ -13,8 +13,12 @@
 #   - the game's settings in the registry (HKCU\Software\IronGate): exported before and put back after, then compared;
 #   - checked independently: every file under AppData\LocalLow\IronGate and Steam's userdata\*\892970 is hashed before and after.
 #
+# -Baseline (0.13.0, the inventory hitch): the same client WITHOUT VikingOS or the mods it works with, the driver alone (VOS_HITCH_BASELINE=1):
+# it enters the same world and runs only phase I, the twenty inventory open/close cycles, writing hitch-baseline.tsv to compare with a
+# normal run's hitch.tsv. Same safety rules, same gate, same owner's go (it takes the screen).
+#
 # Exit: 0 PASS, 1 FAIL, 2 setup error (nothing run), 3 not safe to start, 4 NOT ASSESSED (did not finish, or checks skipped).
-param([int]$Timeout = 1500, [switch]$Keep, [switch]$Dry)
+param([int]$Timeout = 1500, [switch]$Keep, [switch]$Dry, [switch]$Baseline)
 $ErrorActionPreference = "Stop"
 
 $Here = $PSScriptRoot
@@ -30,7 +34,7 @@ $ModDll = "$Mod\bin\Release\net48\VikingOS.dll"
 $DriverDll = "$Here\bin\VOSAutoTest.dll"
 $Version = (Select-String "$Mod\Plugin.cs" -Pattern 'PluginVersion = "([^"]+)"').Matches[0].Groups[1].Value
 $Ts = Get-Date -Format yyyyMMdd-HHmmss
-$Run = "$Base\runs\$Ts"
+$Run = "$Base\runs\$Ts$(if ($Baseline) { '-baseline' })"
 $Results = "$Run\results-rig.txt"
 
 function Log($text) { $line = "[rig $(Get-Date -Format HH:mm:ss)] $text"; Write-Output $line; Add-Content "$Run\rig.log" $line -Encoding utf8 }
@@ -69,13 +73,15 @@ if (Test-Path "$ClientGame\BepInEx") { Remove-Item "$ClientGame\BepInEx" -Recurs
 New-Item -ItemType Directory -Force "$ClientGame\BepInEx\config", "$ClientGame\BepInEx\plugins\Wubarrk-VikingOS", "$ClientGame\BepInEx\plugins\ValheimModding-JsonDotNET", "$ClientGame\BepInEx\plugins\VOSAutoTest" | Out-Null
 Copy-Item "$bp\BepInEx\core" "$ClientGame\BepInEx\" -Recurse -Force
 Copy-Item "$bp\BepInEx\config\BepInEx.cfg" "$ClientGame\BepInEx\config\" -Force
-Copy-Item $ModDll "$ClientGame\BepInEx\plugins\Wubarrk-VikingOS\" -Force
+if ($Baseline) { Remove-Item "$ClientGame\BepInEx\plugins\Wubarrk-VikingOS" -Recurse -Force; Log "BASELINE: VikingOS and the mods it works with are NOT installed" }
+else { Copy-Item $ModDll "$ClientGame\BepInEx\plugins\Wubarrk-VikingOS\" -Force }
 Copy-Item $Json "$ClientGame\BepInEx\plugins\ValheimModding-JsonDotNET\" -Force
 Copy-Item $DriverDll "$ClientGame\BepInEx\plugins\VOSAutoTest\" -Force
 # The mods VikingOS works with, when they are on this machine: phase V wears the wings, and the chat bar shows its lock. Read only; only
 # these private copies are loaded. A missing one is a SKIP in the results, never a pass.
 $Gale = "$env:APPDATA\com.kesomannen.gale\valheim\profiles\Blood Fury - Admin\BepInEx\plugins"
-foreach ($soft in @("$Mod\..\WingsoftheValkyrie\bin\Release\net48\WingsoftheValkyrie.dll", "$Gale\Smoothbrain-Groups\Groups.dll", "$Gale\Smoothbrain-Guilds\Guilds.dll")) {
+$softMods = if ($Baseline) { @() } else { @("$Mod\..\WingsoftheValkyrie\bin\Release\net48\WingsoftheValkyrie.dll", "$Gale\Smoothbrain-Groups\Groups.dll", "$Gale\Smoothbrain-Guilds\Guilds.dll") }
+foreach ($soft in $softMods) {
     if (-not (Test-Path $soft)) { Log "not in the pack (missing): $soft"; continue }
     $into = "$ClientGame\BepInEx\plugins\$([IO.Path]::GetFileNameWithoutExtension($soft))"
     New-Item -ItemType Directory -Force $into | Out-Null
@@ -101,7 +107,7 @@ Log "safety baseline: $($realBefore.Count) real game-data file(s) hashed in $($R
 
 # ---- the run --------------------------------------------------------------------------------------------------------------------------------------
 $client = $null; $finished = $false
-$envNames = "SteamAppId", "VOS_AUTOTEST_OUT", "VOS_AUTOTEST_TIMEOUT", "VOS_EXPECT_VERSION", "VOS_AUTOTEST_SAVEDIR", "VOS_AUTOTEST_TRANSLATIONS"
+$envNames = "SteamAppId", "VOS_AUTOTEST_OUT", "VOS_AUTOTEST_TIMEOUT", "VOS_EXPECT_VERSION", "VOS_AUTOTEST_SAVEDIR", "VOS_AUTOTEST_TRANSLATIONS", "VOS_HITCH_BASELINE"
 try {
     $env:SteamAppId = "892970"
     $env:VOS_AUTOTEST_OUT = $Run
@@ -109,6 +115,7 @@ try {
     $env:VOS_EXPECT_VERSION = ($Version -replace '-(alpha|beta|rc)\.\d+$', '')
     $env:VOS_AUTOTEST_SAVEDIR = "$Run\saves"
     $env:VOS_AUTOTEST_TRANSLATIONS = "$Mod\Translations"
+    if ($Baseline) { $env:VOS_HITCH_BASELINE = "1" }
     $cliArgs = @("--doorstop-enabled", "true", "--doorstop-target-assembly", "`"$ClientGame\BepInEx\core\BepInEx.Preloader.dll`"",
         "-screen-fullscreen", "0", "-screen-width", "1920", "-screen-height", "1080", "-logFile", "`"$Run\Player.log`"")
     $client = Start-Process "$ClientGame\valheim.exe" -ArgumentList $cliArgs -WorkingDirectory $ClientGame -PassThru

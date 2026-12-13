@@ -1,0 +1,125 @@
+using System;
+using System.Diagnostics;
+using System.Text;
+using UnityEngine;
+
+namespace BarrkUI
+{
+    // WHERE VIKINGOS SPENDS A FRAME (0.13.0, for the hitch when the inventory opens and closes; NOT a fix, a measurement).
+    //
+    // VikingOS patches nothing on InventoryGui.Show / Hide / Update, so any cost there is per-frame code of ours that wakes with
+    // InventoryGui.IsVisible(). This times each per-frame entry point of the plugin (Plugin.Update, LateUpdate, OnGUI) in named
+    // sections, adds them up per Unity frame, and keeps the worst frame since the last Reset with its breakdown. Off unless VikingOS's
+    // debug logging (Diagnostics.Enabled, "Debug Logging") is on: then a frame of ours over SlowMs is written to the log as one Trace
+    // line, and the client rig's phase I reads WorstMs / WorstBreakdown over twenty open-and-close cycles.
+    //
+    // OnGUI runs several times a frame (one Layout and one Repaint pass at least, plus input events): all of them land in the same
+    // frame's sums, which is the cost the frame actually paid.
+    internal static class FrameProfiler
+    {
+        public enum Section
+        {
+            Update, StatusEffectNames, LayoutEngine, PaperdollSkin, HallOfArmsPanel, AzuNorseSkin, QuickBarLate,
+            PanelFrame, HudWidgets, QuickBarGui, MinimapSkin, ChatWindow, TradeWindow, QuestWindows, LayoutEditor, OtherGui,
+            Count
+        }
+
+        private const double SlowMs = 8.0;
+        private static readonly double TicksToMs = 1000.0 / Stopwatch.Frequency;
+
+        private static readonly double[] _frame = new double[(int)Section.Count];
+        private static readonly double[] _worst = new double[(int)Section.Count];
+        private static int _frameNo = -1;
+
+        public static double WorstMs { get; private set; }
+        public static int WorstFrame { get; private set; }
+        public static int FramesSeen { get; private set; }
+        public static int SlowFrames { get; private set; }
+        public static double LastMs { get; private set; }
+
+        // Read once per call: a toggle mid-frame costs one partial frame, nothing else.
+        public static bool On => Diagnostics.Enabled || ForceOn;
+
+        // Set by the client rig so a run measures without turning on every Trace line.
+        public static bool ForceOn { get; set; }
+
+        // A start mark, or 0 when off (then Lap does nothing).
+        public static long Mark()
+        {
+            if (!On) return 0;
+            Roll();
+            return Stopwatch.GetTimestamp();
+        }
+
+        // Adds the time since `mark` to the section and moves the mark on, so consecutive sections need one Mark between them.
+        public static void Lap(Section s, ref long mark)
+        {
+            if (mark == 0) return;
+            long now = Stopwatch.GetTimestamp();
+            _frame[(int)s] += (now - mark) * TicksToMs;
+            mark = now;
+        }
+
+        public static void Reset()
+        {
+            Array.Clear(_worst, 0, _worst.Length);
+            WorstMs = 0;
+            WorstFrame = 0;
+            FramesSeen = 0;
+            SlowFrames = 0;
+        }
+
+        public static string WorstBreakdown => Describe(_worst);
+
+        // A new Unity frame closes the last one's sums.
+        private static void Roll()
+        {
+            int f = Time.frameCount;
+            if (f == _frameNo) return;
+
+            if (_frameNo >= 0)
+            {
+                double total = 0;
+                for (int i = 0; i < _frame.Length; i++) total += _frame[i];
+                LastMs = total;
+                FramesSeen++;
+
+                if (total > WorstMs)
+                {
+                    WorstMs = total;
+                    WorstFrame = _frameNo;
+                    Array.Copy(_frame, _worst, _frame.Length);
+                }
+
+                if (total > SlowMs)
+                {
+                    SlowFrames++;
+                    string line = Describe(_frame);
+                    int frame = _frameNo;
+                    bool inv = InventoryGui.IsVisible();
+                    Diagnostics.Trace(() => $"slow VikingOS frame {frame}: {total:0.00} ms (inventory {(inv ? "open" : "closed")}): {line}");
+                }
+            }
+
+            Array.Clear(_frame, 0, _frame.Length);
+            _frameNo = f;
+        }
+
+        // The sections that cost anything, largest first: "HallOfArmsPanel 6.10, PanelFrame 1.20, ...".
+        private static string Describe(double[] sums)
+        {
+            var order = new int[sums.Length];
+            for (int i = 0; i < order.Length; i++) order[i] = i;
+            Array.Sort(order, (a, b) => sums[b].CompareTo(sums[a]));
+
+            var sb = new StringBuilder();
+            foreach (int i in order)
+            {
+                if (sums[i] < 0.05) break;
+                if (sb.Length > 0) sb.Append(", ");
+                sb.Append(((Section)i).ToString()).Append(' ').Append(sums[i].ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
+            }
+            return sb.Length == 0 ? "(nothing over 0.05 ms)" : sb.ToString();
+        }
+    }
+}

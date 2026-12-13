@@ -237,7 +237,11 @@ namespace BarrkUI.HallOfArms
                 if (!RebuildIfChanged(gui, Survey(gui, preset))) return;
                 if (!alone)
                 {
-                    if (_compact && Redock(gui)) return;
+                    if (_compact && Redock(gui))
+                    {
+                        Diagnostics.Trace(() => $"Hall of Arms panel redocked (frame {Time.frameCount}, redock {_redocks})");
+                        return;
+                    }
                     KeepBelowDialogs(gui);
                     AdoptCells(gui, p);
                 }
@@ -410,6 +414,8 @@ namespace BarrkUI.HallOfArms
         // player's saved offset is applied to that once. Only a panel or a socket moved in F10 is affected, but it must not jump.
         private static void Retire(InventoryGui gui)
         {
+            // The hitch measurement (FrameProfiler): a teardown is a suspect for the inventory's open/close hitch, so its frame is logged.
+            Diagnostics.Trace(() => $"Hall of Arms panel retired (frame {Time.frameCount}, inventory {(InventoryGui.IsVisible() ? "open" : "closed")})");
             ReturnCells(gui);
             HallPage.Close();
             if (_panel != null)
@@ -439,6 +445,7 @@ namespace BarrkUI.HallOfArms
         // so they too are built a frame after the old ones left.
         private static void RetireArrangement(InventoryGui gui)
         {
+            Diagnostics.Trace(() => $"Hall of Arms arrangement retired (frame {Time.frameCount}, inventory {(InventoryGui.IsVisible() ? "open" : "closed")})");
             ReturnCells(gui);
             HallPage.Close();
             _arrangement.name = RetiredName;
