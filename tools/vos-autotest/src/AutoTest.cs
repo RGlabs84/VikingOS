@@ -68,6 +68,7 @@ namespace VOSAutoTest
             // The two-party test (run-mp.ps1): the dedicated server runs the server role, the client joins it (Multiplayer.cs).
             mainRoutine = StartCoroutine(MpRole == "server" ? MpServerMain() : Baseline ? BaselineMain() : Main());
             StartCoroutine(Watchdog());
+            StartCoroutine(Heartbeat());
         }
 
         // ------------------------------------------------------------------------------------------ logging and results
@@ -182,7 +183,16 @@ namespace VOSAutoTest
                 yield break;
             }
             yield return RunPhase("W", "into a single-player world", EnterWorld);
-            if (inWorld && Player.m_localPlayer != null)
+            string only = Environment.GetEnvironmentVariable("VOS_ONLY");
+            if (inWorld && Player.m_localPlayer != null && !string.IsNullOrEmpty(only))
+            {
+                // A short run of named phases only (run-autotest.ps1 -Only "E"): the rest are not run, and the rig says so.
+                var named = new Dictionary<string, Func<IEnumerator>> { { "E", PhaseE }, { "I", PhaseI }, { "Y", PhaseY }, { "Y2", PhaseY2 }, { "O", PhaseO } };
+                foreach (string ph in only.Split(','))
+                    if (named.TryGetValue(ph.Trim(), out var body)) yield return RunPhase(ph.Trim(), "phase " + ph.Trim() + " only (VOS_ONLY)", body);
+                    else { phase = ph.Trim(); Result("FAIL", "VOS_ONLY names a phase this driver cannot run alone", ph); }
+            }
+            else if (inWorld && Player.m_localPlayer != null)
             {
                 yield return RunPhase("C", "the chat box grows to its button bar on its first showing", PhaseC);
                 yield return RunPhase("S", "vikingos_slotstest all (throwaway inventories)", PhaseS);
@@ -199,6 +209,7 @@ namespace VOSAutoTest
                 yield return RunPhase("B", "the HUD bars: pouch and quiver, moved by a direct drag", PhaseB);
                 yield return RunPhase("U", "menus schema v2: the F10 menu, the Hall of Arms window and the chat pickers under the window rules", PhaseU);
                 yield return RunPhase("Y", "the hidden shout: no floating text, no map pin, the server's rule, the outbox line", PhaseY);
+                yield return RunPhase("Y2", "the hidden shout from the receiver's side, vanilla map code, item and GIF shares", PhaseY2);
                 yield return RunPhase("O", "personal chat colours: Say, Shout, Whisper, Guild, Group", PhaseO);
                 yield return RunPhase("I", "the inventory opened and closed twenty times, every frame timed, VikingOS's share of the worst", PhaseI);
                 yield return RunPhase("L", "9L: every word in ten languages, the override folder, the English fallback, screenshots", PhaseL);
@@ -257,6 +268,9 @@ namespace VOSAutoTest
                 yield return new WaitForSecondsRealtime(1f);
             }
         }
+
+        // One line a minute, so the rig's watchdog (run-autotest.ps1, run-mp.ps1) can tell a quiet phase from a dead driver.
+        IEnumerator Heartbeat() { while (!finished) { yield return new WaitForSecondsRealtime(60f); Log($"heartbeat: phase {phase}"); } }
 
         IEnumerator Mute() { while (true) { AudioListener.volume = 0f; yield return new WaitForSecondsRealtime(0.5f); } }
 

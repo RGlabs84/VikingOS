@@ -102,15 +102,22 @@ namespace VOSAutoTest
             }
             catch (Exception e) { Log("hitch.tsv not written: " + e.Message); }
 
-            if (!Baseline) Result("INFO", "VikingOS's own share of its worst frame (FrameProfiler)", VosShare());
+            if (!Baseline) { Result("INFO", "VikingOS's own share of its worst frame (FrameProfiler)", VosShare()); VosProfilerStop(); }
         }
 
         // The only VikingOS-touching methods of this phase: kept apart so the baseline never JIT-compiles them.
+        static bool debugWas;
         static void VosProfilerStart()
         {
             BarrkUI.FrameProfiler.ForceOn = true;
             BarrkUI.FrameProfiler.Reset();
+            // Debug logging for the cycles: VikingOS's Trace lines (a slow frame with its breakdown, the Hall of Arms panel retired or
+            // redocked, each with its frame number) land in LogOutput.log beside hitch.tsv's frames.
+            debugWas = BarrkUI.Configuration.ConfigManager.debugLogging.Value;
+            BarrkUI.Configuration.ConfigManager.debugLogging.Value = true;
         }
+
+        static void VosProfilerStop() => BarrkUI.Configuration.ConfigManager.debugLogging.Value = debugWas;
 
         static string VosShare() => string.Format(IC, "VikingOS's worst frame {0:0.00} ms (frame {1}); {2} of {3} frames over 8 ms; breakdown: {4}",
             BarrkUI.FrameProfiler.WorstMs, BarrkUI.FrameProfiler.WorstFrame, BarrkUI.FrameProfiler.SlowFrames, BarrkUI.FrameProfiler.FramesSeen,

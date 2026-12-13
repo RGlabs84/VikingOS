@@ -13,12 +13,13 @@
 #   - the game's settings in the registry (HKCU\Software\IronGate): exported before and put back after, then compared;
 #   - checked independently: every file under AppData\LocalLow\IronGate and Steam's userdata\*\892970 is hashed before and after.
 #
-# -Baseline (0.13.0, the inventory hitch): the same client WITHOUT VikingOS or the mods it works with, the driver alone (VOS_HITCH_BASELINE=1):
-# it enters the same world and runs only phase I, the twenty inventory open/close cycles, writing hitch-baseline.tsv to compare with a
+# -Baseline (0.13.0, the inventory hitch): the same client WITHOUT VikingOS or the mods it works with, and instead of the driver the
+# standalone tools\vos-hitch-baseline plugin (it references the game only): it enters the same world and runs the twenty inventory
+# open/close cycles of phase I, writing hitch-baseline.tsv to compare with a
 # normal run's hitch.tsv. Same safety rules, same gate, same owner's go (it takes the screen).
 #
 # Exit: 0 PASS, 1 FAIL, 2 setup error (nothing run), 3 not safe to start, 4 NOT ASSESSED (did not finish, or checks skipped).
-param([int]$Timeout = 1500, [switch]$Keep, [switch]$Dry, [switch]$Baseline)
+param([int]$Timeout = 1500, [switch]$Keep, [switch]$Dry, [switch]$Baseline, [string]$Only = "")
 $ErrorActionPreference = "Stop"
 
 $Here = $PSScriptRoot
@@ -32,6 +33,8 @@ $ClientGame = "$Base\client-game"
 $Pack = "$Base\pack"
 $ModDll = "$Mod\bin\Release\net48\VikingOS.dll"
 $DriverDll = "$Here\bin\VOSAutoTest.dll"
+# -Baseline runs this plugin alone instead of the driver: the driver cannot load without VikingOS (tools\vos-hitch-baseline\VOSHitchBaseline.csproj).
+$BaselineDll = "$Here\..\vos-hitch-baseline\bin\VOSHitchBaseline.dll"
 $Version = (Select-String "$Mod\Plugin.cs" -Pattern 'PluginVersion = "([^"]+)"').Matches[0].Groups[1].Value
 $Ts = Get-Date -Format yyyyMMdd-HHmmss
 $Run = "$Base\runs\$Ts$(if ($Baseline) { '-baseline' })"
@@ -76,7 +79,14 @@ Copy-Item "$bp\BepInEx\config\BepInEx.cfg" "$ClientGame\BepInEx\config\" -Force
 if ($Baseline) { Remove-Item "$ClientGame\BepInEx\plugins\Wubarrk-VikingOS" -Recurse -Force; Log "BASELINE: VikingOS and the mods it works with are NOT installed" }
 else { Copy-Item $ModDll "$ClientGame\BepInEx\plugins\Wubarrk-VikingOS\" -Force }
 Copy-Item $Json "$ClientGame\BepInEx\plugins\ValheimModding-JsonDotNET\" -Force
-Copy-Item $DriverDll "$ClientGame\BepInEx\plugins\VOSAutoTest\" -Force
+if ($Baseline) {
+    if (-not (Test-Path $BaselineDll)) { Log "missing $BaselineDll (build tools\vos-hitch-baseline first)"; exit 2 }
+    Remove-Item "$ClientGame\BepInEx\plugins\VOSAutoTest" -Recurse -Force
+    New-Item -ItemType Directory -Force "$ClientGame\BepInEx\plugins\VOSHitchBaseline" | Out-Null
+    Copy-Item $BaselineDll "$ClientGame\BepInEx\plugins\VOSHitchBaseline\" -Force
+    Log "BASELINE: the driver is VOSHitchBaseline.dll alone (no VikingOS, no VOSAutoTest)"
+}
+else { Copy-Item $DriverDll "$ClientGame\BepInEx\plugins\VOSAutoTest\" -Force }
 # The mods VikingOS works with, when they are on this machine: phase V wears the wings, and the chat bar shows its lock. Read only; only
 # these private copies are loaded. A missing one is a SKIP in the results, never a pass.
 $Gale = "$env:APPDATA\com.kesomannen.gale\valheim\profiles\Blood Fury - Admin\BepInEx\plugins"
@@ -107,7 +117,7 @@ Log "safety baseline: $($realBefore.Count) real game-data file(s) hashed in $($R
 
 # ---- the run --------------------------------------------------------------------------------------------------------------------------------------
 $client = $null; $finished = $false
-$envNames = "SteamAppId", "VOS_AUTOTEST_OUT", "VOS_AUTOTEST_TIMEOUT", "VOS_EXPECT_VERSION", "VOS_AUTOTEST_SAVEDIR", "VOS_AUTOTEST_TRANSLATIONS", "VOS_HITCH_BASELINE"
+$envNames = "SteamAppId", "VOS_AUTOTEST_OUT", "VOS_AUTOTEST_TIMEOUT", "VOS_EXPECT_VERSION", "VOS_AUTOTEST_SAVEDIR", "VOS_AUTOTEST_TRANSLATIONS", "VOS_HITCH_BASELINE", "VOS_ONLY"
 try {
     $env:SteamAppId = "892970"
     $env:VOS_AUTOTEST_OUT = $Run
@@ -116,17 +126,33 @@ try {
     $env:VOS_AUTOTEST_SAVEDIR = "$Run\saves"
     $env:VOS_AUTOTEST_TRANSLATIONS = "$Mod\Translations"
     if ($Baseline) { $env:VOS_HITCH_BASELINE = "1" }
+    if ($Only) { $env:VOS_ONLY = $Only; Log "ONLY phases $Only (a short run: the other phases are not run, and the verdict is NOT ASSESSED for them)" }
     $cliArgs = @("--doorstop-enabled", "true", "--doorstop-target-assembly", "`"$ClientGame\BepInEx\core\BepInEx.Preloader.dll`"",
         "-screen-fullscreen", "0", "-screen-width", "1920", "-screen-height", "1080", "-logFile", "`"$Run\Player.log`"")
     $client = Start-Process "$ClientGame\valheim.exe" -ArgumentList $cliArgs -WorkingDirectory $ClientGame -PassThru
     Log "started the client (pid $($client.Id)); waiting for $Run\done.txt (up to $($Timeout + 180) s)"
     $t0 = Get-Date
     $doneAt = $null
+    # THE WATCHDOG (2026-12-13, after run 20261213-090713-baseline held the machine 28 minutes with no driver running): the driver must
+    # write its first line to driver.log within $FirstLineSec of the client starting, and a new line at least every $SilenceSec after
+    # that. Otherwise the run cannot work: the client is stopped, the verdict is "could not run" (exit 2) and the lane is freed.
+    $FirstLineSec = 120; $SilenceSec = 180   # the driver writes a heartbeat line every 60 s
+    $script:couldNotRun = $null
     while (-not $client.HasExited -and ((Get-Date) - $t0).TotalSeconds -lt ($Timeout + 180)) {
         if (-not $doneAt -and (Test-Path "$Run\done.txt")) { $doneAt = Get-Date; $finished = $true; Log "results written after $([int]((Get-Date) - $t0).TotalSeconds) s; letting the game log out and quit" }
         if ($doneAt -and ((Get-Date) - $doneAt).TotalSeconds -gt 120) { Log "the game did not quit 120 s after its results: stopping it"; break }
+        if (-not $doneAt) {
+            $dl = "$Run\driver.log"
+            $age = ((Get-Date) - $t0).TotalSeconds
+            if (-not (Test-Path $dl)) {
+                if ($age -gt $FirstLineSec) { $script:couldNotRun = "the driver wrote nothing within $FirstLineSec s of the client starting (not loaded? see LogOutput.log)"; break }
+            } elseif (((Get-Date) - (Get-Item $dl).LastWriteTime).TotalSeconds -gt $SilenceSec) {
+                $script:couldNotRun = "the driver has written nothing for $SilenceSec s (last: $((Get-Content $dl -Tail 1)))"; break
+            }
+        }
         Start-Sleep -Seconds 2
     }
+    if ($script:couldNotRun) { Log "WATCHDOG: $($script:couldNotRun): stopping the client" }
     if (-not $finished -and (Test-Path "$Run\done.txt")) { $finished = $true }
     if (-not $client.HasExited) {
         if (-not $doneAt) { Log "no results after $($Timeout + 180) s: stopping the game" }
@@ -170,10 +196,16 @@ $p = @($rows | Where-Object { $_ -match "^PASS`t" }).Count
 $f = @($rows | Where-Object { $_ -match "^FAIL`t" }).Count
 $s = @($rows | Where-Object { $_ -match "^SKIP`t" }).Count
 $why = ""
+if ($script:couldNotRun) {
+    Write-Output ""; Write-Output "==== VERDICT: COULD NOT RUN  (watchdog: $($script:couldNotRun))"; Write-Output "all output: $Run"
+    Add-Content "$Run\results.txt" "VERDICT: COULD NOT RUN ($($script:couldNotRun))" -Encoding utf8
+    exit 2
+}
 if (-not $finished) { $why = "no done.txt: the run never finished" }
 elseif ((Get-Content "$Run\done.txt" -Raw) -match "overall timeout|safety refusal") { $why = (Get-Content "$Run\done.txt" -Raw).Trim() }
 elseif ($p + $f -eq 0) { $why = "0 checks reported a result" }
 elseif ($s -gt 0) { $why = "$s check(s) were skipped" }
+elseif ($Only) { $why = "a short run of phases $Only only" }
 Write-Output ""
 Write-Output "==== results ($Run\results.txt)"
 if (Test-Path "$Run\results.txt") { Get-Content "$Run\results.txt" -Encoding utf8 }

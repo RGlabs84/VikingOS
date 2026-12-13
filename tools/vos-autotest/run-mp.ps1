@@ -92,6 +92,7 @@ Log "safety baseline: $($realBefore.Count) real game-data file(s) hashed; regist
 # ---- server and client ----------------------------------------------------------------------------------------------------------------------------
 $script:server = $null
 $script:client = $null
+$script:couldNotRun = $null
 $MpVars = "SteamAppId", "VOS_AUTOTEST_OUT", "VOS_AUTOTEST_TIMEOUT", "VOS_AUTOTEST_SAVEDIR", "VOS_MP_ROLE", "VOS_MP_TARGET", "VOS_MP_PASSWORD", "VOS_EXPECT_VERSION"
 function Clear-MpEnv { foreach ($v in $MpVars) { Remove-Item "Env:\$v" -ErrorAction SilentlyContinue } }
 
@@ -141,11 +142,19 @@ function Run-Client {
     Clear-MpEnv
     Log "client (pid $($script:client.Id); a Valheim window opens)"
     $t0 = Get-Date; $doneAt = $null
+    # The watchdog (2026-12-13, as in run-autotest.ps1): a first driver line within 120 s, then a new one at least every 180 s (the driver's heartbeat is 60 s), or the
+    # run cannot work and is stopped as "could not run" (exit 2), freeing the lane.
     while (-not $script:client.HasExited -and ((Get-Date) - $t0).TotalSeconds -lt 1100) {
         if (-not $doneAt -and (Test-Path "$O\done.txt")) { $doneAt = Get-Date }
         if ($doneAt -and ((Get-Date) - $doneAt).TotalSeconds -gt 120) { break }
+        if (-not $doneAt) {
+            $dl = "$O\driver.log"
+            if (-not (Test-Path $dl)) { if (((Get-Date) - $t0).TotalSeconds -gt 120) { $script:couldNotRun = "the client's driver wrote nothing within 120 s"; break } }
+            elseif (((Get-Date) - (Get-Item $dl).LastWriteTime).TotalSeconds -gt 180) { $script:couldNotRun = "the client's driver has written nothing for 180 s (it writes a heartbeat every 60 s)"; break }
+        }
         Start-Sleep -Seconds 2
     }
+    if ($script:couldNotRun) { Log "WATCHDOG: $($script:couldNotRun): stopping the client" }
     if (-not $script:client.HasExited) {
         Log "the client is still up: stopping it"
         $script:client.CloseMainWindow() | Out-Null
@@ -186,6 +195,8 @@ finally {
     $realDiff = @(Compare-Object $realBefore $realAfter | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" })
 }
 
+if ($script:couldNotRun) { Write-Output "==== VERDICT: COULD NOT RUN  (watchdog: $($script:couldNotRun))"; Write-Output "all output: $W"; exit 2 }
+
 # ---- the verdict: FAIL > NOT ASSESSED > PASS, with the denominator ---------------------------------------------------------------------------------
 $Res = "$W\results.txt"
 $rows = foreach ($s in "server-out", "client-1") {
@@ -200,7 +211,7 @@ $why = ""
 function Has($file, $text) { (Test-Path $file) -and (Select-String -Path $file -SimpleMatch $text -Quiet) }
 if (-not $ranToEnd) { $why = "the run stopped early (see rig.log)" }
 elseif (-not (Has "$W\server-out\results.txt" "server up")) { $why = "the server role never reported it was up" }
-elseif (-not (Has "$W\client-1\results.txt" "join: the 0.12.0 client")) { $why = "the client never joined" }
+elseif (-not (Has "$W\client-1\results.txt" "join: the client is accepted")) { $why = "the client never joined" }
 elseif (-not (Has "$W\client-1\results.txt" "a second click shows the helmet to the second party again")) { $why = "the client never reached its last check" }
 $nErr = 0
 foreach ($f in @(Get-ChildItem "$W\client-1\LogOutput.log", "$W\server-out\LogOutput.log" -ErrorAction SilentlyContinue)) {

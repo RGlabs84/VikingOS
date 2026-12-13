@@ -134,7 +134,7 @@ namespace VOSAutoTest
             float t0 = Time.realtimeSinceStartup;
             yield return WaitFor(() => Player.m_localPlayer != null && ZoneSystem.instance != null && ZoneSystem.instance.IsActiveAreaLoaded() && !Player.m_localPlayer.IsTeleporting(), 600f);
             if (!waitOk) { Result("FAIL", "join", $"not in the server's world within 600 s (status {ZNet.GetConnectionStatus()})"); yield break; }
-            Result("PASS", "join: the 0.12.0 client is accepted by the 0.12.0 server", $"in the server's world after {Time.realtimeSinceStartup - t0:0} s");
+            Result("PASS", $"join: the client is accepted by the server (VikingOS {BarrkUI.Plugin.PluginVersion})", $"in the server's world after {Time.realtimeSinceStartup - t0:0} s");
             ZRoutedRpc.instance.Register<string>("VosMP_Reply", (sender, r) => mpReply = r);
             yield return Sec(6f);
             Player.m_localPlayer.SetGodMode(true);

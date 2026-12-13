@@ -183,6 +183,95 @@ namespace VOSAutoTest
             ClearWorldTexts();
         }
 
+        static bool PinMarkerShown(Minimap.PinData pin) => pin != null && pin.m_uiElement != null && pin.m_uiElement.gameObject.activeInHierarchy;
+
+        // Y2 (added 2026-12-13 for the lead): the hidden shout from the RECEIVER's side, as far as one client can show it, and the two
+        // other carriers of a shout (an item share, a GIF share).
+        //  - Receiver with VikingOS: a shout arriving at the off-map point (the routed ChatMessage path) is in the chat log, makes no
+        //    floating text, no Shout pin and no compass mark.
+        //  - Receiver WITHOUT VikingOS (the vanilla path): VikingOS's receiver patch is a prefix on Chat.AddInworldText, so a vanilla client
+        //    WOULD make the floating text. This builds that floating text by hand, exactly as vanilla's AddInworldText would (a Shout world
+        //    text at the received position), then runs vanilla's own Minimap.UpdateShoutPins and UpdatePins: the Shout pin data is
+        //    made, and its marker must not be shown, because IsPointVisible refuses the point. Control: the same at the player's own
+        //    position DOES show a marker, so the check cannot pass by doing nothing.
+        //  - Not shown here, by name: a second real player's map (no second client).
+        IEnumerator PhaseY2()
+        {
+            Player p = Player.m_localPlayer;
+            if (Chat.instance == null || Minimap.instance == null) { Result("FAIL", "chat and map present", "Chat or Minimap missing"); yield break; }
+            var mm = Traverse.Create(Minimap.instance);
+
+            // 1. Receiver with VikingOS: an off-map shout arriving from the server.
+            ClearWorldTexts();
+            // Through the real receive path (routed "ChatMessage" -> Chat.RPC_ChatMessage -> OnNewChatMessage), from a real user: the outbox's
+            // own lines have no player behind them and vanilla's Terminal.AddString drops them from the log (Terminal.cs:3064-3067).
+            Try(() => ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, "ChatMessage", HiddenShout.OffMapPoint, (int)Talker.Type.Shout,
+                UserInfo.GetLocalUser(), "vos receiver check"), "a shout arriving at the off-map point");
+            yield return Sec(1.5f);
+            BarrkUI.UI.CompassPins.Refresh(p.transform.position);
+            yield return Sec(0.3f);
+            BarrkUI.UI.CompassPins.Refresh(p.transform.position);
+            Check(Chat.instance.m_chatBuffer.Any(l => l.IndexOf("receiver check", System.StringComparison.OrdinalIgnoreCase) >= 0), "receiver with VikingOS: the off-map shout is in the chat log", LastLine());
+            Check(ShoutTexts().Count == 0, "receiver with VikingOS: no floating text for it", $"shout texts {ShoutTexts().Count}");
+            Check(ShoutPins().Count == 0, "receiver with VikingOS: no Shout pin in the map's list", $"shout pins {ShoutPins().Count}");
+            string shoutLabel = BarrkUI.VosText.L("vos_hud_pin_shout");
+            Check(!BarrkUI.UI.CompassPins.Marks.Any(m => m.Label == shoutLabel), "receiver with VikingOS: no Shout mark on the compass",
+                $"compass marks {BarrkUI.UI.CompassPins.Marks.Count}, Shout marks {BarrkUI.UI.CompassPins.Marks.Count(m => m.Label == shoutLabel)}");
+
+            // 2. The vanilla receiver's path, built by hand (see the header), then vanilla's own pin code.
+            foreach (var (where, pos, wantShown) in new[] { ("at the off-map point (vanilla receiver)", HiddenShout.OffMapPoint, false),
+                                                             ("control: at the player's own position", p.GetHeadPoint(), true) })
+            {
+                ClearWorldTexts();
+                Try(() =>
+                {
+                    var w = new Chat.WorldTextInstance
+                    {
+                        m_talkerID = 424242, m_type = Talker.Type.Shout, m_position = pos, m_userInfo = UserInfo.GetLocalUser(), m_text = "VOS VANILLA PATH", m_timer = 0f,
+                        m_gui = Object.Instantiate(Chat.instance.m_worldTextBase, Chat.instance.transform)
+                    };
+                    w.m_gui.SetActive(true);
+                    w.m_textMeshField = w.m_gui.transform.Find("Text").GetComponent<TMPro.TextMeshProUGUI>();
+                    Chat.instance.m_worldTexts.Add(w);
+                }, "building a vanilla Shout floating text " + where);
+                yield return Sec(1f);
+                Try(() => { mm.Method("UpdateShoutPins").GetValue(); mm.Method("UpdatePins").GetValue(); }, "vanilla's UpdateShoutPins and UpdatePins");
+                yield return null;
+                List<Minimap.PinData> pins = ShoutPins();
+                bool shown = pins.Any(PinMarkerShown);
+                Check(pins.Count == 1 && shown == wantShown, $"vanilla map code, a Shout pin {where}: marker {(wantShown ? "shown" : "not shown")}",
+                    $"shout pins {pins.Count}, marker shown {shown}, IsPointVisible(small) {MapDraws(pos, false)}");
+            }
+            ClearWorldTexts();
+            yield return Sec(0.5f);
+            Try(() => { mm.Method("UpdateShoutPins").GetValue(); mm.Method("UpdatePins").GetValue(); }, "clearing the test pins");
+
+            // 3. The other two carriers of a shout: an item share and a GIF share sent as Shout leave with the off-map point.
+            Cfg.hideShoutPosition.Value = true;
+            bool showGifs = Cfg.gifShowShared.Value, autoGifs = Cfg.gifAutoShow.Value;
+            Cfg.gifShowShared.Value = false; Cfg.gifAutoShow.Value = false;   // nothing is fetched from KLIPY by this check
+
+            ItemDrop.ItemData item = Make("Wood", 1);
+            int before = HiddenShout.SenderHidden;
+            bool sent = false;
+            Try(() => sent = ItemShareRpc.Send(item, Talker.Type.Shout), "sharing an item as a shout");
+            yield return Sec(1f);
+            Check(sent && HiddenShout.SenderHidden > before, "an item share sent as a shout leaves with the off-map point", $"sent {sent}, packets rewritten {HiddenShout.SenderHidden - before}");
+
+            before = HiddenShout.SenderHidden;
+            sent = false; string refusal = null;
+            var gif = new GifResult { Slug = "vos-test", Title = "vos test", ShareUrl = "https://static.klipy.com/vos-autotest/test.gif", ShareWidth = 100, ShareHeight = 100 };
+            Try(() => sent = GifShareRpc.Send(gif, Talker.Type.Shout, out refusal), "sharing a GIF as a shout");
+            yield return Sec(1f);
+            Check(sent && HiddenShout.SenderHidden > before, "a GIF share sent as a shout leaves with the off-map point", $"sent {sent} {refusal}, packets rewritten {HiddenShout.SenderHidden - before}");
+            Check(ShoutTexts().Count == 0 && ShoutPins().Count == 0, "and neither share draws a floating text or a pin", $"texts {ShoutTexts().Count}, pins {ShoutPins().Count}");
+
+            Cfg.gifShowShared.Value = showGifs; Cfg.gifAutoShow.Value = autoGifs;
+            Cfg.hideShoutPosition.Value = false;
+            ClearWorldTexts();
+            Result("INFO", "not shown by one client", "a second real player's map: NOT ASSESSED (no second client); the vanilla path above is the game's own pin code on this client");
+        }
+
         static bool Close(Color a, Color b) => Mathf.Abs(a.r - b.r) < 0.02f && Mathf.Abs(a.g - b.g) < 0.02f && Mathf.Abs(a.b - b.b) < 0.02f && Mathf.Abs(a.a - b.a) < 0.02f;
     }
 }
