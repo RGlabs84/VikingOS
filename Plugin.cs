@@ -12,6 +12,9 @@ namespace BarrkUI
     // is present, and is ignored entirely when it is not.
     [BepInPlugin(PluginGUID, PluginName, PluginVersion)]
     [BepInDependency("MarketplaceAndServerNPCs", BepInDependency.DependencyFlags.SoftDependency)]
+    // The quest mod (QuestingQuestAPI, read by Quests/QuestApiReader.cs): soft, so VikingOS runs without it; declared so BepInEx loads it
+    // first and the relation is on record in the plugin's own metadata (0.13.0).
+    [BepInDependency("wubarrk.questymctreasureface", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
         // The GUID decides the config file's name (wubarrk.VikingOS.cfg) and is the identity ServerSync
