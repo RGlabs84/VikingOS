@@ -37,6 +37,13 @@ namespace BarrkUI
             { "vos_chat_lock_tip_group", "Locked to group chat: everything you type goes to your group. Click to go back to normal chat." },
             { "vos_chat_lock_tip_none", "Join a guild or a group to lock your chat to it." },
             { "vos_chat_shout_tip", "When on, everything you type goes out as a shout that every player hears. Click to switch it on or off." },
+
+            // the hidden shout beside Shout (HiddenShout): a short pair for the button, three tips
+            { "vos_chat_hide_off", "Hide Pin" },
+            { "vos_chat_hide_on", "Pin Hidden" },
+            { "vos_chat_hide_tip", "Shout without a pin: other players read your shouts in chat, but their map does not show where you are. Click to switch it on." },
+            { "vos_chat_hide_tip_on", "Your shouts carry no position: no pin on anyone's map. Sharing your position on the map still shows you. Click to switch it off." },
+            { "vos_chat_hide_tip_refused", "This server does not allow hidden shouts: your shouts show where you are on the map." },
             { "vos_chat_emoji_tip", "Open the emoji list and click one to add it to your message. You can also type :name: yourself." },
             { "vos_chat_gif_tip", "Search for a GIF and send it to chat. You can also type /gif and some words." },
             { "vos_chat_whisper_tip", "Pick a player and send them a private message. You can also type /w and their name." },

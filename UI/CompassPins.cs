@@ -106,6 +106,10 @@ namespace BarrkUI.UI
                 Minimap.PinData p = pins[i];
                 if (p == null || p.m_shouldDelete) continue;
 
+                // A hidden shout (and the server's outbox lines) sits far off the map on purpose (ChatOverhaul.HiddenShout): the
+                // map does not draw it, so the compass must not point at it either.
+                if (ChatOverhaul.HiddenShout.IsOffMap(p.m_pos)) continue;
+
                 bool isPlayer = p.m_type == Minimap.PinType.Player;
                 if (isPlayer ? !wantPlayers : !wantPins) continue;
 

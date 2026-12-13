@@ -20,7 +20,7 @@ namespace BarrkUI
         // server on either side of that change do not recognise each other at all.
         public const string PluginGUID = "wubarrk.VikingOS";
         public const string PluginName = "VikingOS";
-        public const string PluginVersion = "0.12.0";
+        public const string PluginVersion = "0.13.0";
 
         private readonly Harmony _harmony = new Harmony(PluginGUID);
 
@@ -51,6 +51,11 @@ namespace BarrkUI
             // half that matters, since it is the only machine every message passes through.
             typeof(ChatOverhaul.ChatRelay.RoutedRpcPatch),
 
+            // The hidden shout: the sender's rewrite (both halves; a dedicated server skips itself) and the server's check that
+            // puts the real position back while Allow Hidden Shouts is off. The receiver half is client-only, below.
+            typeof(ChatOverhaul.HiddenShout.SenderPatch),
+            typeof(ChatOverhaul.HiddenShout.ServerPatch),
+
             // Emotes run on BOTH halves: the server scans, publishes and serves the files; only the
             // rendering half (EmoteRenderer, in UiPatchTypes below) is client-only.
             typeof(ChatOverhaul.EmoteLibrary.SessionPatch)
@@ -65,6 +70,7 @@ namespace BarrkUI
             typeof(ChatOverhaul.EmoteRenderer.ChatHookPatch),
             typeof(ChatOverhaul.ChatWindowFix),
             typeof(ChatOverhaul.ChatOverhaulWindow.DropOutsidePatch),
+            typeof(ChatOverhaul.HiddenShout.ReceiverPatch),
 
             // Whisper is client-to-client end to end - the server only routes it, and needs no handler -
             // so unlike the trade RPCs this hangs off Chat.Awake and is client-only.

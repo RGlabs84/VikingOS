@@ -637,7 +637,9 @@ namespace BarrkUI.ChatOverhaul
         private const float HStripGap = 6f;
         private const float HStripGrip = 14f;
         private const float ReplyShare = 0.75f;
-        private const float HStripShares = 5f + ReplyShare;
+        // The hidden-shout toggle (0.13.0) rides beside Shout at the same narrow share as the lock: it is a small on/off switch.
+        private const float HideShare = 0.7f;
+        private const float HStripShares = 5f + ReplyShare + HideShare;
 
         // Guilds / Groups: the chat lock is one more, narrow, button at the end of the bar, present only when one of those mods is
         // (ChannelLock.Available). With neither, the bar is exactly what it was.
@@ -662,13 +664,13 @@ namespace BarrkUI.ChatOverhaul
         // rather than cut off. So the bar can never be wider than the screen.
         private static float MinHorizontalStripWidth =>
             GiltFrameTheme.S(HStripPad) * 2f + GiltFrameTheme.S(HStripGrip)
-            + GiltFrameTheme.S(HStripGap) * (LockOn ? 7f : 6f) + StripUnit() * (HStripShares + (LockOn ? LockShare : 0f));
+            + GiltFrameTheme.S(HStripGap) * (LockOn ? 8f : 7f) + StripUnit() * (HStripShares + (LockOn ? LockShare : 0f));
 
-        // The wrapped form: Shout, Emoji and GIF on the first row beside the grip, Whisper, Reply and Trade on the second,
+        // The wrapped form: Shout, Hide, Emoji and GIF on the first row beside the grip, Whisper, Reply and Trade on the second,
         // so the widest row holds three shares instead of five and three quarters.
         private static float MinTwoRowStripWidth => Mathf.Max(
             GiltFrameTheme.S(HStripPad) * 2f + GiltFrameTheme.S(HStripGrip)
-            + GiltFrameTheme.S(HStripGap) * 3f + StripUnit() * 3f,
+            + GiltFrameTheme.S(HStripGap) * 4f + StripUnit() * (3f + HideShare),
             // the second row, which carries the lock too when there is one (Whisper, Reply, Trade, Lock)
             GiltFrameTheme.S(HStripPad) * 2f + GiltFrameTheme.S(HStripGap) * (LockOn ? 3f : 2f) + StripUnit() * (2f + ReplyShare + (LockOn ? LockShare : 0f)));
 
@@ -705,7 +707,8 @@ namespace BarrkUI.ChatOverhaul
             _unitPrimarySize = primary.fontSize;
 
             _unitWidth = Mathf.Max(
-                Mathf.Max(LabelW(primary, VosText.L("vos_chat_shout_on")), LabelW(button, VosText.L("vos_chat_shout_off"))),
+                Mathf.Max(LabelW(primary, VosText.L("vos_chat_shout_on")), LabelW(button, VosText.L("vos_chat_shout_off")),
+                    LabelW(primary, VosText.L("vos_chat_hide_on")) / HideShare, LabelW(button, VosText.L("vos_chat_hide_off")) / HideShare),
                 Mathf.Max(
                     Mathf.Max(LabelW(primary, VosText.L("vos_chat_emoji_shown")), LabelW(button, VosText.L("vos_chat_emoji"))),
                     Mathf.Max(
@@ -853,6 +856,9 @@ namespace BarrkUI.ChatOverhaul
             DrawShoutToggle(new Rect(x, y, w, toggleH));
             y += toggleH + GiltFrameTheme.S(6f);
 
+            DrawHideToggle(new Rect(x, y, w, toggleH));
+            y += toggleH + GiltFrameTheme.S(6f);
+
             DrawEmojiButton(new Rect(x, y, w, toggleH));
             y += toggleH + GiltFrameTheme.S(6f);
 
@@ -927,10 +933,12 @@ namespace BarrkUI.ChatOverhaul
             // bar's full width (under the grip too). Same shares-not-measured-widths rule as below: the buttons stay put.
             if (_stripTwoRows)
             {
-                float unit1 = Mathf.Max(1f, (_addonRect.xMax - pad - x - gap * 2f) / 3f);
+                float unit1 = Mathf.Max(1f, (_addonRect.xMax - pad - x - gap * 3f) / (3f + HideShare));
 
                 DrawShoutToggle(new Rect(x, y, unit1, h));
                 x += unit1 + gap;
+                DrawHideToggle(new Rect(x, y, unit1 * HideShare, h));
+                x += unit1 * HideShare + gap;
                 DrawEmojiButton(new Rect(x, y, unit1, h));
                 x += unit1 + gap;
                 DrawGifButton(new Rect(x, y, unit1, h));
@@ -964,10 +972,13 @@ namespace BarrkUI.ChatOverhaul
             // the window. A button you cannot see is worse than a narrow one, and a narrow one is honest
             // about the space it has. The bar now divides exactly what it owns, and the chat box's own
             // width is the thing to widen if the labels are too tight.
-            float unit = Mathf.Max(1f, (available - gap * (LockOn ? 6f : 5f)) / shares);
+            float unit = Mathf.Max(1f, (available - gap * (LockOn ? 7f : 6f)) / shares);
 
             DrawShoutToggle(new Rect(x, y, unit, h));
             x += unit + gap;
+
+            DrawHideToggle(new Rect(x, y, unit * HideShare, h));
+            x += unit * HideShare + gap;
 
             DrawEmojiButton(new Rect(x, y, unit, h));
             x += unit + gap;
@@ -1448,6 +1459,21 @@ namespace BarrkUI.ChatOverhaul
             {
                 Configuration.ConfigManager.alwaysShout.Value = !active;
             }
+        }
+
+        // Hide My Position When Shouting (HiddenShout): the player's own switch, drawn beside Shout. Greyed, not hidden, while the
+        // server does not allow hidden shouts, so the bar does not move; the tip says why.
+        private static void DrawHideToggle(Rect r)
+        {
+            bool allowed = HiddenShout.AllowedByServer;
+            bool on = HiddenShout.Wanted && allowed;
+            string tip = VosText.L(!allowed ? "vos_chat_hide_tip_refused" : on ? "vos_chat_hide_tip_on" : "vos_chat_hide_tip");
+            GUI.enabled = allowed;
+            if (ChatUi.FitButton(r, VosText.L(on ? "vos_chat_hide_on" : "vos_chat_hide_off"), tip, on ? GiltFrameTheme.Primary : GiltFrameTheme.Button))
+            {
+                Configuration.ConfigManager.hideShoutPosition.Value = !HiddenShout.Wanted;
+            }
+            GUI.enabled = true;
         }
 
         private static void DrawDropZone(Rect r)

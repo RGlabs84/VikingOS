@@ -1,6 +1,6 @@
 {
     "name": "VikingOS",
-    "version_number": "0.12.0",
+    "version_number": "0.13.0",
     "website_url": "https://wubarrk.rossgilsonlabs.dev",
     "description": "Rebuild Valheim's interface: move, resize and turn any HUD or inventory piece in a live edit mode. Gear gets slots beside a live figure of your Viking, with a Wings slot and a helmet toggle. Chat keeps capitals, shares items and GIFs, and trades.",
     "dependencies": [

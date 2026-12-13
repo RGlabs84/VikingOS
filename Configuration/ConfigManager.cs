@@ -161,6 +161,12 @@ namespace BarrkUI.Configuration
         // The server's master switch for chat. Read once per session and then frozen.
         public static ConfigEntry<bool> chatEnabled;
         public static ConfigEntry<bool> alwaysShout;
+
+        // A shout that does not pin you on everyone's map (Chat/HiddenShout.cs): the player's wish is local, whether hiding is
+        // allowed at all is the server's (it changes what other players see).
+        public static ConfigEntry<bool> hideShoutPosition;
+        public static ConfigEntry<bool> allowHiddenShouts;
+
         public static ConfigEntry<float> chatTextSize;
 
         // Whether the chat history is clipped to the chat box. See ChatWindowFix.ApplyLogClip for why
@@ -415,6 +421,12 @@ namespace BarrkUI.Configuration
             alwaysShout = BindServerOwned(config, "5 - Chat", "Always Shout",
                 Legacy("3 - Chat", "Always Shout", false),
                 "While on, every chat message you send goes out as Shout range regardless of typed /w or /s prefix, until you turn it back off. Server-owned: set it in wubarrk.VikingOS.cfg on the SERVER, the same way KG Chat is switched with EnableKGChat in MarketPlace.cfg.");
+
+            hideShoutPosition = BindLocal(config, "5 - Chat", "Hide My Position When Shouting", false,
+                "While on, your shouts carry no position: other players read them in chat, but no Shout pin appears on their map and no floating text marks where you stand - players without VikingOS included. Also the button beside Shout on the chat bar. Only while the server's Allow Hidden Shouts is on. It hides what a SHOUT gives away; if you share your position on the map, that still shows you.");
+
+            allowHiddenShouts = BindServerOwned(config, "5 - Chat", "Allow Hidden Shouts", true,
+                "Whether players on this server may shout without putting a pin on everyone's map (each player's own Hide My Position When Shouting). Server-owned: it changes what other players see, so it is the server's to decide. Turn it off and the server puts the real position back on every shout that passes through it, so a hidden shout pins again even from a client that ignores this setting.");
 
             embeddedEmoji = BindLocal(config, "5 - Chat", "Embedded Emoji Library",
                 Legacy("3 - Chat", "Embedded Emoji Library", true),

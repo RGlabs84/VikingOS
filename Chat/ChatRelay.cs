@@ -334,8 +334,10 @@ namespace BarrkUI.ChatOverhaul
             // message to HandleRoutedRPC locally as well as sending it (70944), so the hook already
             // catches it - and an explicit write on top logged every server line twice, which is exactly
             // what the first live test showed.
+            // OffMapPoint, not Vector3.zero: a shout's position becomes a Shout pin on every map (Minimap.UpdateShoutPins), and
+            // zero pinned the world centre for every server line. Off the map, no client draws a pin (see HiddenShout).
             ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, ChatMessageRpc,
-                Vector3.zero, (int)Talker.Type.Shout, user, text);
+                HiddenShout.OffMapPoint, (int)Talker.Type.Shout, user, text);
 
             Log.LogInfo($"outbox -> all: {sender}: {text}");
         }

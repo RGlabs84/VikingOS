@@ -80,6 +80,19 @@ namespace VOSAutoTest
                     reply = z == null ? "look: no player ZDO for this sender"
                         : $"look: helmet {z.GetInt(ZDOVars.s_helmetItem, 0)} chest {z.GetInt(ZDOVars.s_chestItem, 0)}";
                 }
+                else if (cmd == "shout")
+                {
+                    Vector3 s = BarrkUI.ChatOverhaul.HiddenShout.LastServerSent;
+                    reply = string.Format(IC, "shout: seen {0} restored {1} action [{2}] sent {3:0.0} {4:0.0} {5:0.0}",
+                        BarrkUI.ChatOverhaul.HiddenShout.ServerShoutsSeen, BarrkUI.ChatOverhaul.HiddenShout.ServerRestored,
+                        BarrkUI.ChatOverhaul.HiddenShout.LastServerAction, s.x, s.y, s.z);
+                }
+                else if (cmd == "allow on" || cmd == "allow off")
+                {
+                    // The server's own config: ServerSync pushes the change to the client (hard rule 4).
+                    BarrkUI.Configuration.ConfigManager.allowHiddenShouts.Value = cmd == "allow on";
+                    reply = "allow: " + BarrkUI.Configuration.ConfigManager.allowHiddenShouts.Value;
+                }
                 else reply = "unknown command " + cmd;
             }
             catch (Exception e) { reply = "server error: " + e.Message; }
@@ -133,6 +146,66 @@ namespace VOSAutoTest
             yield return RunPhase("J", "join the dedicated server", MpJoin);
             if (!inWorld) yield break;
             yield return RunPhase("M", "a second party sees the helmet: worn, hidden with one click, shown again", MpHelmet);
+            yield return RunPhase("N", "the hidden shout as the server holds it: off the map while allowed, the real place back when not", MpHiddenShout);
+        }
+
+        // "sent x y z" out of the server's reply to "shout".
+        static Vector3 SentOf(string reply)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(reply ?? "", @"sent (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)");
+            return m.Success ? new Vector3(float.Parse(m.Groups[1].Value, IC), float.Parse(m.Groups[2].Value, IC), float.Parse(m.Groups[3].Value, IC))
+                             : new Vector3(float.NaN, float.NaN, float.NaN);
+        }
+
+        static string ActionOf(string reply)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(reply ?? "", @"action \[([^\]]*)\]");
+            return m.Success ? m.Groups[1].Value : "";
+        }
+
+        // A shout addressed to everybody crosses the server (ZRoutedRpc.InvokeRoutedRPC -> the server's RPC_RoutedRPC, HandleRoutedRPC and
+        // RouteRPC, ZRoutedRpc.cs:120-187), which is where the server's copy is read. A shout in a one-player world never leaves the client
+        // (Chat.SendText sends one packet per PLAYER, and the only player is the client itself), so the rig addresses it to everybody.
+        static void ShoutToEverybody(Vector3 pos, string text) =>
+            ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, "ChatMessage", pos, (int)Talker.Type.Shout, UserInfo.GetLocalUser(), text);
+
+        IEnumerator MpHiddenShout()
+        {
+            Player p = Player.m_localPlayer;
+
+            yield return Ask("allow on");
+            yield return WaitFor(() => BarrkUI.ChatOverhaul.HiddenShout.AllowedByServer, 15f);
+            BarrkUI.Configuration.ConfigManager.hideShoutPosition.Value = true;
+            Check(BarrkUI.ChatOverhaul.HiddenShout.Active, "the client hides its shouts (switch on, server allows)", $"wanted {BarrkUI.ChatOverhaul.HiddenShout.Wanted}, allowed {BarrkUI.ChatOverhaul.HiddenShout.AllowedByServer}");
+
+            // 1. Allowed: the server's copy carries the off-map point, untouched.
+            Try(() => ShoutToEverybody(p.GetHeadPoint(), "vos mp hidden"), "a hidden shout to everybody");
+            yield return Sec(3f);
+            yield return Ask("shout");
+            Vector3 sent = SentOf(mpReply);
+            Check(ActionOf(mpReply) == "kept hidden" && BarrkUI.ChatOverhaul.HiddenShout.IsOffMap(sent),
+                "the server's copy of a hidden shout carries the off-map point", $"{mpReply} (client head {p.GetHeadPoint()})");
+
+            // 2. The server forbids it: the honest client stops hiding on its own (the synced value reached it) ...
+            yield return Ask("allow off");
+            yield return WaitFor(() => !BarrkUI.ChatOverhaul.HiddenShout.AllowedByServer, 15f);
+            Check(waitOk && !BarrkUI.ChatOverhaul.HiddenShout.Active, "Allow Hidden Shouts off reaches the client through ServerSync, and it stops hiding",
+                $"allowed here {BarrkUI.ChatOverhaul.HiddenShout.AllowedByServer}, active {BarrkUI.ChatOverhaul.HiddenShout.Active}");
+
+            // ... and a client that sends the off-map point anyway gets its real position put back BY THE SERVER (hard rule 3).
+            Try(() => ShoutToEverybody(BarrkUI.ChatOverhaul.HiddenShout.OffMapPoint, "vos mp forced"), "a shout that hides against the rule");
+            yield return Sec(3f);
+            yield return Ask("shout");
+            sent = SentOf(mpReply);
+            Vector3 head = p.GetHeadPoint();
+            Check(ActionOf(mpReply) == "restored" && Vector3.Distance(sent, head) < 6f,
+                "with Allow Hidden Shouts off the server puts the real position back", $"{mpReply} (client head {head}, {Vector3.Distance(sent, head):0.0} m apart)");
+
+            // 3. Put back as the run found it.
+            yield return Ask("allow on");
+            BarrkUI.Configuration.ConfigManager.hideShoutPosition.Value = false;
+            yield return WaitFor(() => BarrkUI.ChatOverhaul.HiddenShout.AllowedByServer, 15f);
+            Check(waitOk, "Allow Hidden Shouts back on reaches the client", $"allowed here {BarrkUI.ChatOverhaul.HiddenShout.AllowedByServer}");
         }
 
         static IEnumerator Wear2(string prefab, string what)
