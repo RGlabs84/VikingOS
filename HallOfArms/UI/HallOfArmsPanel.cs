@@ -1120,6 +1120,7 @@ namespace BarrkUI.HallOfArms
             bool glowOn = Configuration.ConfigManager.hallOfArmsGlow?.Value ?? true;
             bool outlinesOn = Configuration.ConfigManager.hallOfArmsOutlines?.Value ?? true;
             bool anyFits = false;
+            long prof = FrameProfiler.Mark();   // the parts of Refresh, each its own detail section (the first opening's cost, named)
 
             foreach (Socket s in _sockets.Values)
             {
@@ -1154,12 +1155,16 @@ namespace BarrkUI.HallOfArms
                 }
             }
 
+            FrameProfiler.Lap(FrameProfiler.Section.RefreshSockets, ref prof);
             if (!_compact) RefreshFigure(p, inv, dragging, glowOn);
+            FrameProfiler.Lap(FrameProfiler.Section.RefreshFigure, ref prof);
             if (_preview != null) RefreshDoll(p, dragging, glowOn, anyFits);
+            FrameProfiler.Lap(FrameProfiler.Section.RefreshDoll, ref prof);
 
             if (_standalone) PlaceChrome();
             HallPage.Refresh();
             _pageHost.SetAsLastSibling();
+            FrameProfiler.Lap(FrameProfiler.Section.RefreshPage, ref prof);
         }
 
         private static bool Wieldable(ItemDrop.ItemData item) =>

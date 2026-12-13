@@ -74,6 +74,9 @@ namespace BarrkUI.UI
 
         public static void Draw()
         {
+            // No widget here uses GUILayout, so the Layout pass has nothing to do: returning at once halves the passes this pays
+            // for (0.13.0, the per-frame allocation: OnGUI runs for Layout, for Repaint and once per input event).
+            if (Event.current != null && Event.current.type == EventType.Layout) return;
             try
             {
                 // Cleared here rather than on a frame counter: OnGUI runs several times per frame (Layout
@@ -94,10 +97,16 @@ namespace BarrkUI.UI
 
                 Configuration.ConfigManager.ApplyTheme();
 
+                // Each widget its own detail section in the profiler (time and bytes), so a run names what allocates.
+                long prof = FrameProfiler.Mark();
                 if (clockOn) DrawClock();
+                FrameProfiler.Lap(FrameProfiler.Section.HudClock, ref prof);
                 if (weightOn) DrawWeight();
+                FrameProfiler.Lap(FrameProfiler.Section.HudWeight, ref prof);
                 if (compassOn) DrawCompass();
+                FrameProfiler.Lap(FrameProfiler.Section.HudCompass, ref prof);
                 if (questsOn) DrawQuestTracker();
+                FrameProfiler.Lap(FrameProfiler.Section.HudTracker, ref prof);
 
                 // AFTER the three draws, because it arranges them from the boxes they just measured
                 // themselves into - a size that is not knowable until the styles they draw with exist. It

@@ -29,6 +29,10 @@ namespace BarrkUI
             PanelFrame, HudWidgets, QuickBarGui, MinimapSkin, ChatWindow, TradeWindow, QuestWindows, LayoutEditor, OtherGui,
             // DETAIL sections, inside HallOfArmsPanel above: shown in the breakdown, NOT added to a frame's total (they are part of it).
             HallSurvey, HallRedock, HallAdopt, HallRefresh,
+            // Detail sections inside HudWidgets (0.13.0, to name its per-frame allocation), likewise left out of the total.
+            HudClock, HudWeight, HudCompass, HudTracker,
+            // Detail sections inside HallRefresh (0.13.0, the first opening's 12.69 ms), likewise left out of the total.
+            RefreshSockets, RefreshFigure, RefreshDoll, RefreshPage,
             Count
         }
 
