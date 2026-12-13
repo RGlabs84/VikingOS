@@ -52,6 +52,15 @@ namespace BarrkUI.Skin
 
         public static void OnGUI()
         {
+            // Only once the player is in the world. The small minimap is already up while the world loads, before the gilt theme's styles
+            // exist (Configuration.ConfigManager.ApplyTheme, first called by HudWidgets.Draw once PlayerReady); a GUI.Button with a null style
+            // there threw on every frame of every world entry (run 20261213-130626: 281 NullReferenceExceptions in GUI.DoControl). The
+            // old MinimapSkin only drew after its own late setup, which is why its copy never met this.
+            if (!SessionState.PlayerReady)
+            {
+                _dragging = false;
+                return;
+            }
             Minimap minimap = Minimap.instance;
             RectTransform root = minimap != null && minimap.m_smallRoot != null ? minimap.m_smallRoot.GetComponent<RectTransform>() : null;
             if (minimap == null || minimap.m_mode != Minimap.MapMode.Small || root == null || !root.gameObject.activeInHierarchy)
@@ -128,6 +137,12 @@ namespace BarrkUI.Skin
 
             // The zoom buttons, in the gilt theme
             GUIStyle btnStyle = GiltFrameTheme.Button;
+            if (btnStyle == null)
+            {
+                Configuration.ConfigManager.ApplyTheme();
+                btnStyle = GiltFrameTheme.Button;
+                if (btnStyle == null) return;
+            }
             if (GUI.Button(btnInRect, "+", btnStyle)) ZoomIn();
             if (GUI.Button(btnOutRect, "-", btnStyle)) ZoomOut();
         }
