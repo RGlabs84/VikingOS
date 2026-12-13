@@ -38,7 +38,7 @@ namespace BarrkUI.UI
         // Public so LayoutDefaults can name the same three widgets when it arranges them - it needs their
         // measured boxes, and a measurement filed under a number nobody else can spell is no use.
         // Where the clock and the compass were last drawn, in GUI pixels (y down): for a test driver, which reads where they stand.
-        internal static Rect LastClockRect, LastCompassRect;
+        internal static Rect LastClockRect, LastCompassRect, LastWeightRect;
 
         public const int ClockId = 1;
         public const int WeightId = 2;
@@ -198,8 +198,8 @@ namespace BarrkUI.UI
             // legible over snow and sky. The same treatment as the compass readout.
             for (int i = 0; i < 3; i++)
             {
-                GiltFrameTheme.DrawShadowed(new Rect(x, y, labelW, rowH), ClockLabels[i], key);
-                GiltFrameTheme.DrawShadowed(new Rect(x + labelW + gutter, y, valueW, rowH), ClockValues[i], value);
+                Shadowed(new Rect(x, y, labelW, rowH), ClockLabels[i], key);
+                Shadowed(new Rect(x + labelW + gutter, y, valueW, rowH), ClockValues[i], value);
                 y += rowH;
             }
         }
@@ -291,6 +291,7 @@ namespace BarrkUI.UI
             HandleInput(WeightId, ref r,
                 Configuration.ConfigManager.hudWeightX, Configuration.ConfigManager.hudWeightY,
                 Configuration.ConfigManager.hudWeightScale, w / Mathf.Max(0.01f, scale));
+            LastWeightRect = r;
 
             DrawShell(r, scale);
 
@@ -298,7 +299,7 @@ namespace BarrkUI.UI
             float y = r.y + pad;
             float inner = r.width - pad * 2f;
 
-            GiltFrameTheme.DrawShadowed(new Rect(x, y, l.x, rowH), label, key);
+            Shadowed(new Rect(x, y, l.x, rowH), label, key);
 
             // Same blink vanilla gives an overloaded inventory readout, so the two never disagree in style.
             // The shadow pass is drawn from the PLAIN string: DrawShadowed recolours the style, and a
@@ -306,18 +307,7 @@ namespace BarrkUI.UI
             // the red number.
             string text = over && Mathf.Sin(Time.time * 10f) > 0f ? _weightRed : plain;
             var readout = new Rect(x + l.x + gutter, y, r.width - pad - (x + l.x + gutter - r.x), rowH);
-            if (ReferenceEquals(text, plain))
-            {
-                GiltFrameTheme.DrawShadowed(readout, plain, value);
-            }
-            else
-            {
-                Color prev = value.normal.textColor;
-                value.normal.textColor = new Color(0f, 0f, 0f, 0.7f);
-                GUI.Label(new Rect(readout.x + 1.5f, readout.y + 1.5f, readout.width, readout.height), plain, value);
-                value.normal.textColor = prev;
-                GUI.Label(readout, text, value);
-            }
+            Shadowed(readout, plain, value, text);
 
             y += rowH + Px(3f, scale);
 
@@ -420,7 +410,7 @@ namespace BarrkUI.UI
             // (see DrawShell) this line reads against the sky, the snow, whatever is there.
             var headRect = new Rect(r.x + pad, r.y + pad, r.width - pad * 2f, headH);
             GUIStyle centred = CentredValue(value);
-            GiltFrameTheme.DrawShadowed(headRect, bearing, centred);
+            Shadowed(headRect, bearing, centred);
 
             var tape = new Rect(r.x + pad, headRect.yMax + Px(4f, scale), r.width - pad * 2f, tapeH);
             GiltFrameTheme.DrawInset(tape);
@@ -492,7 +482,7 @@ namespace BarrkUI.UI
                 _pinLabelFor = m.Label; _pinLabelMetres = metres; _pinLabelLanguage = VosText.Language;
                 _pinLabelText = m.Label + "  " + CompassPins.DistanceText(m.Distance);
             }
-            GiltFrameTheme.DrawShadowed(where, _pinLabelText, CentredKey(key));
+            Shadowed(where, _pinLabelText, CentredKey(key));
         }
 
         // Ticks and cardinal letters, clipped to the well so a letter half off the end is cut rather than
@@ -688,6 +678,101 @@ namespace BarrkUI.UI
 
         private static GUIStyle _key, _keySource, _value, _valueSource;
         private static float _keyScale = float.NaN, _valueScale = float.NaN;
+
+        // ---- the text shadow, three ways (0.13.0: the owner picks by eye on a review page) ------------------------------------------
+        //
+        // A: as before - the line drawn twice, a black copy at +1.5 px at 70%, then the line (GiltFrameTheme.DrawShadowed).
+        // B: the shadow drawn ONCE into a small cached RenderTexture (black, opaque), reused until the line, its style or its size
+        //    changes, and put down at A's offset at A's 70%; the line itself drawn once. Half the text draws of A.
+        // C: no shadow: the line drawn once.
+        // Set only by the client rig for the review page (no player setting yet). The default is A, today's look.
+        internal static int ShadowMode { get; set; }
+        internal static int ShadowBuilds { get; private set; }
+        internal static RenderTexture LastShadowTexture { get; private set; }
+
+        private static readonly Dictionary<(string text, GUIStyle style, int w, int h), RenderTexture> _shadows =
+            new Dictionary<(string, GUIStyle, int, int), RenderTexture>();
+        private static readonly Color ShadowInk = new Color(0f, 0f, 0f, 0.7f);
+
+        // `shadowText` is what casts the shadow, `text` what is drawn (they differ only for the weight's blinking red number: its
+        // shadow is the plain number, as before, because a <color> tag would colour the shadow too).
+        private static void Shadowed(Rect r, string shadowText, GUIStyle style, string text = null)
+        {
+            if (style == null || string.IsNullOrEmpty(shadowText)) return;
+            text = text ?? shadowText;
+            switch (ShadowMode)
+            {
+                case 2:
+                    GUI.Label(r, text, style);
+                    return;
+                case 1:
+                    if (Event.current != null && Event.current.type == EventType.Repaint)
+                    {
+                        RenderTexture shadow = ShadowOf(shadowText, style, r);
+                        if (shadow != null)
+                        {
+                            Color prev = GUI.color;
+                            GUI.color = new Color(prev.r, prev.g, prev.b, prev.a * ShadowInk.a);
+                            GUI.DrawTexture(new Rect(Mathf.Floor(r.x) + 1f, Mathf.Floor(r.y) + 1f, shadow.width, shadow.height), shadow);
+                            GUI.color = prev;
+                        }
+                    }
+                    GUI.Label(r, text, style);
+                    return;
+                default:
+                    if (ReferenceEquals(text, shadowText)) { GiltFrameTheme.DrawShadowed(r, text, style); return; }
+                    Color was = style.normal.textColor;
+                    style.normal.textColor = ShadowInk;
+                    GUI.Label(new Rect(r.x + 1.5f, r.y + 1.5f, r.width, r.height), shadowText, style);
+                    style.normal.textColor = was;
+                    GUI.Label(r, text, style);
+                    return;
+            }
+        }
+
+        // The cached shadow of one line: made once (on a Repaint), in black, then reused. Drawn into the texture at (0.5, 0.5) +
+        // the line's own fraction of a pixel, so that put down at the line's whole pixel + 1 it lands where A's +1.5 copy lands.
+        private static RenderTexture ShadowOf(string text, GUIStyle style, Rect r)
+        {
+            int w = Mathf.CeilToInt(r.width) + 2, h = Mathf.CeilToInt(r.height) + 2;
+            var key = (text, style, w, h);
+            if (_shadows.TryGetValue(key, out RenderTexture rt) && rt != null && rt.IsCreated()) return rt;
+            if (_shadows.Count > 48) ClearShadows();
+
+            rt = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32) { name = "VikingOS widget shadow", filterMode = FilterMode.Point };
+            rt.Create();
+            RenderTexture before = RenderTexture.active;
+            Matrix4x4 matrix = GUI.matrix;
+            Color colour = style.normal.textColor;
+            try
+            {
+                RenderTexture.active = rt;
+                GL.Clear(true, true, new Color(0f, 0f, 0f, 0f));
+                GL.PushMatrix();
+                GL.LoadPixelMatrix(0f, w, h, 0f);
+                GUI.matrix = Matrix4x4.identity;
+                style.normal.textColor = Color.black;
+                float fx = r.x - Mathf.Floor(r.x), fy = r.y - Mathf.Floor(r.y);
+                GUI.Label(new Rect(0.5f + fx, 0.5f + fy, r.width, r.height), text, style);
+                GL.PopMatrix();
+            }
+            finally
+            {
+                style.normal.textColor = colour;
+                GUI.matrix = matrix;
+                RenderTexture.active = before;
+            }
+            _shadows[key] = rt;
+            ShadowBuilds++;
+            LastShadowTexture = rt;
+            return rt;
+        }
+
+        internal static void ClearShadows()
+        {
+            foreach (RenderTexture rt in _shadows.Values) if (rt != null) { rt.Release(); UnityEngine.Object.Destroy(rt); }
+            _shadows.Clear();
+        }
 
         private static int _weightCurrent = int.MinValue, _weightMax;
         private static string _weightPlain, _weightRed;

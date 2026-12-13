@@ -99,6 +99,9 @@ namespace BarrkUI
 
         public static string WorstBreakdown => Describe(_worst);
 
+        // The bytes one section allocated since Reset (for the client rig's per-take costs).
+        public static long BytesOf(Section s) => _bytes[(int)s];
+
         // The bytes each section allocated since Reset, largest first, in KB: "HallOfArmsPanel 812.4 KB, ChatWindow 40.1 KB, ...".
         public static string AllocBreakdown
         {

@@ -186,6 +186,7 @@ namespace VOSAutoTest
             ("ED", "the two shipped demo layouts: written only when switched on, loaded from their files, lined up, nothing overlapping", PhaseED),
             ("I", "the inventory opened and closed twenty times, every frame timed, VikingOS's share of the worst", PhaseI),
             ("L", "9L: every word in ten languages, the override folder, the English fallback, screenshots", PhaseL),
+            ("SH", "the widgets' text shadow three ways (A as today, B drawn once from a cached texture, C none): takes and cost, for the owner's page", PhaseSH),
         };
 
         // phases-expected.txt: one phase id a line, what this run means to run. The runner checks every id against results.tsv.
