@@ -398,6 +398,12 @@ namespace VOSAutoTest
         IEnumerator PhaseG()
         {
             yield return OpenInventory();
+            // G runs alone (-Only G, the owner's rule of 2026-12-13): the Compact panel's own place is measured here, not taken from phase H
+            // (run 20261213-172950: G ran first and compared with an empty rectangle).
+            if (ConfigManager.hallOfArmsArrangement.Value != ArmsPreset.Compact) { ConfigManager.hallOfArmsArrangement.Value = ArmsPreset.Compact; yield return Sec(4f); }
+            RectTransform home = CompactPanel;
+            Check(home != null, "G starts from the Compact panel, and measures its place", home != null ? R(ScreenRect(home)) : "no Compact panel");
+            if (home != null) compactHome = ScreenRect(home);
             foreach (ArmsPreset preset in new[] { ArmsPreset.UoBody, ArmsPreset.Grid })   // Strip removed in 0.13.0
             {
                 ConfigManager.hallOfArmsArrangement.Value = preset;
