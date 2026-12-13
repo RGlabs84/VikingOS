@@ -377,6 +377,7 @@ namespace BarrkUI.ChatOverhaul
 
         private static void DrawPanel(Rect anchor)
         {
+            ChatUi.BeginTip();   // rule 7 (amended): this panel's tip only
             float rowH = GiltFrameTheme.S(22f);
             float fieldH = GiltFrameTheme.S(26f);
 

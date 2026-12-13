@@ -91,6 +91,8 @@ namespace BarrkUI.ChatOverhaul
         public static void Draw(Rect anchor)
         {
             if (!_open) return;
+            // NO ChatUi.BeginTip() here, on purpose: this panel is drawn between the chat strip's buttons and the strip's own tip
+            // (ChatOverhaulWindow.DrawDocked), so clearing here would wipe a strip tip before it was drawn. DrawDocked clears first.
 
             _lastDrawnFrame = Time.frameCount;
 

@@ -229,6 +229,7 @@ namespace BarrkUI.ChatOverhaul
 
         private static void DrawBrowse(Rect anchor)
         {
+            ChatUi.BeginTip();   // rule 7 (amended): this panel's tip only
             IReadOnlyList<EmoteRenderer.Preview> previews = EmoteRenderer.Previews;
 
             // ⚠️ CLOSED, NOT SKIPPED. A bare `return` here was the one hole the watchdog cannot see: Draw

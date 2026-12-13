@@ -175,6 +175,12 @@ namespace BarrkUI.UI
 
         private void DrawWindow(int id)
         {
+            // Rule 7 (amended): cleared FIRST. GUI.tooltip is IMGUI's ONE global string, not the window's or the panel's (Menus schema rule 7, amended 2026-12-13 after
+            // Away from Home's leash-window tip showed in its admin window): left uncleared, a tip set in one window was drawn by the next
+            // until the pointer moved.
+            // Safe for the other windows: IMGUI runs each window's function whole, one after another, and each draws its own tip as
+            // its last line (DrawFloatingTooltip), so no window's tip is waiting to be drawn when the next one starts.
+            GUI.tooltip = string.Empty;
             var win = new Rect(0f, 0f, _rect.width, _rect.height);
             if (Event.current != null && Event.current.type == EventType.ScrollWheel) _imguiWheelFrame = Time.frameCount;
 
@@ -288,9 +294,14 @@ namespace BarrkUI.UI
 
         // GUI.tooltip is only filled in the repaint pass AFTER the hovered control drew, so this runs last in the window.
         // Window-local coordinates, clamped inside the window, flipped above the cursor when there is no room below.
+        // The last tip a VikingOS window drew, and the frame, recorded on Repaint for the client rig (phase U, U13 and U14).
+        internal static string LastTipDrawn;
+        internal static int LastTipFrame = -1;
+
         private static void DrawFloatingTooltip(Rect win)
         {
             if (string.IsNullOrEmpty(GUI.tooltip)) return;
+            if (Event.current.type == EventType.Repaint) { LastTipDrawn = GUI.tooltip; LastTipFrame = Time.frameCount; }
 
             if (_tooltipStyle == null || _tooltipStyle.normal.background == null)
             {

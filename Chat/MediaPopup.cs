@@ -131,6 +131,8 @@ namespace BarrkUI.ChatOverhaul
 
             Vector2 mouse = e.mousePosition;
             if (!hoverRegion.Contains(mouse)) return;
+            LastTipDrawn = tip;
+            LastTipFrame = Time.frameCount;
 
             GUIStyle style = TipStyle();
             var content = new GUIContent(tip);
@@ -146,6 +148,16 @@ namespace BarrkUI.ChatOverhaul
         }
 
         public static void DrawTip(Rect panel) => DrawTip(panel, panel);
+
+        /// <summary>Rule 7 (amended 2026-12-13): the first line of a panel's draw. GUI.tooltip is one global string, so a panel clears
+        /// it before its own controls run, and draws only a tip one of them set. Called by the chat strip (DrawDocked), the emoji
+        /// picker and the GIF picker; NOT by the player picker, which is drawn between the strip's buttons and the strip's own tip and
+        /// would wipe a strip tip before it was drawn.</summary>
+        public static void BeginTip() => GUI.tooltip = string.Empty;
+
+        // The last tip a chat panel drew, and the frame (Repaint only), for the client rig.
+        internal static string LastTipDrawn;
+        internal static int LastTipFrame = -1;
 
         private static GUIStyle TipStyle()
         {

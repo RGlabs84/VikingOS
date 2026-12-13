@@ -239,6 +239,9 @@ namespace VOSAutoTest
             }
             yield return InputBack("after the trade test the player has the input back");
 
+            // Rule 7 as amended on 2026-12-13: U13 and U14 (PhasesTips.cs).
+            yield return TipChecks();
+            yield return InputBack("after the tooltip checks the player has the input back");
         }
 
         // ------------------------------------------------------------------------------------------ L: the languages

@@ -742,6 +742,9 @@ namespace BarrkUI.ChatOverhaul
 
         private static void DrawDocked(bool chatFocused)
         {
+            // Rule 7 (amended 2026-12-13): the tooltip cleared first. The pickers drawn inside this run before the strip's buttons and
+            // draw their own tips at their own ends; the player picker is drawn after the buttons and does NOT clear (ChatUi.BeginTip).
+            ChatUi.BeginTip();
             float addonW = SideStripWidth;
             float gap = StripGap;
 
