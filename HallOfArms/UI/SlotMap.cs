@@ -38,6 +38,11 @@ namespace BarrkUI.HallOfArms
         // under the sockets.
         public const float CompactPad = 8f, CompactSeam = 2f, CompactRuneGap = 6f, CompactRuneHeight = 30f;
 
+        // The rune row's places (0.13.0, the owner: "Grow the row to six"): VikingOS's four stones, the quest mod's journal while its API
+        // is there, and room for stones other mods register (VikingRunes). The row is laid out for all six; a place with nothing in it
+        // stays empty.
+        public const int RuneRowSize = 6;
+
         // Preview: the gap between the last column and the figure's frame, and how wide the frame may be. The panel picks the widest of
         // these that fits beside the bag (the crafting panel limits it); 0 means none fits, and the panel is then exactly Compact.
         public const float FigureGap = 8f;
@@ -169,7 +174,7 @@ namespace BarrkUI.HallOfArms
         // Sockets only, as cells of the bag's own size: columns of four, filled top to bottom and then left to right, with no holes (a
         // slot that is missing leaves no gap, unlike UO Body) and no limit (another column is added; nothing is ever left without a
         // socket). A socket is one pitch less the seam, so the cell the grid draws in its middle, at the bag's size, keeps the bag's
-        // spacing and shows a thin rim of the socket round it. The five rune stones sit in one small row underneath.
+        // spacing and shows a thin rim of the socket round it. The rune stones (RuneRowSize places) sit in one small row underneath.
         private static Result Compact(IList<SlotIn> slots, float pitch, float cell, float gutter)
         {
             if (!(gutter > 0f) || float.IsInfinity(gutter)) gutter = 0f;   // none, negative or not a number: no gutter
@@ -224,7 +229,7 @@ namespace BarrkUI.HallOfArms
         private static Result Common(Box doll, Box plaque, Box main, Box off)
         {
             var r = new Result { Doll = doll, Plaque = plaque, MainHand = main, OffHand = off };
-            r.Runes = new Box(Width - 50f, 70f, 40f, 5 * 54f);
+            r.Runes = new Box(Width - 50f, 70f, 40f, RuneRowSize * 54f);
             r.PouchLabelY = 616f;
             r.Stats = new Box(330f, 606f, 230f, 64f);
             return r;

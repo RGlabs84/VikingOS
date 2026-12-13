@@ -589,7 +589,9 @@ namespace BarrkUI.HallOfArms
             }
             // The language is part of the signature (9L): the panel's words are built once (the labels, the hover texts, the rune
             // stones, the window's footer), so a language change is a new plan and the panel is rebuilt once, the way a new look is.
-            string signature = preset + "|" + string.Join(",", slots.ConvertAll(s => s.Key)) + "|" + ApplyLookKey() + "|" + VosText.Language;
+            // The rune row is part of the plan too: the journal stone shows only while the quest mod's journal is there (0.13.0).
+            string signature = preset + "|" + string.Join(",", slots.ConvertAll(s => s.Key)) + "|" + ApplyLookKey() + "|" + VosText.Language
+                               + "|r" + RuneStonesKey();
 
             // Compact is cut to the bag's own cells: the distance from one to the next, and the width of one.
             float pitch = SlotMap.BagPitch, cell = SlotMap.BagCell;
@@ -1012,24 +1014,36 @@ namespace BarrkUI.HallOfArms
 
         // The five rune stones: a column of full stones beside the figure, or (Compact) one row of small ones, glyph only, centred
         // in the box and narrowed when the panel is a single column wide.
+        // The stones on the row, in order: the quest mod's journal (only while its journal is there: 0.13.0, the journal is that mod's),
+        // then VikingOS's four. Stones other mods register (VikingRunes) follow, up to SlotMap.RuneRowSize places.
+        private static readonly List<(char rune, string name, RuneAction action)> _stones = new List<(char, string, RuneAction)>();
+
+        private static List<(char rune, string name, RuneAction action)> RuneStones()
+        {
+            _stones.Clear();
+            if (Quests.QuestApiReader.JournalAvailable) _stones.Add(('ᛚ', "Journal", RuneAction.Journal));
+            _stones.Add(('ᚲ', "Skills", RuneAction.Skills));
+            _stones.Add(('ᛊ', "Stats", RuneAction.Stats));
+            _stones.Add(('ᚹ', "Wardrobe", RuneAction.Wardrobe));
+            _stones.Add(('ᛚ', "Loadouts", RuneAction.Loadouts));
+            return _stones;
+        }
+
+        // What decides the row, for the plan's signature: a change rebuilds the arrangement once.
+        private static string RuneStonesKey() => Quests.QuestApiReader.JournalAvailable ? "J" : "-";
+
         private static void BuildRunes(SlotMap.Box b, bool row)
         {
             RectTransform column = NewRect("Rune Stones", _arrangement);
             Place(column, b.X, b.Y, b.W, b.H);
             const float gap = 4f;
-            float w = row ? Mathf.Min(26f, (b.W - 4f * gap) / 5f) : 40f, h = row ? b.H : 48f;
+            int places = SlotMap.RuneRowSize;
+            float w = row ? Mathf.Min(26f, (b.W - (places - 1) * gap) / places) : 40f, h = row ? b.H : 48f;
             float glyphSize = row ? Mathf.Min(18f, w - 4f) : 24f;
-            float first = row ? (b.W - (5f * w + 4f * gap)) / 2f : 0f;
+            float first = row ? (b.W - (places * w + (places - 1) * gap)) / 2f : 0f;
             // name is the English name the object is called by (never translated); what a player reads comes from RuneActions (9L).
-            (char rune, string name, RuneAction action)[] stones =
-            {
-                ('ᛚ', "Journal", RuneAction.Journal),
-                ('ᚲ', "Skills", RuneAction.Skills),
-                ('ᛊ', "Stats", RuneAction.Stats),
-                ('ᚹ', "Wardrobe", RuneAction.Wardrobe),
-                ('ᛚ', "Loadouts", RuneAction.Loadouts)
-            };
-            for (int i = 0; i < stones.Length; i++)
+            var stones = RuneStones();
+            for (int i = 0; i < stones.Count && i < places; i++)
             {
                 var (rune, name, action) = stones[i];
                 Image stone = NewImage("VikingOS rune stone " + name, column, NorseArt.ButtonStone(), true);

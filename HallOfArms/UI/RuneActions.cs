@@ -22,7 +22,8 @@ namespace BarrkUI.HallOfArms
         {
             switch (action)
             {
-                case RuneAction.Journal: return VosText.L("vos_hall_rune_journal");
+                // The journal is the quest mod's: its own name for it, in the player's language, when it gives one.
+                case RuneAction.Journal: return Quests.QuestApiReader.JournalLabel ?? VosText.L("vos_hall_rune_journal");
                 case RuneAction.Skills: return VosText.L("vos_hall_rune_skills");
                 case RuneAction.Stats: return VosText.L("vos_hall_rune_stats");
                 case RuneAction.Wardrobe: return VosText.L("vos_hall_rune_wardrobe");
@@ -47,7 +48,7 @@ namespace BarrkUI.HallOfArms
         {
             switch (action)
             {
-                case RuneAction.Journal: return VosText.L("vos_hall_rune_journal_tip");
+                case RuneAction.Journal: return Quests.QuestApiReader.JournalTip ?? VosText.L("vos_hall_rune_journal_tip");
                 case RuneAction.Skills: return VosText.L("vos_hall_rune_skills_tip");
                 case RuneAction.Stats: return VosText.L("vos_hall_rune_stats_tip");
                 case RuneAction.Wardrobe: return VosText.L("vos_hall_rune_wardrobe_tip");

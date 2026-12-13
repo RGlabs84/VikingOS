@@ -95,9 +95,13 @@ namespace SlotMapTest
             Check(now.Figure, $"{name}: a figure arrangement");
             Check(Bits(now.PanelW, SlotMap.Width) && Bits(now.PanelH, SlotMap.Height) && SlotMap.Width == 620f && SlotMap.Height == 690f,
                 $"{name}: the panel is 620 x 690 (it is {now.PanelW} x {now.PanelH})");
+            // 0.13.0: the rune column grew from five places to SlotMap.RuneRowSize (the owner: "Grow the row to six"). Its top, left and
+            // width are where they were; only its height is the new number of places times the 54-unit step.
             Check(Bits(now.Doll, was.Doll) && Bits(now.Plaque, was.Plaque) && Bits(now.MainHand, was.MainHand) && Bits(now.OffHand, was.OffHand)
-                  && Bits(now.Runes, was.Runes) && Bits(now.Stats, was.Stats),
-                $"{name}: figure, plaque, hands, runes and stats are where they were");
+                  && Bits(now.Runes.X, was.Runes.X) && Bits(now.Runes.Y, was.Runes.Y) && Bits(now.Runes.W, was.Runes.W) && Bits(now.Stats, was.Stats),
+                $"{name}: figure, plaque, hands, the rune column's place and stats are where they were");
+            Check(Bits(now.Runes.H, SlotMap.RuneRowSize * 54f) && SlotMap.RuneRowSize == 6,
+                $"{name}: the rune column holds six stones (it is {now.Runes.H} high, {SlotMap.RuneRowSize} x 54)");
             Check(Bits(now.SatchelLabelY, was.SatchelLabelY) && Bits(now.PouchLabelY, was.PouchLabelY), $"{name}: the labels are where they were");
 
             bool sameKeys = now.Sockets.Count == was.Sockets.Count && now.Sockets.Keys.All(was.Sockets.ContainsKey);
