@@ -468,7 +468,9 @@ namespace BarrkUI.Layout
             GUILayout.Space(small);
 
             bool named = !string.IsNullOrWhiteSpace(_presetName);
-            bool exists = named && LayoutPresets.Exists(_presetName);
+            // A demo's shown name ("Example: Modded Server") and its file name are the same preset (ShippedLayout.FileOf).
+            string file = ShippedLayout.FileOf(_presetName);
+            bool exists = named && LayoutPresets.Exists(file);
 
             // What was clicked is only noted while the row is open and acted on once it is closed: these touch the disk and the
             // whole layout, and a fault in them must not leave a GUILayout group open.
@@ -532,12 +534,12 @@ namespace BarrkUI.Layout
 
             if (doSave)
             {
-                Say(LayoutPresets.Save(_presetName, out string saved), saved);
+                Say(LayoutPresets.Save(file, out string saved), saved);
             }
 
             if (doLoad)
             {
-                Say(LayoutPresets.Load(_presetName, out string loaded), loaded);
+                Say(LayoutPresets.Load(file, out string loaded), loaded);
 
                 // The details pane's number boxes are holding the OUTGOING layout's values as text.
                 _fieldText.Clear();
@@ -545,7 +547,7 @@ namespace BarrkUI.Layout
 
             if (doDelete)
             {
-                Say(LayoutPresets.Delete(_presetName, out string deleted), deleted);
+                Say(LayoutPresets.Delete(file, out string deleted), deleted);
                 _presetIndex = -1;
             }
 
@@ -586,7 +588,7 @@ namespace BarrkUI.Layout
                 _presetIndex = (_presetIndex + direction + names.Count) % names.Count;
             }
 
-            _presetName = names[_presetIndex];
+            _presetName = ShippedLayout.ShownAs(names[_presetIndex]);
 
             // Cycling is a pointing gesture, not typing - hand the keyboard back so the next arrow press
             // is not swallowed by the text field the player never asked to be in.

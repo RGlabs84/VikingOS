@@ -32,3 +32,11 @@ are checked in `DESIGN-CHECK.tsv` (the `design-check` skill).
 ## 4. Traps
 
 1. A shout in a one-player world never reaches the server: `Chat.SendText` sends one packet per player. So the server's rewrite can only be shown with a second party (`run-mp.ps1`, phase N).
+
+## 5. The two demo layouts (0.13.0, the owner's picks of 2026-12-13)
+
+1. VikingOS carries two demo layouts in its DLL: "Example: Modded Server" (take 3 of the review page) and "Example: Split View" (take 1).
+2. **Example Layouts** is a local setting, off by default. While it is off, neither demo is written into the preset folder.
+3. Switched on, both are written into `config/VikingOS/presets/` at once, and the F10 preset row lists them under their names in the player's language. Nothing is applied until a player loads one.
+4. Loaded, each keeps the promises of its take: nothing overlaps, everything keeps a 16 px margin from the screen edge, stamina's bar bottom is level with health's and eitr's middle with stamina's (within 2 px).
+5. Point 4 holds at a second resolution as well as at 1920 x 1080.

@@ -1,15 +1,17 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using BepInEx.Bootstrap;
 using BepInEx.Configuration;
 using BarrkUI.Configuration;
 
 namespace BarrkUI.Layout
 {
-    // A complete screen VikingOS ships as a named preset: arranged in game, embedded in the DLL, and OFFERED - never
-    // imposed - through the main-menu prompt (UI.ShippedLayoutPrompt). Wonderland was the first; VALtima Online is the second,
-    // and each is an instance of this class rather than a copy of the first.
+    // A complete screen VikingOS ships as a named preset: arranged in game, embedded in the DLL, and either OFFERED - never
+    // imposed - through the main-menu prompt (UI.ShippedLayoutPrompt), or, for a DEMO, only written into the preset folder while
+    // the player has "Example Layouts" switched on, to be loaded from the F10 preset row. Wonderland is the first kind (its file is
+    // still to come). The two demos are the owner's picks of 2026-12-13 (review page "Example: Modded Server", takes 3 and 1; his
+    // answer "Both, as two demos"): take 3 ships as "Example: Modded Server", take 1 as "Example: Split View". VALtima Online's
+    // layout was removed with the rest of that mod's support (0.13.0); its config entries are no longer bound.
     //
     // ⚠️ DELIBERATELY NOT presets/Default.json. LayoutDefaults applies a preset named Default on its own authority whenever a
     // profile's generation is behind - and every profile upgrading from pre-0.9.4 IS behind, so shipping a Default.json would
@@ -20,9 +22,6 @@ namespace BarrkUI.Layout
     // manager, while the DLL always arrives whole. The logical name rides RootNamespace, so each resource name is spelled once.
     internal sealed class ShippedLayout
     {
-        // VALtimaOnline's BepInEx GUID (its Plugin.cs). VikingOS never references that assembly; it asks BepInEx whether the
-        // mod is loaded, so the two stay independent and either can be installed alone.
-        private const string ValtimaGuid = "wubarrk.valtimaonline";
         private const string Extension = ".json";
 
         // Wonderland first: when both are pending, a player is asked about it first.
@@ -35,24 +34,67 @@ namespace BarrkUI.Layout
             tryKey: "vos_layout_try_wonderland",
             applicable: () => true,
             offered: () => ConfigManager.wonderlandOffered,
-            extracted: () => ConfigManager.wonderlandExtracted);
+            extracted: () => ConfigManager.wonderlandExtracted,
+            displayKey: null);
 
-        // Offered only to a profile that has the VALtimaOnline mod loaded. Trying it saves under its own name, so it never
-        // overwrites the "Previous" preset that a Wonderland try left behind.
-        public static readonly ShippedLayout ValtimaOnline = new ShippedLayout(
-            // The file name is the one the in-game save gives the preset, so a player copies that file in unchanged.
-            // MSBuild keeps the space in the manifest name, which the lookup relies on.
-            presetName: "VALtima Online",
-            resourceName: "BarrkUI.Presets.VALtima Online.json",
+        // THE DEMOS: never asked about (offered is null, so never Pending); written into presets/ only while "Example Layouts" is on.
+        // A file name cannot hold a colon, so the file says "Example - Modded Server" and the F10 preset row shows the name in the
+        // player's language ("Example: Modded Server"); typing either name in the row means the same file (FileOf).
+        // MSBuild keeps the spaces in the manifest name, which the lookup relies on.
+        public static readonly ShippedLayout ExampleModdedServer = new ShippedLayout(
+            presetName: "Example - Modded Server",
+            resourceName: "BarrkUI.Presets.Example - Modded Server.json",
             revision: 1,
-            savedAs: "Before VALtima Online",
-            questionKey: "vos_layout_ask_valtima",
-            tryKey: "vos_layout_try_valtima",
-            applicable: () => Chainloader.PluginInfos.ContainsKey(ValtimaGuid),
-            offered: () => ConfigManager.valtimaOnlineOffered,
-            extracted: () => ConfigManager.valtimaOnlineExtracted);
+            savedAs: null,
+            questionKey: null,
+            tryKey: null,
+            applicable: () => ConfigManager.exampleLayouts != null && ConfigManager.exampleLayouts.Value,
+            offered: () => null,
+            extracted: () => ConfigManager.exampleModdedServerExtracted,
+            displayKey: "vos_layout_demo_modded_server");
 
-        public static readonly ShippedLayout[] All = { Wonderland, ValtimaOnline };
+        public static readonly ShippedLayout ExampleSplitView = new ShippedLayout(
+            presetName: "Example - Split View",
+            resourceName: "BarrkUI.Presets.Example - Split View.json",
+            revision: 1,
+            savedAs: null,
+            questionKey: null,
+            tryKey: null,
+            applicable: () => ConfigManager.exampleLayouts != null && ConfigManager.exampleLayouts.Value,
+            offered: () => null,
+            extracted: () => ConfigManager.exampleSplitViewExtracted,
+            displayKey: "vos_layout_demo_split_view");
+
+        public static readonly ShippedLayout[] All = { Wonderland, ExampleModdedServer, ExampleSplitView };
+
+        // The name the F10 preset row shows for a preset file: a demo's name in the player's language, any other name as it is.
+        public static string ShownAs(string fileName)
+        {
+            foreach (ShippedLayout l in All)
+                if (l._displayKey != null && string.Equals(l.PresetName, fileName, StringComparison.OrdinalIgnoreCase)) return VosText.L(l._displayKey);
+            return fileName;
+        }
+
+        // The preset file a name typed or shown in the row means: a demo's shown name (in the player's language or in English) is
+        // its file; any other name is itself.
+        public static string FileOf(string typed)
+        {
+            if (string.IsNullOrWhiteSpace(typed)) return typed;
+            string t = typed.Trim();
+            foreach (ShippedLayout l in All)
+            {
+                if (l._displayKey == null) continue;
+                if (string.Equals(t, VosText.L(l._displayKey), StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(t, VosText.En(l._displayKey), StringComparison.OrdinalIgnoreCase)) return l.PresetName;
+            }
+            return typed;
+        }
+
+        // "Example Layouts" switched on in game: the demos are written now, not at the next main menu.
+        public static void ExtractDemos()
+        {
+            foreach (ShippedLayout l in All) if (l._displayKey != null) l.EnsureExtracted();
+        }
 
         // Layouts tried before this profile's first world. They wait for that world, and are not counted as answered until they
         // are in place. A player who quits first is asked again next time, which is the honest outcome.
@@ -63,12 +105,14 @@ namespace BarrkUI.Layout
         private readonly Func<bool> _applicable;
         private readonly Func<ConfigEntry<int>> _offered;
         private readonly Func<ConfigEntry<int>> _extracted;
+        private readonly string _displayKey;
         private bool? _available;
         private bool _extractGaveUp;
 
         private ShippedLayout(string presetName, string resourceName, int revision, string savedAs, string questionKey,
-            string tryKey, Func<bool> applicable, Func<ConfigEntry<int>> offered, Func<ConfigEntry<int>> extracted)
+            string tryKey, Func<bool> applicable, Func<ConfigEntry<int>> offered, Func<ConfigEntry<int>> extracted, string displayKey)
         {
+            _displayKey = displayKey;
             PresetName = presetName;
             _resourceName = resourceName;
             Revision = revision;

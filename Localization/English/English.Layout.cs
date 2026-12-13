@@ -129,8 +129,8 @@ namespace BarrkUI
             // ---- the layouts VikingOS ships, and the main-menu prompt that offers them (Layout/ShippedLayout.cs, UI/ShippedLayoutPrompt.cs) ----
             { "vos_layout_ask_wonderland", "Keep your current layout, or try Wubarrk's Wonderland default layout?" },
             { "vos_layout_try_wonderland", "Try Wonderland" },
-            { "vos_layout_ask_valtima", "Keep your current layout, or try the VALtima Online layout?" },
-            { "vos_layout_try_valtima", "Try VALtima Online" },
+            { "vos_layout_demo_modded_server", "Example: Modded Server" },
+            { "vos_layout_demo_split_view", "Example: Split View" },
             { "vos_layout_try_deferred", "The $1 layout will be put in place when you enter your next world, once VikingOS has measured your screen. Your screen is saved as the \"$2\" preset at that point." },
             { "vos_layout_try_missing", "The $1 layout is not in your presets folder, so nothing was changed." },
             { "vos_layout_try_failed", "That did not work, and nothing was changed: $1" },

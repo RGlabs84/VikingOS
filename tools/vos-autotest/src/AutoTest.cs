@@ -183,6 +183,7 @@ namespace VOSAutoTest
             ("O", "personal chat colours: Say, Shout, Whisper, Guild, Group", PhaseO),
             ("QA", "the quest mod's API hosted by VikingOS: the journal rune, the pinned quests in the widget, a preset, the claim", PhaseQA),
             ("E", "the example layout's three takes for the review page, each saved as a preset", PhaseE),
+            ("ED", "the two shipped demo layouts: written only when switched on, loaded from their files, lined up, nothing overlapping", PhaseED),
             ("I", "the inventory opened and closed twenty times, every frame timed, VikingOS's share of the worst", PhaseI),
             ("L", "9L: every word in ten languages, the override folder, the English fallback, screenshots", PhaseL),
         };

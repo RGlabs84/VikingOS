@@ -101,6 +101,8 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 
 **Saved screens** are complete screens, not patches — panels, widgets, metal colour, text sizes — so two presets always give two results, and your current layout is copied aside before every load. They are ordinary files in `config/VikingOS/presets/`.
 
+**Two example screens ship with VikingOS**, off until you switch on {{key Example Layouts}}: then *Example: Modded Server* (the bars and status effects by the minimap on the right) and *Example: Split View* (the bars on the left, the status effects under the minimap) appear in the preset row. Switching it on changes nothing on screen; loading one does, like any preset.
+
 > ⚠️ Moving another mod's interface can make that mod snap back, redraw in the wrong place or stop answering clicks. That is two things arranging one object, not a bug in either. Right-click puts it back; deleting your layout file undoes everything.
 
 </details>
@@ -380,7 +382,7 @@ All safe to leave alone. **Configuration Manager** (`F1`) in game, or `BepInEx/c
 | **4 – Text Sizes** | {{key Text Scale}} · {{key All Text Size}} · {{key Window Title Size}} · {{key Sub-Title Size}} · {{key Small Label Size}} · {{key Button Text Size}} · {{key List Row Size}} · {{key Footer Size}} · {{key Input Field Size}} |
 | **5 – Chat** | {{key Embedded Emoji Library}} · {{key Chat Transcript}} · {{key Chat Button Bar}} · {{key Chat Text Size}} · {{key Emote Size}} · {{key Zoom Emotes On Hover}} · {{key Complete Typed Emoji}} · {{key GIF Search API Key}} · {{key Show Shared GIFs}} · {{key Auto-Show Shared GIFs}} |
 | **6 – HUD Widgets** | {{key Clock}} · {{key Weight Meter}} · {{key Compass}} · {{key Compass Map Pins}} · {{key Compass Players}} · {{key Compass Pin Names}} · {{key Compass Pin Range}} · {{key Compass Pin Limit}} · {{key Compass Pin Size}} · {{key Quest Tracker}} · {{key Quest Tracker Opacity}} |
-| **7 – Layout** | {{key Edit Mode Key}} · {{key Element Depth}} · {{key Scale And Rotate In Place}} · {{key Re-Flow Grids On Resize}} · {{key Snap While Dragging}} · {{key Snap Distance}} · {{key Grab Whole Sections}} · {{key Keep Text Upright When Rotated}} |
+| **7 – Layout** | {{key Edit Mode Key}} · {{key Element Depth}} · {{key Scale And Rotate In Place}} · {{key Re-Flow Grids On Resize}} · {{key Snap While Dragging}} · {{key Example Layouts}} · {{key Snap Distance}} · {{key Grab Whole Sections}} · {{key Keep Text Upright When Rotated}} |
 | **8 – Window Positions** | set by dragging; {{key Default Arrangement Applied}} = 0 lays the default screen out again; {{key Clock And Compass Corner Applied}} remembers the one-time move of the clock and compass to the bottom right corner |
 | **9 – Compatibility** | {{key Disable KG Chat}} |
 | **10 – Hall of Arms** | {{key Slots}} · {{key Wishbone and Demister Slots}} · {{key Arrow Slots}} · `Quick Slot 1/2/3 Key` · {{key Show Panel}} · {{key Arrangement}} · {{key Preview Arrangement Applied}} · {{key Look}} · {{key Panel Scale}} · {{key Drag Glow}} · {{key Empty Slot Outlines}} · {{key Dress On Drop}} · {{key Hall of Arms Key}} |

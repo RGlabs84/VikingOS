@@ -20,7 +20,7 @@
 #
 # Exit: 0 PASS, 1 FAIL, 2 setup error (nothing run), 3 not safe to start, 4 NOT ASSESSED (did not finish, or checks skipped).
 # -QuestDll <path>: the quest mod's DLL as its own chain passed it (copied into plugins\QuestMod, never built against), for phase QA.
-param([int]$Timeout = 1500, [switch]$Keep, [switch]$Dry, [switch]$Baseline, [string]$Only = "", [string]$QuestDll = "")
+param([int]$Timeout = 1500, [switch]$Keep, [switch]$Dry, [switch]$Baseline, [string]$Only = "", [string]$QuestDll = "", [int]$Width = 1920, [int]$Height = 1080)
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\..\stop-game.ps1"
 
@@ -51,6 +51,8 @@ function Check($id, $what, [bool]$ok, $why = "") {
 # ---- preflight (nothing changes before these pass) ------------------------------------------------------------------------------------------------
 foreach ($f in @($BepZip, $Json, "$SteamClient\valheim.exe", $DriverDll, $ModDll)) { if (-not (Test-Path $f)) { Write-Output "missing $f"; exit 2 } }
 if ($QuestDll -and -not (Test-Path $QuestDll)) { Write-Output "missing $QuestDll (-QuestDll)"; exit 2 }
+# The window is 1920 x 1080 (Autotester Standard v2.2); -Width/-Height give another, for a check at a second resolution (the demo layouts).
+if ($Width -lt 1280 -or $Width -gt 3840 -or $Height -lt 720 -or $Height -gt 2160) { Write-Output "-Width $Width -Height $Height is outside 1280x720 to 3840x2160"; exit 2 }
 $newer = @(Get-ChildItem $Mod -Include *.cs -Recurse -File | Where-Object { $_.FullName -notmatch '\\(bin|obj|tools|HexiumDist|compat-against|HELPER)\\' } | Where-Object { $_.LastWriteTime -gt (Get-Item $ModDll).LastWriteTime })
 if ($newer.Count -gt 0) { Write-Output "the mod source is newer than $ModDll ($($newer[0].Name)): rebuild first"; exit 2 }
 $newerDrv = @(Get-ChildItem "$Here\src" -Filter *.cs -File | Where-Object { $_.LastWriteTime -gt (Get-Item $DriverDll).LastWriteTime })
@@ -139,9 +141,9 @@ try {
     if ($Baseline) { $env:VOS_HITCH_BASELINE = "1" }
     if ($Only) { $env:VOS_ONLY = $Only; Log "ONLY phases $Only (a short run: the other phases are not run, and the verdict is NOT ASSESSED for them)" }
     $cliArgs = @("--doorstop-enabled", "true", "--doorstop-target-assembly", "`"$ClientGame\BepInEx\core\BepInEx.Preloader.dll`"",
-        "-screen-fullscreen", "0", "-screen-width", "1920", "-screen-height", "1080", "-logFile", "`"$Run\Player.log`"")
+        "-screen-fullscreen", "0", "-screen-width", "$Width", "-screen-height", "$Height", "-logFile", "`"$Run\Player.log`"")
     $client = Start-Process "$ClientGame\valheim.exe" -ArgumentList $cliArgs -WorkingDirectory $ClientGame -PassThru
-    Log "started the client (pid $($client.Id)); waiting for $Run\done.txt (up to $($Timeout + 180) s)"
+    Log "started the client (pid $($client.Id), $Width x $Height); waiting for $Run\done.txt (up to $($Timeout + 180) s)"
     $t0 = Get-Date
     $doneAt = $null
     # THE WATCHDOG (2026-12-13, after run 20261213-090713-baseline held the machine 28 minutes with no driver running): the driver must

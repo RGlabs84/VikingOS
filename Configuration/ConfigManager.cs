@@ -259,8 +259,9 @@ namespace BarrkUI.Configuration
         // Layout/ShippedLayout.cs and UI/ShippedLayoutPrompt.cs.
         public static ConfigEntry<int> wonderlandOffered;
         public static ConfigEntry<int> wonderlandExtracted;
-        public static ConfigEntry<int> valtimaOnlineOffered;
-        public static ConfigEntry<int> valtimaOnlineExtracted;
+        public static ConfigEntry<bool> exampleLayouts;
+        public static ConfigEntry<int> exampleModdedServerExtracted;
+        public static ConfigEntry<int> exampleSplitViewExtracted;
 
         // Layout edit mode.
         public static ConfigEntry<KeyboardShortcut> layoutEditorKey;
@@ -581,11 +582,14 @@ namespace BarrkUI.Configuration
             wonderlandExtracted = BindLocal(config, "8 - Window Positions", "Wonderland Layout Extracted", 0,
                 "Bookkeeping. Which revision of the shipped Wonderland layout has been copied into config/VikingOS/presets/. Set it back to 0 to restore the shipped file on the next visit to the main menu - the way back if you deleted or overwrote it.");
 
-            valtimaOnlineOffered = BindLocal(config, "8 - Window Positions", "VALtima Online Layout Offered", 0,
-                "Bookkeeping. Which revision of the VALtima Online layout this profile has been asked about at the main menu. Only asked while the VALtimaOnline mod is installed. Set it back to 0 to be asked again the next time the menu loads.");
+            // The VALtima Online layout's two entries ("VALtima Online Layout Offered" / "... Extracted") are no longer bound (0.13.0):
+            // that mod's support was removed. BepInEx keeps their old lines in the file untouched; nothing reads them.
 
-            valtimaOnlineExtracted = BindLocal(config, "8 - Window Positions", "VALtima Online Layout Extracted", 0,
-                "Bookkeeping. Which revision of the VALtima Online layout has been copied into config/VikingOS/presets/, which happens only while the VALtimaOnline mod is installed. Set it back to 0 to restore the shipped file on the next visit to the main menu - the way back if you deleted or overwrote it.");
+            exampleModdedServerExtracted = BindLocal(config, "8 - Window Positions", "Example Modded Server Layout Extracted", 0,
+                "Bookkeeping. Which revision of the \"Example: Modded Server\" demo layout has been copied into config/VikingOS/presets/ (only while Example Layouts is on). Set it back to 0 to have the shipped file written again - the way back if you deleted or overwrote it.");
+
+            exampleSplitViewExtracted = BindLocal(config, "8 - Window Positions", "Example Split View Layout Extracted", 0,
+                "Bookkeeping. Which revision of the \"Example: Split View\" demo layout has been copied into config/VikingOS/presets/ (only while Example Layouts is on). Set it back to 0 to have the shipped file written again - the way back if you deleted or overwrote it.");
 
             layoutMenuX = BindLocal(config, "8 - Window Positions", "Layout Menu X",
                 Legacy("10 - Window Positions", "Layout Menu X", 24f),
@@ -598,6 +602,12 @@ namespace BarrkUI.Configuration
                 "Whether the VikingOS menu is expanded or rolled up to its title pill. Click the arrow button at the bottom of the menu to change it.");
 
             // ---- 7 - Layout ----------------------------------------------------------------------------
+
+            // The owner's two picks of 2026-12-13, shipped as demos: off unless a player switches them on; then they appear in the F10
+            // preset row and load like any preset. Nothing is applied by switching this on.
+            exampleLayouts = BindLocal(config, "7 - Layout", "Example Layouts", false,
+                "Adds two example screens to the F10 preset row: \"Example: Modded Server\" (the bars and status effects by the minimap on the right) and \"Example: Split View\" (the bars on the left, the status effects under the minimap). Switching this on only lists them; a layout changes when you load one. Loading one also sets the theme colours and text sizes it was saved with.");
+            exampleLayouts.SettingChanged += (_, __) => { if (exampleLayouts.Value) Layout.ShippedLayout.ExtractDemos(); };
 
             layoutEditorKey = BindLocal(config, "7 - Layout", "Edit Mode Key",
                 Legacy("11 - Layout", "Edit Mode Key", new KeyboardShortcut(KeyCode.F10)),
