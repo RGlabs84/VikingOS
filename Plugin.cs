@@ -92,13 +92,6 @@ namespace BarrkUI
 
             typeof(UI.PanelTheme),
 
-            // Holds the pause menu off for the frame a quest window closes on Esc. Does nothing unless VikingOS is drawing the quest windows.
-            typeof(Quests.QuestWindows.MenuShowPatch),
-
-            // The UO-art minimap picture: a postfix on Minimap.UpdateMap that swaps the map material's texture. Client-only,
-            // like the rest of this list, and it does nothing unless the UO Art Skin is on.
-            typeof(Skin.MinimapSkin),
-
             // Hall of Arms: the slot rows after the bag, and the hooks that keep anything from landing in them by accident. Each patch
             // passes straight through unless the engine governs the inventory (off with AzuEPI installed).
             typeof(HallOfArms.ArmsPatches),
@@ -231,14 +224,6 @@ namespace BarrkUI
             ChatOverhaul.ChatOverhaulWindow.PumpInputClaim();
             Trading.TradeWindow.PumpInputClaim();
 
-            // VALtimaOnline's quest dialog and journal, when this is a world that runs it. Tick settles the claim on the quest UI, reads what the
-            // facade says and handles the journal key; the input claim is derived from what it left open, and raised here for the reason the
-            // two above are.
-            Quests.QuestWindows.Tick();
-
-            // Moongate pins discovery and registration for both map and minimap
-            Skin.MoongatePins.Tick();
-
             // Hall of Arms: keeps every gear cell worn and every worn item in its cell (cheap unless the inventory changed).
             HallOfArms.ArmsEngine.Tick();
             HallOfArms.QuickSlots.Tick();
@@ -275,10 +260,6 @@ namespace BarrkUI
             Layout.LayoutEngine.LateUpdate();
             FrameProfiler.Lap(FrameProfiler.Section.LayoutEngine, ref prof);
 
-            // AFTER the engine: the box it has settled on is the box the paperdoll skin fits to.
-            Skin.PaperdollSkin.LateUpdate();
-            FrameProfiler.Lap(FrameProfiler.Section.PaperdollSkin, ref prof);
-
             // Hall of Arms: puts the slot cells into their sockets and keeps the panel current (only with the Hall of Arms engine on).
             HallOfArms.HallOfArmsPanel.LateUpdate();
             FrameProfiler.Lap(FrameProfiler.Section.HallOfArmsPanel, ref prof);
@@ -294,10 +275,6 @@ namespace BarrkUI
 
             long prof = FrameProfiler.Mark();
 
-            // The VALtima mode signal, read before anything draws so the look is right this frame. Cheap once it is found.
-            Skin.ValtimaMode.Poll();
-            FrameProfiler.Lap(FrameProfiler.Section.OtherGui, ref prof);
-
             // The ornate frame around the inventory screen draws first so every interactive window -
             // chat panel, pickers, tooltips - sits above it.
             UI.PanelFrame.Draw();
@@ -312,7 +289,7 @@ namespace BarrkUI
             FrameProfiler.Lap(FrameProfiler.Section.QuickBarGui, ref prof);
 
             // The small minimap interactive layer: zoom buttons and direct dragging without F10
-            Skin.MinimapSkin.OnGUI();
+            Skin.MinimapControls.OnGUI();
             FrameProfiler.Lap(FrameProfiler.Section.MinimapSkin, ref prof);
 
             if (ChatOverhaul.ChatFeatures.Enabled) ChatOverhaul.ChatOverhaulWindow.Draw();
@@ -324,10 +301,6 @@ namespace BarrkUI
             // is neither a chat feature nor drawn inside the chat window.
             Trading.TradeWindow.Draw();
             FrameProfiler.Lap(FrameProfiler.Section.TradeWindow, ref prof);
-
-            // The VALtima quest dialog and journal: modal, so after the windows that are not.
-            Quests.QuestWindows.Draw();
-            FrameProfiler.Lap(FrameProfiler.Section.QuestWindows, ref prof);
 
             // Last, so the edit overlay and its legend draw on top of VikingOS's own windows as well as the
             // game's - the whole point of it is to sit above everything it can move.

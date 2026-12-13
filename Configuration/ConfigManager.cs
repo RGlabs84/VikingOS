@@ -100,10 +100,6 @@ namespace BarrkUI.Configuration
         // is the one config entry whose TYPE comes from it. Nothing outside the assembly reads it.
         internal static ConfigEntry<FrameStyle> frameStyle;
 
-        // The UO-art skin: parts of the interface drawn with pictures cut from the player's own Ultima Online client
-        // (see Skin/UoArtSkin.cs). Auto by default, which is on in VALtima mode. The art is VALtimaOnline's: with none, Valheim's
-        // own look stays.
-        internal static ConfigEntry<Skin.UoArtSkinMode> uoArtSkin;
 
         // Hall of Arms: VikingOS's own equipment slots (HallOfArms/). Auto = on unless AzuExtendedPlayerInventory is installed.
         internal static ConfigEntry<HallOfArms.ArmsEngineMode> hallOfArmsEngine;
@@ -205,14 +201,6 @@ namespace BarrkUI.Configuration
         // not change what chat DOES, it decides which chat implementation your own client draws.
         public static ConfigEntry<bool> killKgChat;
 
-        // Whether VikingOS draws VALtimaOnline's quest dialog, journal and tracker instead of VALtima's own plain windows. LOCAL: it is
-        // which windows YOUR client draws, and the quests themselves are the VALtima server's. See Quests/QuestWindows.cs.
-        public static ConfigEntry<bool> questWindows;
-
-        // VikingOS's own key for the journal. VALtimaOnline's key (L) still works as well: while VikingOS holds the quest UI, VALtima reports
-        // that key to it, and VikingOS opens the journal on either.
-        public static ConfigEntry<KeyboardShortcut> questJournalKey;
-
         // ---- 6 - HUD Widgets ---------------------------------------------------------------------------
         //
         // Positions are stored as FRACTIONS of the screen so they hold through a resolution change - our own
@@ -230,8 +218,8 @@ namespace BarrkUI.Configuration
         public static ConfigEntry<float> hudWeightScale;
         public static ConfigEntry<float> hudCompassScale;
 
-        // The quest tracker is a fourth widget, drawn from the same machinery (anchors, snapping, the grip), but its content belongs to the
-        // quest windows - it shows the quest VALtimaOnline says is tracked, and only in a world that runs that mod. See Quests/QuestTracker.cs.
+        // The quest tracker is a fourth widget, drawn from the same machinery (anchors, snapping, the grip), its content from the quest mod
+        // when that mod is installed (UI/HudWidgets.cs, the hosted widget). Its five settings keep their 0.12 keys (the owner, 2026-12-13).
         public static ConfigEntry<bool> hudQuestTracker;
         public static ConfigEntry<float> hudQuestTrackerX;
         public static ConfigEntry<float> hudQuestTrackerY;
@@ -258,12 +246,6 @@ namespace BarrkUI.Configuration
         public static ConfigEntry<float> tradeWindowX;
         public static ConfigEntry<float> tradeWindowY;
 
-        // The quest dialog and the journal. Fractions of the screen, the CENTRE of the window, so each holds through a resolution change and
-        // opens in the same place however its size moves with the text scale.
-        public static ConfigEntry<float> questDialogX;
-        public static ConfigEntry<float> questDialogY;
-        public static ConfigEntry<float> questJournalX;
-        public static ConfigEntry<float> questJournalY;
 
         // Bookkeeping, not a preference: which generation of the shipped default arrangement this profile
         // has already had applied. Deliberately NOT in PresetEntries - a preset describes a screen, and
@@ -328,9 +310,6 @@ namespace BarrkUI.Configuration
             frameStyle = BindLocal(config, "2 - Theme", "Frame Style", FrameStyle.Gilt,
                 "Which carving the ornate frames are cut from. GILT is the original: a polished double rail with acanthus corners and a palmette crest. RUNIC is a broad chiselled band with square shoulders, a cut bind-rune at each corner and drilled pits along the edges - the most austere of the four. SERPENT braids two strands down every rail and resolves them into a beast head biting each corner. IRONBOUND is a heavy riveted strap with a bracket at each corner and a shield boss at the crest. All four are drawn at the same size, so switching moves nothing - and all four take their metal from the colours below, so a silver serpent or a black iron rune band is a second setting away.");
 
-            uoArtSkin = BindLocal(config, "2 - Theme", "UO Art Skin Mode", Skin.UoArtSkinMode.Auto,
-                "Chooses when the Ultima Online art is drawn. Auto draws it in VALtima mode, which is while you are in a world that runs the VALtimaOnline mod (a single-player world counts, because its host runs the mod), and draws nothing otherwise. On draws it always, and Off never does. The art is the inventory panels, the small minimap's frame, and on the VALtima world the minimap picture. The VALtimaOnline mod writes the art into BepInEx/config/VALtimaOnline/uo-art/ once it has made it. The panels take the place of the Gold Theme's frames, so they need Gold Theme and Theme Inventory Panels on; the minimap needs nothing else. With no art there this does nothing.");
-
             // ---- 3 - Theme Colours ---------------------------------------------------------------------
 
             uiGoldColour = BindLocal(config, "3 - Theme Colours", "Metal Colour",
@@ -376,9 +355,6 @@ namespace BarrkUI.Configuration
             uiGoldColour.SettingChanged += (_, __) => UI.PanelTheme.OnColourChanged();
             uiPanelColour.SettingChanged += (_, __) => UI.PanelTheme.OnColourChanged();
             uiPanelOpacity.SettingChanged += (_, __) => UI.PanelTheme.OnColourChanged();
-
-            // Clears the art cache first, so a regenerated folder is read again, then re-skins the open panels.
-            uoArtSkin.SettingChanged += (_, __) => { Skin.UoArtSkin.Reset(); UI.PanelTheme.OnToggled(); };
 
             // ---- 4 - Text Sizes ------------------------------------------------------------------------
 
@@ -514,7 +490,7 @@ namespace BarrkUI.Configuration
                 "A compass across the top of the screen: a sliding tape of the horizon centred on where you are looking, with the eight cardinal points and a bearing in degrees. North is lit, because north is the one you look for. It reads the CAMERA rather than your body, so it turns with the view rather than lagging behind it, and its bearings match the map's. Drag it anywhere while the cursor is free, and drag the corner grip to resize. Hides with the HUD (Ctrl+F3).");
 
             hudQuestTracker = BindLocal(config, "6 - HUD Widgets", "Quest Tracker", true,
-                "The quests you have pinned to the screen: each one's name, its objectives with how far along they are, and a line when it is ready to hand in, on a see-through panel. Pin a quest by ticking it in the journal (the journal key, J by default). Part of the VALtima quest windows, so it shows only in a world that runs the VALtimaOnline mod and only while VALtima Quest Windows (9 - Compatibility) is on. Drag it anywhere while the cursor is free (the journal open, the inventory open, edit mode), and drag the corner grip to resize. Hides with the HUD (Ctrl+F3).");
+                "The quests you have pinned to the screen, on a see-through panel. They come from the quest mod (QuestyMcTreasureface) when it is installed: with it, VikingOS hosts its pinned quests here; without it, nothing is shown. Drag it anywhere while the cursor is free (the inventory open, edit mode), and drag the corner grip to resize. Hides with the HUD (Ctrl+F3).");
 
             hudQuestTrackerOpacity = BindLocalRanged(config, "6 - HUD Widgets", "Quest Tracker Opacity", 0.45f,
                 "How solid the panel behind the pinned quests is. 0 draws no panel at all, only the shadowed text, like the clock and the compass; 1 is as solid as a window. The text itself is always fully opaque.", 0f, 1f);
@@ -592,14 +568,6 @@ namespace BarrkUI.Configuration
                 Legacy("10 - Window Positions", "Trade Window Y", 180f),
                 "Where the trade window opens. Drag it by any empty part to move it - this just remembers where you left it.");
 
-            questDialogX = BindLocal(config, "8 - Window Positions", "Quest Dialog X", 0.5f,
-                "Where the middle of a quest giver's dialog opens, as a fraction of screen width. Drag the window by any empty part to move it - this just remembers where you left it.");
-            questDialogY = BindLocal(config, "8 - Window Positions", "Quest Dialog Y", 0.46f,
-                "Where the middle of a quest giver's dialog opens, as a fraction of screen height.");
-            questJournalX = BindLocal(config, "8 - Window Positions", "Quest Journal X", 0.5f,
-                "Where the middle of the quest journal opens, as a fraction of screen width. Drag the window by any empty part to move it - this just remembers where you left it.");
-            questJournalY = BindLocal(config, "8 - Window Positions", "Quest Journal Y", 0.46f,
-                "Where the middle of the quest journal opens, as a fraction of screen height.");
 
             layoutDefaultsGeneration = BindLocal(config, "8 - Window Positions", "Default Arrangement Applied", 0,
                 "Bookkeeping. Which generation of VikingOS's shipped default arrangement this profile has already had. Set it back to 0 to have the default screen applied again on the next frame - which is also what the layout menu's \"Default arrangement\" button does. If a preset called \"Default\" exists it is used in preference to the built-in one, so saving your own screen under that name makes it the default.");
@@ -675,12 +643,6 @@ namespace BarrkUI.Configuration
                 Legacy("4 - Compatibility", "Disable KG Chat", true),
                 "KG Chat (bundled inside KG Marketplace & Server NPCs) replaces Valheim's chat outright - it DESTROYS the vanilla Chat component, deactivates the vanilla input field and unregisters vanilla's ChatMessage RPC, then installs its own. VikingOS cannot skin, extend or coexist with what is no longer there. While this is on, VikingOS stops that swap from ever happening; the rest of KG Marketplace - the marketplace, NPCs, quests, everything else - is untouched and works normally. NOTE: if you run the server, the tidier fix is KG's own switch - set EnableKGChat=false in the server's MarketPlace.cfg (it defaults to true and is server-side only, so it cannot be set from a client). This setting is for when you are NOT the admin. Turn it OFF to keep KG Chat and give up VikingOS's chat features.");
 
-            questWindows = BindLocal(config, "9 - Compatibility", "VALtima Quest Windows", true,
-                "VALtimaOnline has quest windows of its own - a giver's dialog, a journal, a small tracker - plain ones, there so the quests work with no other mod. With this on, VikingOS draws them instead, in the same gilt frame as every other VikingOS window, and VALtima's plain ones stay hidden: the dialog opens when you speak to a giver, the journal opens and closes on VALtimaOnline's own journal key, and the tracker is the Quest Tracker widget (6 - HUD Widgets). VALtima still decides everything - what you may take, what a quest asks, what it pays - VikingOS only draws it and sends your clicks back. It does nothing outside a world that runs VALtimaOnline, nor with a VALtimaOnline too old to offer it; VALtima's own windows serve then. Turn it OFF to have VALtima's plain windows back. Applies live.");
-
-            questJournalKey = BindLocal(config, "9 - Compatibility", "Quest Journal Key", new KeyboardShortcut(KeyCode.J),
-                "Opens and closes the quest journal while VikingOS is drawing the VALtima quest windows. In the journal, tick a quest to pin it to the screen. VALtimaOnline's own journal key (L unless it has been changed) opens it too, so nobody who learned that one is left without. Applies live.");
-
             // ---- 10 - Hall of Arms ----------------------------------------------------------------------
 
             hallOfArmsEngine = BindLocal(config, "10 - Hall of Arms", "Slots", HallOfArms.ArmsEngineMode.Auto,
@@ -709,7 +671,7 @@ namespace BarrkUI.Configuration
             // Compact was the default in 0.11.4 (owner, 2026-12-06: "needs a way better extended inventory layout", "it seems to always
             // show UO"). A profile that already has this setting written keeps its value: BepInEx only uses the default for a new file.
             hallOfArmsArrangement = BindLocal(config, "10 - Hall of Arms", "Arrangement", HallOfArms.ArmsPreset.Preview,
-                "Where the slots sit. Preview: the Compact panel with your live figure beside the slots, as wide as the space before the crafting panel allows (where there is no room for it, the panel is Compact). Compact: no figure, only the slots, as cells the size of the bag's own in a slim panel hung on the bag's edge, with the rune stones in a small row beneath and the pages opening beside it (Panel Scale does not apply). UoBody: in two columns either side of your figure, the way Ultima Online's paperdoll does it. Strip: in a column of wells on the right of the figure. Grid: in three columns to the left of the figure. Each arrangement keeps its own socket moves from the layout editor (F10), and the Compact panel keeps its own place apart from the figure panel's.");
+                "Where the slots sit. Preview: the Compact panel with your live figure beside the slots, as wide as the space before the crafting panel allows (where there is no room for it, the panel is Compact). Compact: no figure, only the slots, as cells the size of the bag's own in a slim panel hung on the bag's edge, with the rune stones in a small row beneath and the pages opening beside it (Panel Scale does not apply). UoBody: in two columns either side of your figure, the way Ultima Online's paperdoll does it. (Strip, a column of wells beside the figure, was removed in 0.13.0 and is read as UO Body.) Grid: in three columns to the left of the figure. Each arrangement keeps its own socket moves from the layout editor (F10), and the Compact panel keeps its own place apart from the figure panel's.");
             // 0.12.0 (owner, 2026-12-11): every profile moves to the Preview arrangement ONCE, also one that had saved another. The mark
             // below is written in the same step, so a player who changes it back is never moved again.
             ConfigEntry<bool> previewApplied = BindLocal(config, "10 - Hall of Arms", "Preview Arrangement Applied", false,
@@ -720,9 +682,9 @@ namespace BarrkUI.Configuration
                 previewApplied.Value = true;
             }
             hallOfArmsLook = BindLocal(config, "10 - Hall of Arms", "Look", HallOfArms.HallLook.Auto,
-                "Norse: carved oak, iron bands, runes. Leather: the VALtima leather and brass (only where VALtima's art is installed). Auto: Leather in VALtima, Norse everywhere else.");
+                "The Hall of Arms panel's look: carved oak, iron bands, runes. (Leather, the other look until 0.13.0, drew art that came with another mod and was removed; every value draws the oak.)");
             hallOfArmsScale = BindLocalRanged(config, "10 - Hall of Arms", "Panel Scale", 0.85f,
-                "The figure panel's size (UoBody, Strip, Grid). The Compact arrangement is always drawn at the bag's own cell size. The layout editor (F10) can move and scale either further, and remembers that per resolution.", 0.4f, 1.6f);
+                "The figure panel's size (UoBody, Grid). The Compact arrangement is always drawn at the bag's own cell size. The layout editor (F10) can move and scale either further, and remembers that per resolution.", 0.4f, 1.6f);
             hallOfArmsGlow = BindLocal(config, "10 - Hall of Arms", "Drag Glow", true,
                 "While you carry an item, the sockets that take it glow and the rest dim.");
             hallOfArmsOutlines = BindLocal(config, "10 - Hall of Arms", "Empty Slot Outlines", true,
@@ -850,14 +812,13 @@ namespace BarrkUI.Configuration
                 hudClockX, hudClockY, hudWeightX, hudWeightY, hudCompassX, hudCompassY,
                 hudClockScale, hudWeightScale, hudCompassScale,
                 hudQuestTracker, hudQuestTrackerX, hudQuestTrackerY, hudQuestTrackerScale, hudQuestTrackerOpacity,
-                questDialogX, questDialogY, questJournalX, questJournalY,
                 hudCompassPins, hudCompassPlayers, hudCompassPinLabel,
                 hudCompassPinRange, hudCompassPinLimit, hudCompassPinSize,
                 shareBoxX, shareBoxY,
                 layoutMenuX, layoutMenuY,
                 tradeWindowX, tradeWindowY,
 
-                frameStyle, uoArtSkin,
+                frameStyle,
                 uiGoldColour, uiDeriveTones, uiMetalShadow, uiMetalHighlight,
                 uiPanelColour, uiPanelOpacity, uiTextColour, uiMutedTextColour,
 

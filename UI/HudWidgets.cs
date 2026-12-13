@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using BarrkUI.Quests;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using SharedUI;
@@ -674,157 +673,37 @@ namespace BarrkUI.UI
         // Metrics that hold text ride the widget scale as well as the theme's, for the same reason.
         private static float Px(float v, float scale) => Mathf.Round(GiltFrameTheme.S(v) * scale);
 
-        // ---- the pinned quests -----------------------------------------------------------------------
-        //
-        // The quests the player ticked in the journal, standing on the screen on a see-through panel. What is shown is Quests/QuestTracker's
-        // to decide (which quests, how many lines, what the status says); this only measures and paints it. Like its siblings it measures
-        // itself from the text it holds, so no combination of UI scale, font delta and widget scale can clip a line, and a long label is
-        // cut with dots rather than allowed to widen the box without limit.
-        //
-        // It is drawn only while VikingOS is drawing the quest windows (QuestWindows.PinnedBlocks is empty otherwise), so with VALtima's own
-        // plain tracker in charge there is never a second one. The one exception is arranging the screen: with the layout editor up and
-        // nothing pinned, a stand-in is drawn, because a widget with nothing to show cannot be grabbed and put somewhere.
-        //
-        // The stand-in's two lines are words, built once per language: a language change builds them again.
-        private static List<TrackerBlock> _previewBlocks;
-        private static string _previewLanguage;
+        // ---- the hosted widget (the pinned quests, when the quest mod is installed) ------------------------------------------------
 
-        private static List<TrackerBlock> PreviewBlocks
-        {
-            get
-            {
-                if (_previewBlocks == null || _previewLanguage != VosText.Language)
-                {
-                    _previewBlocks = MakePreview();
-                    _previewLanguage = VosText.Language;
-                }
-                return _previewBlocks;
-            }
-        }
-
-        private static List<TrackerBlock> MakePreview()
-        {
-            var block = new TrackerBlock { Title = VosText.L("vos_hud_preview_title") };
-            block.Objectives.Add(new QuestObjective { Id = "tick", Kind = "talk", Label = VosText.L("vos_hud_preview_objective"), Have = 0, Need = 1 });
-            return new List<TrackerBlock> { block };
-        }
-
-        private static GUIStyle _qHead, _qLine, _qDone, _qCount, _qStatus, _qReady, _qSource;
-        private static float _qScale = float.NaN;
-        private static readonly Color DoneGreen = new Color(0.53f, 0.82f, 0.47f, 1f);
-
-        private static void EnsureQuestStyles(float scale)
-        {
-            if (_qHead != null && ReferenceEquals(_qSource, GiltFrameTheme.Header) && Mathf.Approximately(_qScale, scale)) return;
-
-            _qSource = GiltFrameTheme.Header;
-            _qScale = scale;
-
-            // A quest's words are somebody else's text, and the theme's styles obey rich-text markup: every one of these turns it off.
-            _qHead = Scaled(GiltFrameTheme.Header, scale);
-            _qLine = Scaled(GiltFrameTheme.Key, scale);
-            _qDone = Scaled(GiltFrameTheme.Key, scale);
-            _qCount = Scaled(GiltFrameTheme.Key, scale);
-            _qStatus = Scaled(GiltFrameTheme.Key, scale);
-            _qReady = Scaled(GiltFrameTheme.Key, scale);
-
-            foreach (GUIStyle s in new[] { _qHead, _qLine, _qDone, _qCount, _qStatus, _qReady }) s.richText = false;
-
-            _qLine.normal.textColor = GiltFrameTheme.Parchment;
-            _qDone.normal.textColor = DoneGreen;
-            _qCount.alignment = TextAnchor.MiddleRight;
-            _qStatus.fontStyle = FontStyle.Italic;
-            _qReady.normal.textColor = GiltFrameTheme.GoldBright;
-            _qReady.fontStyle = FontStyle.Bold;
-        }
-
-        private static string QuestLabel(QuestObjective o) => o.Label.Length > 0 ? o.Label : o.Id;
-
-        private static float TextWidth(GUIStyle style, string text) => Mathf.Ceil(style.CalcSize(new GUIContent(text)).x);
-
-        // The longest start of `text` that, with dots after it, fits `maxWidth`.
-        private static string Fit(string text, GUIStyle style, float maxWidth)
-        {
-            if (string.IsNullOrEmpty(text) || TextWidth(style, text) <= maxWidth) return text ?? "";
-
-            int lo = 0, hi = text.Length;
-            while (lo < hi)
-            {
-                int mid = (lo + hi + 1) / 2;
-                if (TextWidth(style, text.Substring(0, mid) + "...") <= maxWidth) lo = mid;
-                else hi = mid - 1;
-            }
-            return lo <= 0 ? "..." : text.Substring(0, lo).TrimEnd() + "...";
-        }
+        // Widget 4, "Quest Tracker" in the config, kept under its 0.12 keys (the owner's answer, 2026-12-13) so a player's place, size and
+        // opacity and the layout presets carry over. Since 0.13.0 VikingOS draws no quest content of its own: what stands in the widget
+        // comes from a PROVIDER, a measure and a draw call another component hands in (UI/WidgetHost.cs: the quest mod's QuestingQuestAPI
+        // through Quests/QuestApiReader.cs). With no provider, nothing is drawn. VikingOS keeps what is its own: the place, the drag, the
+        // corner resize, the snapping, the see-through panel at the player's opacity, and hiding with the HUD.
+        internal static Func<float, bool, Vector2> PinnedMeasure { get; set; }
+        internal static Action<float, float, float, float, float, bool> PinnedDraw { get; set; }
+        internal static Action<Exception> PinnedFault { get; set; }
 
         private static void DrawQuestTracker()
         {
-            List<TrackerBlock> blocks = QuestWindows.PinnedBlocks;
-            int overflow = QuestWindows.PinnedOverflow;
-            if (blocks.Count == 0)
-            {
-                if (!(QuestWindows.Active && Layout.LayoutEditor.Active)) return;
-                blocks = PreviewBlocks;
-                overflow = 0;
-            }
+            Func<float, bool, Vector2> measure = PinnedMeasure;
+            Action<float, float, float, float, float, bool> draw = PinnedDraw;
+            if (measure == null || draw == null) return;
 
-            string overflowText = overflow > 0 ? VosText.L("vos_hud_more_pinned", overflow) : "";
-
+            bool preview = Layout.LayoutEditor.Active;
             float scale = ScaleOf(QuestTrackerId, Configuration.ConfigManager.hudQuestTrackerScale);
-            EnsureQuestStyles(scale);
-
-            float pad = Px(7f, scale);
-            float gutter = Px(10f, scale);
-            float dot = Px(8f, scale);
-            float dotGap = Px(6f, scale);
-            float minContent = Px(150f, scale);
-            float maxContent = Px(320f, scale);
-            float blockGap = Px(8f, scale);
-            float rowH = TextHeight(_qLine) + Px(2f, scale);
-            float headH = TextHeight(_qHead) + Px(3f, scale);
-
-            // Pass one: how wide is the widest line, and how tall is it all.
-            float natural = minContent;
-            float height = 0f;
-            for (int b = 0; b < blocks.Count; b++)
-            {
-                TrackerBlock block = blocks[b];
-                natural = Mathf.Max(natural, TextWidth(_qHead, block.Title));
-                height += headH;
-
-                foreach (QuestObjective o in block.Objectives)
-                {
-                    natural = Mathf.Max(natural, dot + dotGap + TextWidth(_qLine, QuestLabel(o)) + gutter + TextWidth(_qCount, QuestText.Count(o)));
-                    height += rowH;
-                }
-
-                if (block.More > 0) height += rowH;
-                if (block.Status.Length > 0)
-                {
-                    natural = Mathf.Max(natural, TextWidth(_qStatus, block.Status));
-                    height += rowH;
-                }
-                if (b < blocks.Count - 1) height += blockGap;
-            }
-
-            if (overflowText.Length > 0)
-            {
-                natural = Mathf.Max(natural, TextWidth(_qStatus, overflowText));
-                height += blockGap + rowH;
-            }
-
-            float contentW = Mathf.Min(natural, maxContent);
-            float w = pad * 2f + contentW;
-            float h = pad * 2f + height;
+            Vector2 size;
+            try { size = measure(scale, preview); }
+            catch (Exception ex) { PinnedFault?.Invoke(ex); return; }
+            if (!(size.x > 0f) || !(size.y > 0f)) return;
 
             Rect r = WidgetRect(QuestTrackerId,
-                Configuration.ConfigManager.hudQuestTrackerX, Configuration.ConfigManager.hudQuestTrackerY, w, h);
+                Configuration.ConfigManager.hudQuestTrackerX, Configuration.ConfigManager.hudQuestTrackerY, size.x, size.y);
             HandleInput(QuestTrackerId, ref r,
                 Configuration.ConfigManager.hudQuestTrackerX, Configuration.ConfigManager.hudQuestTrackerY,
-                Configuration.ConfigManager.hudQuestTrackerScale, w / Mathf.Max(0.01f, scale));
+                Configuration.ConfigManager.hudQuestTrackerScale, size.x / Mathf.Max(0.01f, scale));
 
-            // The see-through panel: the player's own panel colour at the opacity they chose. Under the outline and the grip, which appear
-            // only while the cursor is free.
+            // The see-through panel: the player's own panel colour at the opacity they chose, under the content.
             float opacity = Mathf.Clamp01(Configuration.ConfigManager.hudQuestTrackerOpacity.Value);
             if (opacity > 0.01f)
             {
@@ -835,48 +714,14 @@ namespace BarrkUI.UI
 
             DrawShell(r, scale);
 
-            // Pass two: paint.
-            float x = r.x + pad;
-            float y = r.y + pad;
-
-            for (int b = 0; b < blocks.Count; b++)
+            // The provider's own drawing, its GUI state put back whatever it does.
+            Color color = GUI.color, content = GUI.contentColor, background = GUI.backgroundColor;
+            Matrix4x4 matrix = GUI.matrix;
+            try { draw(r.x, r.y, r.width, r.height, scale, preview); }
+            catch (Exception ex) { PinnedFault?.Invoke(ex); }
+            finally
             {
-                TrackerBlock block = blocks[b];
-
-                GiltFrameTheme.DrawShadowed(new Rect(x, y, contentW, headH), Fit(block.Title, _qHead, contentW), _qHead);
-                y += headH;
-
-                foreach (QuestObjective o in block.Objectives)
-                {
-                    string count = QuestText.Count(o);
-                    float countW = TextWidth(_qCount, count);
-                    float labelX = x + dot + dotGap;
-                    float labelW = Mathf.Max(Px(20f, scale), contentW - (dot + dotGap) - gutter - countW);
-
-                    GiltFrameTheme.DrawDot(new Rect(x + 1f, y + (rowH - dot) * 0.5f, dot, dot), o.Done ? DoneGreen : GiltFrameTheme.Metal(0.55f));
-                    GiltFrameTheme.DrawShadowed(new Rect(labelX, y, labelW, rowH), Fit(QuestLabel(o), _qLine, labelW), o.Done ? _qDone : _qLine);
-                    GiltFrameTheme.DrawShadowed(new Rect(x + contentW - countW, y, countW, rowH), count, _qCount);
-                    y += rowH;
-                }
-
-                if (block.More > 0)
-                {
-                    GiltFrameTheme.DrawShadowed(new Rect(x + dot + dotGap, y, contentW, rowH), VosText.L("vos_hud_more", block.More), _qStatus);
-                    y += rowH;
-                }
-
-                if (block.Status.Length > 0)
-                {
-                    GiltFrameTheme.DrawShadowed(new Rect(x, y, contentW, rowH), Fit(block.Status, block.Ready ? _qReady : _qStatus, contentW), block.Ready ? _qReady : _qStatus);
-                    y += rowH;
-                }
-
-                y += blockGap;
-            }
-
-            if (overflowText.Length > 0)
-            {
-                GiltFrameTheme.DrawShadowed(new Rect(x, y, contentW, rowH), overflowText, _qStatus);
+                GUI.color = color; GUI.contentColor = content; GUI.backgroundColor = background; GUI.matrix = matrix;
             }
         }
 
@@ -1038,7 +883,7 @@ namespace BarrkUI.UI
             switch (e.type)
             {
                 case EventType.MouseDown when e.button == 0 && _dragging == 0 && _resizing == 0 && Cursor.visible && r.Contains(e.mousePosition)
-                                              && !(id == QuestTrackerId && QuestWindows.PanelRect.Contains(e.mousePosition)):
+:
                 {
                     // The grip beats the body: it is drawn on top of it and is the smaller target.
                     if (scaleEntry != null && GripRect(r, ScaleOf(id, scaleEntry)).Contains(e.mousePosition))

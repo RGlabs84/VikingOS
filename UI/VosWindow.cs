@@ -180,7 +180,7 @@ namespace BarrkUI.UI
 
             // The same frame every VikingOS window wears (the gilt rails, or the VALtima trim where that skin is on).
             GiltFrameTheme.DrawPanelFill(win);
-            Skin.ValtimaTrim.DrawFrame(win);
+            GiltFrameTheme.DrawFrame(win);
             GiltFrameTheme.DrawShadowed(
                 new Rect(GiltFrameTheme.Band + 14f, GiltFrameTheme.Band + 8f, win.width - GiltFrameTheme.Band * 2f - 28f, GiltFrameTheme.TitleHeight - 20f),
                 _title ?? "", GiltFrameTheme.Title);

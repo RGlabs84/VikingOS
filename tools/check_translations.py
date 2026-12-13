@@ -70,10 +70,19 @@ prefixes = {k for k in literals if k.endswith("_")}
 used |= {k for k in literals if not k.endswith("_") and k not in stems}
 for key in sorted(used):
     need(key in english, f"code uses {key} but it has no English text")
+# KEPT ON PURPOSE, no code shows them: the owner's verdict q06 on the VALtima review page (2026-12-13, "keep"), when the quest windows
+# left VikingOS for the quest mod (QuestieMcTreasure / QuestyMcTreasureface). Named here so the pass is not silent: each is counted
+# and listed in the summary. Remove a prefix here when the owner says the words may go.
+KEPT_UNUSED_PREFIXES = {"vos_quest_": "owner's verdict q06, 2026-12-13: the quest words stay though VikingOS no longer shows them"}
 unused = sorted(k for k in set(english) - used
                 if not k.startswith("vos_wire_") and not any(k.startswith(p) for p in prefixes))
+kept = [k for k in unused if any(k.startswith(p) for p in KEPT_UNUSED_PREFIXES)]
 for key in unused:
+    if key in kept: continue
     need(False, f"{key} has English text but no code uses it")
+for p_, why in KEPT_UNUSED_PREFIXES.items():
+    n_ = sum(1 for k in kept if k.startswith(p_))
+    print(f"  KEPT, unused on purpose: {n_} key(s) under {p_} ({why})")
 
 for lang in LANGS:
     path = ROOT / "Translations" / lang / "vikingos.json"

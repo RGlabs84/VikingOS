@@ -394,7 +394,7 @@ namespace BarrkUI.ChatOverhaul
             _panelRect = panel;
 
             GiltFrameTheme.DrawPanelFill(panel);
-            Skin.ValtimaTrim.DrawFrame(panel);
+            GiltFrameTheme.DrawFrame(panel);
 
             Rect body = GiltFrameTheme.Body(panel);
 

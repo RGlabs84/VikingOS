@@ -27,8 +27,7 @@ namespace BarrkUI.HallOfArms
         private static bool _applied;
 
         private static bool Wanted =>
-            RunMode.HasUI && ArmsEngine.AzuEpiInstalled && !Skin.UoArtSkin.Enabled
-            && (Configuration.ConfigManager.hallOfArmsLook?.Value ?? HallLook.Auto) != HallLook.Leather
+            RunMode.HasUI && ArmsEngine.AzuEpiInstalled
             && (Configuration.ConfigManager.hallOfArmsPanel?.Value ?? true);
 
         public static void LateUpdate()

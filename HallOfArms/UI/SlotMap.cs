@@ -6,7 +6,7 @@ namespace BarrkUI.HallOfArms
     internal enum ArmsPreset
     {
         UoBody,   // UO's paperdoll: gear in two columns either side of the figure, hands below it
-        Strip,    // the VALtima frame's strip of wells on the right
+        Strip,    // removed in 0.13.0 with VALtimaOnline's look (the owner's verdict): kept so a saved config loads; laid out as UoBody
         Grid,     // three columns to the left of the figure, like an extended-inventory panel
         Compact,  // no figure at all: every slot as a bag-sized cell, four to a column, in a slim panel hung on the bag
         Preview   // Compact with the live figure in a plain frame at its right
@@ -90,7 +90,6 @@ namespace BarrkUI.HallOfArms
         {
             switch (preset)
             {
-                case ArmsPreset.Strip: return Strip(slots);
                 case ArmsPreset.Grid: return Grid(slots);
                 case ArmsPreset.Compact: return Compact(slots, pitch, cell, gutter);
                 case ArmsPreset.Preview: return WithFigure(Compact(slots, pitch, cell, gutter), figure);
@@ -126,29 +125,6 @@ namespace BarrkUI.HallOfArms
         // ---- Strip ---------------------------------------------------------------------------------------------------------------
 
         private static readonly string[] StripOrder = { "helm", "chest", "legs", "cape", "utility", "wishbone", "demister" };
-
-        private static Result Strip(IList<SlotIn> slots)
-        {
-            var r = Common(new Box(56f, 64f, 344f, 390f), new Box(150f, 468f, 172f, 62f), new Box(72f, 470f, 60f, 60f), new Box(340f, 470f, 60f, 60f));
-            var placed = new HashSet<string>(StringComparer.Ordinal);
-            int well = 0;
-            foreach (string key in StripOrder)
-            {
-                if (!Has(slots, key)) continue;
-                r.Sockets[key] = new Box(428f, 66f + well * 56f, 50f, 50f);
-                placed.Add(key);
-                well++;
-            }
-            if (Has(slots, "trinket") && !placed.Contains("trinket"))
-            {
-                r.Sockets["trinket"] = new Box(494f, 66f, 50f, 50f);
-                placed.Add("trinket");
-            }
-            Satchel(r, slots, placed, 548f);
-            return r;
-        }
-
-        // ---- Grid ----------------------------------------------------------------------------------------------------------------
 
         private static Result Grid(IList<SlotIn> slots)
         {

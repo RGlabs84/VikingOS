@@ -131,7 +131,7 @@ namespace BarrkUI.ChatOverhaul
             Rect panel = _rect;   // a pick closes the list (and zeroes _rect) before the footer below is drawn
 
             GiltFrameTheme.DrawPanelFill(panel);
-            Skin.ValtimaTrim.DrawFrame(panel);
+            GiltFrameTheme.DrawFrame(panel);
 
             float ix = panel.x + pad;
             float iy = panel.y + pad;

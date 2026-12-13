@@ -5,7 +5,7 @@ namespace BarrkUI
     internal static partial class VosEnglish
     {
         // The HUD widgets (UI/HudWidgets.cs: the clock, the weight meter, the compass, the pinned-quest stand-in), the compass's own pin
-        // words (UI/CompassPins.cs) and the one pin VikingOS names itself (Skin/MoongatePins.cs).
+        // words (UI/CompassPins.cs).
         // Not here, because they are data: the times, the numbers, the degrees, "EST" (a time zone's own abbreviation), the "-" shown
         // before a world has a clock, the "+" and "-" of the minimap's zoom buttons, and the name of any pin that has its own.
         internal static readonly Dictionary<string, string> Hud = new Dictionary<string, string>
@@ -41,14 +41,8 @@ namespace BarrkUI
             { "vos_hud_dist_m", "$1m" },
             { "vos_hud_dist_km", "$1km" },
 
-            // the map pin VikingOS puts on a moongate that has no name in its world's sites file
-            { "vos_hud_pin_moongate", "Moongate" },
 
             // the pinned-quest display (the quests themselves are the server's words and are shown as sent)
-            { "vos_hud_preview_title", "Pinned quests" },
-            { "vos_hud_preview_objective", "Tick a quest in the journal" },
-            { "vos_hud_more", "+$1 more" },
-            { "vos_hud_more_pinned", "+$1 more pinned" },
         };
     }
 }

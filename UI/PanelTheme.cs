@@ -285,18 +285,8 @@ namespace BarrkUI.UI
             Rect rect = image.rectTransform.rect;
             bool badge = Mathf.Min(rect.width, rect.height) < 120f;
 
-            // The UO-art skin draws the big panels when it is on and its picture is loaded. Badges keep the gilt ring,
-            // because the skin has no badge art yet. SpriteFor is null whenever the skin is off or the art is absent,
-            // so a player without the art sees exactly the gilt they always had.
-            // The open UO bag is the leather picture (container.panel). The backpack is a UO bag too, so every big panel takes it:
-            // the backpack and each container alike. The inventory's wood picture is the fallback while the leather one is absent.
-            bool container = IsUnderContainer(image);
-            Sprite skin = badge ? null
-                : Skin.UoArtSkin.SpriteFor(Skin.UoArtSkin.ContainerPanel)
-                  ?? Skin.UoArtSkin.SpriteFor(Skin.UoArtSkin.InventoryPanel);
-            // Only the main panel picture decides the gilt rails: a container picture alone must not strip the frames from the rest.
-            if (skin != null && !container) _skinSwapped = true;
-            image.sprite = badge ? BadgeSprite() : (skin ?? PanelSprite());
+            // (Until 0.13.0 the UO-art skin could draw the big panels here from VALtimaOnline's art; removed on the owner's verdict.)
+            image.sprite = badge ? BadgeSprite() : PanelSprite();
             image.material = null;      // drop litpanel - flat, unlit, per instruction
             image.color = Color.white;
             image.type = Image.Type.Sliced;
@@ -643,7 +633,6 @@ namespace BarrkUI.UI
         {
             if (image == null || image.sprite == null) return false;
             if (image.sprite == _panelSprite || image.sprite == _badgeSprite) return true;
-            if (Skin.UoArtSkin.IsOurs(image.sprite)) return true;
 
             string name = image.sprite.name;
             return name == "VikingOS_Panel" || name == "VikingOS_Badge";

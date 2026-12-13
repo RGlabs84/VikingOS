@@ -55,6 +55,9 @@ namespace BarrkUI.HallOfArms
             }
         }
 
+        // The journal's open/close, from whoever provides a journal (Quests/QuestApiReader.cs). Null: no journal here.
+        internal static System.Func<bool> JournalToggle { get; set; }
+
         public static void Run(RuneAction action)
         {
             try
@@ -65,7 +68,10 @@ namespace BarrkUI.HallOfArms
                         InventoryGui.instance?.OnOpenSkills();
                         break;
                     case RuneAction.Journal:
-                        if (!Quests.QuestWindows.ToggleJournalFromHall())
+                        // Since 0.13.0 the journal is another mod's (the quest mod, read through its public API): JournalToggle is
+                        // handed in by Quests/QuestApiReader.cs while that mod is present. None: the rune says so.
+                        System.Func<bool> toggle = JournalToggle;
+                        if (toggle == null || !toggle())
                             Player.m_localPlayer?.Message(MessageHud.MessageType.Center, VosText.L("vos_hall_msg_no_journal"));
                         break;
                     case RuneAction.Stats:

@@ -13,7 +13,9 @@ namespace BarrkUI.HallOfArms
 {
     internal enum HallLook
     {
-        Auto,     // the VALtima leather where VALtima's art is on, the Norse oak everywhere else
+        // Since 0.13.0 every value is drawn as Norse: the leather look was VALtimaOnline's UO art, removed on the owner's verdict.
+        // Auto and Leather are kept so a config file that names them still loads.
+        Auto,
         Norse,
         Leather
     }
@@ -1135,8 +1137,7 @@ namespace BarrkUI.HallOfArms
 
             string name = p.GetPlayerName();
             _name.text = name;
-            string title = Skin.ValtimaTitle.LocalTitle();
-            _subtitle.text = string.IsNullOrEmpty(title) ? "" : title;
+            _subtitle.text = "";   // a title under the name came from VALtimaOnline (removed in 0.13.0, the owner's verdict)
 
             if (_stats.gameObject.activeSelf)
             {
@@ -1562,10 +1563,9 @@ namespace BarrkUI.HallOfArms
 
         private static HallLook Look()
         {
-            HallLook setting = Configuration.ConfigManager.hallOfArmsLook?.Value ?? HallLook.Auto;
-            if (setting == HallLook.Auto) return Skin.UoArtSkin.Enabled && Skin.UoArtSkin.SpriteFor(Skin.UoArtSkin.ContainerPanel) != null ? HallLook.Leather : HallLook.Norse;
-            if (setting == HallLook.Leather && Skin.UoArtSkin.SpriteFor(Skin.UoArtSkin.ContainerPanel) == null) return HallLook.Norse;
-            return setting;
+            // The leather look drew VALtimaOnline's UO art, removed in 0.13.0 (the owner's verdict): every setting is the Norse oak now.
+            // Auto and Leather stay in the enum so a saved config that names them still loads (read as Norse).
+            return HallLook.Norse;
         }
 
         private static string ApplyLookKey() => Look().ToString();
@@ -1574,7 +1574,7 @@ namespace BarrkUI.HallOfArms
         {
             if (_bg == null) return;
             bool leather = Look() == HallLook.Leather;
-            _bg.sprite = leather ? Skin.UoArtSkin.SpriteFor(Skin.UoArtSkin.ContainerPanel) : _compact ? NorseArt.Slim() : NorseArt.Panel();
+            _bg.sprite = _compact ? NorseArt.Slim() : NorseArt.Panel();
             _bg.type = Image.Type.Sliced;
             _bg.color = Color.white;   // built as a clear click-catcher (no sprite yet): the frame needs its colour back
             foreach (Image k in _knots) k.enabled = !leather;

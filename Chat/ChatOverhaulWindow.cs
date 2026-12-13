@@ -605,10 +605,7 @@ namespace BarrkUI.ChatOverhaul
             if (gifs.width > 0f && gifs.Contains(mouse)) return true;
 
             Rect trade = Trading.TradeWindow.PanelRect;
-            if (trade.width > 0f && trade.Contains(mouse)) return true;
-
-            Rect quests = Quests.QuestWindows.PanelRect;
-            return quests.width > 0f && quests.Contains(mouse);
+            return trade.width > 0f && trade.Contains(mouse);
         }
 
         // ---- the docked strip -------------------------------------------------------------------------
@@ -812,7 +809,7 @@ namespace BarrkUI.ChatOverhaul
                 float pad = GiltFrameTheme.Band + 4f;
                 var frame = new Rect(union.x - pad, union.y - pad, union.width + pad * 2f, union.height + pad * 2f);
 
-                Skin.ValtimaTrim.DrawFrame(frame);
+                GiltFrameTheme.DrawFrame(frame);
                 _frameRect = frame;
 
                 // Grabbing the band ring (the frame minus the chat and the strip - which includes the gap
@@ -1542,7 +1539,7 @@ namespace BarrkUI.ChatOverhaul
             _invShareKnown = true;
 
             GiltFrameTheme.DrawPanelFill(place);
-            Skin.ValtimaTrim.DrawFrame(place);
+            GiltFrameTheme.DrawFrame(place);
 
             float x = place.x + inset;
             float y = place.y + inset;
@@ -1980,7 +1977,7 @@ namespace BarrkUI.ChatOverhaul
             // DrawWindow's pieces laid out by hand, because its title band is fixed-height: fill, frame,
             // the wrapped title, and the rule pushed down by the extra title lines.
             GiltFrameTheme.DrawPanelFill(tip);
-            Skin.ValtimaTrim.DrawFrame(tip);
+            GiltFrameTheme.DrawFrame(tip);
             GiltFrameTheme.DrawShadowed(new Rect(tip.x + cornerInset, tip.y + GiltFrameTheme.Band + 8f, titleWidth, titleH),
                 title, titleStyle);
             GiltFrameTheme.DrawRule(new Rect(tip.x + GiltFrameTheme.Band + GiltFrameTheme.Pad,

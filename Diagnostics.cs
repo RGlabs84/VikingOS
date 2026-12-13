@@ -163,7 +163,6 @@ namespace BarrkUI
                         args.Context.AddString($"  trade     : {Trading.TradeRpc.State}" +
                             (Trading.TradeRpc.Busy ? $" with {Trading.TradeRpc.PartnerName}" : string.Empty) +
                             $"   escrow held here: {Trading.TradeEscrow.Count}");
-                        args.Context.AddString($"  quests    : {Quests.QuestWindows.Describe()} (vikingos_questcheck for a full check)");
                     });
 
                 // Layout state is verbose enough to deserve its own command rather than another dozen lines
@@ -302,21 +301,6 @@ namespace BarrkUI
                         }
                     });
 
-                // The VALtima quest windows: is the facade found, what does it say, does the reader understand it. Reads only.
-                new Terminal.ConsoleCommand("vikingos_questcheck",
-                    "VikingOS:check the VALtima quest windows (facade found, journal and dialog readable, the reader's offline self-test)",
-                    delegate (Terminal.ConsoleEventArgs args)
-                    {
-                        try
-                        {
-                            Quests.QuestCheck.Run(line => args.Context.AddString(line));
-                        }
-                        catch (Exception ex)
-                        {
-                            args.Context.AddString("vikingos_questcheck failed: " + ex.Message);
-                            Log.LogError(ex.ToString());
-                        }
-                    });
 
                 new Terminal.ConsoleCommand("vikingos_whispertest",
                     "VikingOS: whisper yourself and check the whole path - sanitiser, reply target, privacy",

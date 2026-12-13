@@ -203,7 +203,9 @@ namespace SlotMapTest
                     $"{at}: nothing starts left of the gutter");
             }
 
-            foreach (ArmsPreset preset in new[] { ArmsPreset.UoBody, ArmsPreset.Strip, ArmsPreset.Grid })
+            // Strip was removed in 0.13.0: a saved "Strip" lays out exactly as UoBody.
+            Check(SameResult(SlotMap.Layout(ArmsPreset.Strip, slots), SlotMap.Layout(ArmsPreset.UoBody, slots)), $"{name}: Strip (removed) lays out as UoBody");
+            foreach (ArmsPreset preset in new[] { ArmsPreset.UoBody, ArmsPreset.Grid })
             {
                 Check(SameResult(SlotMap.Layout(preset, slots), SlotMap.Layout(preset, slots, pitch, cell, 47.5f)) && Bits(SlotMap.Layout(preset, slots, pitch, cell, 47.5f).Gutter, 0f),
                     $"{name}: {preset} ignores the gutter");
@@ -248,7 +250,7 @@ namespace SlotMapTest
         private static int Main()
         {
             int[] sizes = { 9, 12, 16, 22, 30 };
-            ArmsPreset[] figures = { ArmsPreset.UoBody, ArmsPreset.Strip, ArmsPreset.Grid };
+            ArmsPreset[] figures = { ArmsPreset.UoBody, ArmsPreset.Grid };   // Strip removed in 0.13.0 (checked above to lay out as UoBody)
             (float pitch, float cell)[] bags = { (SlotMap.BagPitch, SlotMap.BagCell), (64f, 58f), (80f, 72f), (70f, 70f), (72.5f, 66.25f) };
 
             foreach (int size in sizes)

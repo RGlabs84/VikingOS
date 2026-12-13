@@ -260,7 +260,7 @@ The pouch and the quiver are Hall of Arms bars, and they drag straight with the 
 | 🎛️ **Features without the look** | one switch ({{key Gold Theme}}) turns the painting off and keeps everything else |
 | 🪟 **Windows that agree** | the trade window, the F10 menu, the Hall of Arms on **P** and the chat with its pickers all work alike: drag by any empty part, they remember where you put them and stay on screen, the middle scrolls on a short screen (the wheel no longer zooms the camera while one is open), and a Close button or **Esc** closes one window per press |
 
-**Art update:** in a world running VALtimaOnline, the panels, the minimap, VikingOS's windows and the Hall of Arms can wear that world's leather-and-brass art. **Fatty** and **TortalPortal** share VikingOS's frame — give them the same metal colour and they read as one family.
+**Fatty** and **TortalPortal** share VikingOS's frame — give them the same metal colour and they read as one family.
 
 ---
 
@@ -281,7 +281,7 @@ The pouch and the quiver are Hall of Arms bars, and they drag straight with the 
 | **F10** | edit mode | `vikingos_debug` | what works, what does not, and why — paste it with a bug report |
 | **P** | Hall of Arms | `vikingos_layout` | your changes; `edit` / `reset` |
 | **Alt+Z / X / C** | pouch slots | `vikingos_slots_unpack` | empty the Hall of Arms into your bag |
-| **J** | quest journal (VALtimaOnline) | `vikingos_gifcheck` | test GIF search end to end |
+| | | `vikingos_gifcheck` | test GIF search end to end |
 | **Enter** | chat: `/gif` `/w` `/r` `/trade` | `vikingos_emotereload` | admins: new server emotes, no restart |
 
 <details>
@@ -347,7 +347,6 @@ Type `vikingos_slots_unpack` in the console (F5) — everything in the Hall of A
 | ⛔ **HUDCompass** | **Do not run both.** Keep it? Switch the VikingOS compass off ({{key Compass}}). |
 | **AzuExtendedPlayerInventory** | Choose one for your gear. With AzuEPI, Hall of Arms steps aside and dresses AzuEPI's panel; without it, your gear moves into Hall of Arms. |
 | **Jewelcrafting · Backpacks · BowsBeforeHoes** | Get Hall of Arms slots; each still equips its own items. |
-| **VALtimaOnline** | Its own quest screens and pinned quests (**J**) are drawn in VikingOS's frame. |
 | **Hygge · MarsarahTweaks** | No conflicts — what they move becomes VikingOS's baseline. |
 | **Fatty · TortalPortal** | Share the frame. |
 
@@ -376,14 +375,14 @@ All safe to leave alone. **Configuration Manager** (`F1`) in game, or `BepInEx/c
 
 | Section | Settings |
 |---|---|
-| **2 – Theme** | {{key Gold Theme}} · {{key Theme Inventory Panels}} · {{key Ornate Frames}} · {{key Frame Style}} · {{key UO Art Skin Mode}} |
+| **2 – Theme** | {{key Gold Theme}} · {{key Theme Inventory Panels}} · {{key Ornate Frames}} · {{key Frame Style}} |
 | **3 – Theme Colours** | {{key Metal Colour}} · {{key Derive Metal Tones}} · {{key Metal Shadow}} · {{key Metal Highlight}} · {{key Panel Colour}} · {{key Panel Opacity}} · {{key Text Colour}} · {{key Muted Text Colour}} |
 | **4 – Text Sizes** | {{key Text Scale}} · {{key All Text Size}} · {{key Window Title Size}} · {{key Sub-Title Size}} · {{key Small Label Size}} · {{key Button Text Size}} · {{key List Row Size}} · {{key Footer Size}} · {{key Input Field Size}} |
 | **5 – Chat** | {{key Embedded Emoji Library}} · {{key Chat Transcript}} · {{key Chat Button Bar}} · {{key Chat Text Size}} · {{key Emote Size}} · {{key Zoom Emotes On Hover}} · {{key Complete Typed Emoji}} · {{key GIF Search API Key}} · {{key Show Shared GIFs}} · {{key Auto-Show Shared GIFs}} |
 | **6 – HUD Widgets** | {{key Clock}} · {{key Weight Meter}} · {{key Compass}} · {{key Compass Map Pins}} · {{key Compass Players}} · {{key Compass Pin Names}} · {{key Compass Pin Range}} · {{key Compass Pin Limit}} · {{key Compass Pin Size}} · {{key Quest Tracker}} · {{key Quest Tracker Opacity}} |
 | **7 – Layout** | {{key Edit Mode Key}} · {{key Element Depth}} · {{key Scale And Rotate In Place}} · {{key Re-Flow Grids On Resize}} · {{key Snap While Dragging}} · {{key Snap Distance}} · {{key Grab Whole Sections}} · {{key Keep Text Upright When Rotated}} |
 | **8 – Window Positions** | set by dragging; {{key Default Arrangement Applied}} = 0 lays the default screen out again; {{key Clock And Compass Corner Applied}} remembers the one-time move of the clock and compass to the bottom right corner |
-| **9 – Compatibility** | {{key Disable KG Chat}} · {{key VALtima Quest Windows}} · {{key Quest Journal Key}} |
+| **9 – Compatibility** | {{key Disable KG Chat}} |
 | **10 – Hall of Arms** | {{key Slots}} · {{key Wishbone and Demister Slots}} · {{key Arrow Slots}} · `Quick Slot 1/2/3 Key` · {{key Show Panel}} · {{key Arrangement}} · {{key Preview Arrangement Applied}} · {{key Look}} · {{key Panel Scale}} · {{key Drag Glow}} · {{key Empty Slot Outlines}} · {{key Dress On Drop}} · {{key Hall of Arms Key}} |
 | **99 – Debug** | {{key Debug Logging}} · {{key Debug Overlay}} |
 

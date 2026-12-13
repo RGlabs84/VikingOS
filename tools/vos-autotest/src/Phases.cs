@@ -398,7 +398,7 @@ namespace VOSAutoTest
         IEnumerator PhaseG()
         {
             yield return OpenInventory();
-            foreach (ArmsPreset preset in new[] { ArmsPreset.UoBody, ArmsPreset.Strip, ArmsPreset.Grid })
+            foreach (ArmsPreset preset in new[] { ArmsPreset.UoBody, ArmsPreset.Grid })   // Strip removed in 0.13.0
             {
                 ConfigManager.hallOfArmsArrangement.Value = preset;
                 yield return Sec(3f);
