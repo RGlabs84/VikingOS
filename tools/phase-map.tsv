@@ -1,0 +1,62 @@
+# phase-map.tsv: which tests a changed file needs (2026-12-13, the owner's rule "Only what the fix touches").
+# Read by tools/phases-for-diff.py. One line per pattern (fnmatch, forward slashes, from the repo root); a file matches EVERY line
+# whose pattern fits it. Columns: pattern <TAB> client phases (comma list, "-" none) <TAB> server tests ("smoke", "mp", "-") <TAB> why.
+# A changed file that matches NO line means the FULL chain: the map may only err towards testing more.
+# The cheap offline steps (build, reference check, translations, SlotMap, offline checks) always run and are not listed here.
+pattern	client	server	why
+*.md	-	-	documents
+DESIGN-CHECK.tsv	-	-	the design check's own rows
+screenshots/*	-	-	pictures
+review/*	-	-	review pages (not in the repo)
+tools/phase-map.tsv	-	-	this map
+tools/phases-for-diff.py	-	-	this script
+tools/gate-run.ps1	-	-	the chain script (its next run is the test)
+Plugin.cs	FULL	smoke,mp	the plugin's entry points: everything
+SessionState.cs	FULL	smoke,mp	world entry and exit: everything
+RunMode.cs	FULL	smoke,mp	client or server: everything
+Diagnostics.cs	A	smoke	logging
+FrameProfiler.cs	I	-	the hitch measurement
+Configuration/*	FULL	smoke,mp	settings and ServerSync: everything
+Localization/*	L	smoke	words (the smoke counts the tokens)
+Translations/*	L	smoke	words
+Presets/*	ED	-	the two example layouts
+Api/VikingRunes.cs	HK	-	the rune hook
+Api/VikingWidgets.cs	HK,I,SH	-	the widget hook draws in HudWidgets
+Quests/*	QA,HK	-	the quest mod reader
+Skin/MinimapControls.cs	W,E	-	the minimap's zoom and drag
+Chat/HiddenShout.cs	Y,Y2	mp	the hidden shout
+Chat/ChatRelay.cs	Y,Y2,C	smoke,mp	routed chat
+Chat/ChatSenderGate.cs	Y2	smoke,mp	the server's sender check
+Chat/ServerLines.cs	Y	smoke	the outbox lines
+Chat/ChatColours.cs	O	-	personal chat colours
+Chat/ChatMessagePatch.cs	O,Y,C	-	chat lines and floating text
+Chat/ChannelLock.cs	O,U	-	the guild/group lock
+Chat/ChatOverhaulWindow.cs	C,U,UT,O	-	the chat box and its strip
+Chat/EmojiPicker.cs	U,UT	-	a picker
+Chat/GifPicker.cs	U,UT,Y2	-	a picker and GIF shares
+Chat/PlayerPicker.cs	U,UT	-	a picker
+Chat/MediaPopup.cs	U,UT	-	pickers' tips and popups
+Chat/Gif*	Y2	-	GIF shares
+Chat/Item*	Y2	-	item shares
+Chat/Emote*	C,U	-	emotes
+Chat/WhisperRpc.cs	O	mp	whispers
+Chat/*	C,U	-	the rest of the chat
+Trade/*	U	mp	trades (the two-player test, phase T)
+HallOfArms/UI/SlotMap.cs	G,H,V	-	the panel's layout (the SlotMap test runs offline too)
+HallOfArms/UI/HallOfArmsPanel.cs	S,H,D,G,K,P,X,V,I	-	the gear panel
+HallOfArms/UI/RuneActions.cs	P,QA,HK	-	the rune stones
+HallOfArms/*	S,H,D,R,G,K,P,X,Q,V,Z,B	-	Hall of Arms
+Layout/ShippedLayout.cs	ED	-	the example layouts
+Layout/LayoutMenu.cs	U,UT,ED,X	-	the F10 menu
+Layout/LayoutPresets.cs	ED,E,QA,HK	-	presets
+Layout/*	E,ED,X,B,U	-	the layout engine
+UI/HudWidgets.cs	I,SH,HK,QA,E	-	the HUD widgets
+UI/CompassPins.cs	SH	-	the compass
+UI/VosWindow.cs	U,UT	-	every VikingOS window
+UI/VosWindows.cs	U	-	the window registry
+UI/ShippedLayoutPrompt.cs	ED	-	the main-menu layout prompt
+UI/*	U	-	the rest of the UI
+tools/vos-autotest/*	-	-	the driver: the phases it changes are the ones named in the run that follows
+tools/slotmap-test/*	-	-	the offline SlotMap test (runs every time)
+tools/questapi-shape/*	-	-	the offline shape check (runs every time)
+tools/*	-	-	other rig scripts

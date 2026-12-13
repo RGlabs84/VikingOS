@@ -239,7 +239,14 @@ namespace VOSAutoTest
             }
             yield return InputBack("after the trade test the player has the input back");
 
-            // Rule 7 as amended on 2026-12-13: U13 and U14 (PhasesTips.cs).
+        }
+
+        // Rule 7 as amended on 2026-12-13: U13 and U14 (PhasesTips.cs), a phase of its own so it can run alone (-Only UT).
+        IEnumerator PhaseUT()
+        {
+            if (InventoryGui.IsVisible()) { Gui.Hide(); yield return Sec(1f); }
+            VosWindows.CloseAll();
+            yield return Sec(0.5f);
             yield return TipChecks();
             yield return InputBack("after the tooltip checks the player has the input back");
         }

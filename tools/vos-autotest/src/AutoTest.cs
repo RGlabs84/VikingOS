@@ -178,6 +178,7 @@ namespace VOSAutoTest
             ("Z", "a real bow shot takes its arrow from the arrow slots", PhaseZ),
             ("B", "the HUD bars: pouch and quiver, moved by a direct drag", PhaseB),
             ("U", "menus schema v2: the F10 menu, the Hall of Arms window and the chat pickers under the window rules", PhaseU),
+            ("UT", "menus schema rule 7 (amended): a tip shows on its control; a closed window's tip is not drawn by the next", PhaseUT),
             ("Y", "the hidden shout: no floating text, no map pin, the server's rule, the outbox line", PhaseY),
             ("Y2", "the hidden shout from the receiver's side, vanilla map code, item and GIF shares", PhaseY2),
             ("O", "personal chat colours: Say, Shout, Whisper, Guild, Group", PhaseO),
