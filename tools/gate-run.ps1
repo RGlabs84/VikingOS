@@ -74,6 +74,15 @@ function Step($n, $what, $cap, $label, [string[]]$cmd, [int[]]$ok = @(0)) {
 Set-Location $Mod
 Write-Output "[chain] VikingOS ${Version}: screen steps $(if ($WithScreen) { 'ON' } else { 'off' })"
 
+# 1a. Line endings (2026-12-13): a tracked text file whose working copy has other line endings than a checkout writes builds another
+#     DLL than the commit (the DLL embeds text files and carries the PDB id, which hashes the sources). Every tracked text file must
+#     read w/crlf (.gitattributes "* text=auto eol=crlf"); a file marked -text (the quest-API contract copy) is exempt. No gate job: git only.
+if ($Dry) { Write-Output "[plan] step 1a every tracked text file has the checkout's line endings (git ls-files --eol)" }
+else {
+    $drift = @(git -C $Mod ls-files --eol | Where-Object { $_ -notmatch 'attr/-text' -and $_ -match 'w/(lf|mixed)' } | ForEach-Object { ($_ -split "`t")[-1] })
+    Note "1a" "line endings match the checkout" $(if ($drift.Count -eq 0) { "PASS" } else { "FAIL" }) $(if ($drift.Count -eq 0) { "every tracked text file reads w/crlf" } else { "$($drift.Count) file(s) differ: " + ($drift -join ", ") + " (git rm --cached and checkout again, or rewrite with CRLF)" })
+    if ($drift.Count -gt 0) { Finish "step 1a line endings" }
+}
 Step 1 "build, Release" "4G" "vikingos-build" @("dotnet", "build", "BarrkUI.csproj", "-c", "Release", "-nologo", "-v", "q", "-warnaserror")
 Step 2 "reference check, client" "4G" "vikingos-refcheck" @("dotnet", "run", "--project", "$LT\refcheck", "-c", "Release", "--", $Dll, "--refs", $SteamCl, "--refs", $LT)
 Step 2 "reference check, dedicated server" "4G" "vikingos-refcheck" @("dotnet", "run", "--project", "$LT\refcheck", "-c", "Release", "--", $Dll, "--refs", $SteamSv, "--refs", $LT)

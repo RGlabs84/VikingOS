@@ -147,11 +147,15 @@ namespace VOSAutoTest
             chat.m_chatWindow.gameObject.SetActive(true);
         }
 
-        // Every pair of placed boxes apart, and every box on the screen with the margin.
-        static string LayoutProblems(Dictionary<string, Rect> boxes)
+        // Every pair of placed boxes apart, and every box on the screen with the margin. `hud` is the HUD's own scale against a
+        // 1080-high screen (1 there): the game scales the whole HUD with the screen, so the margin and the chat strip allowance are
+        // the 1080 ones scaled with it. Changed by the lead on 2026-12-13 after run 20261213-143800 FAILED the fixed-pixel margin at
+        // 1600x900 on a layout that was proportionally identical (every box 13 to 14 px from an edge = 16 x 900/1080).
+        static string LayoutProblems(Dictionary<string, Rect> boxes, float hud = 1f)
         {
             var bad = new List<string>();
-            var screen = new Rect(Margin - 1f, Margin - 1f, Screen.width - 2f * Margin + 2f, Screen.height - 2f * Margin + 2f);
+            float margin = Margin * hud, strip = StripRoom * hud;
+            var screen = new Rect(margin - 1f, margin - 1f, Screen.width - 2f * margin + 2f, Screen.height - 2f * margin + 2f);
             foreach (var kv in boxes)
             {
                 if (kv.Value.xMin < screen.xMin || kv.Value.yMin < screen.yMin || kv.Value.xMax > screen.xMax || kv.Value.yMax > screen.yMax) bad.Add(kv.Key + " off the margin " + G(kv.Value));
@@ -161,7 +165,7 @@ namespace VOSAutoTest
                 for (int j = i + 1; j < keys.Count; j++)
                 {
                     Rect a = boxes[keys[i]], b = boxes[keys[j]];
-                    if (keys[i] == "chat" || keys[j] == "chat") { a = keys[i] == "chat" ? new Rect(a.x, a.y, a.width, a.height + StripRoom) : a; b = keys[j] == "chat" ? new Rect(b.x, b.y, b.width, b.height + StripRoom) : b; }
+                    if (keys[i] == "chat" || keys[j] == "chat") { a = keys[i] == "chat" ? new Rect(a.x, a.y, a.width, a.height + strip) : a; b = keys[j] == "chat" ? new Rect(b.x, b.y, b.width, b.height + strip) : b; }
                     if (a.Overlaps(b)) bad.Add(keys[i] + " overlaps " + keys[j]);
                 }
             return bad.Count == 0 ? null : string.Join("; ", bad);

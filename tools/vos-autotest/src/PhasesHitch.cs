@@ -120,6 +120,14 @@ namespace VOSAutoTest
             Result("INFO", "VikingOS's own share of its worst frame (FrameProfiler)", VosShare());
             Result("INFO", "what VikingOS allocated during the cycles, by section (the collector's cause)", BarrkUI.FrameProfiler.AllocBreakdown);
 
+            double perShut = BarrkUI.FrameProfiler.ShutFrames > 0 ? (double)BarrkUI.FrameProfiler.ShutBytes / BarrkUI.FrameProfiler.ShutFrames : 0;
+            double perOpen = BarrkUI.FrameProfiler.OpenFrames > 0 ? (double)BarrkUI.FrameProfiler.OpenBytes / BarrkUI.FrameProfiler.OpenFrames : 0;
+            Result("INFO", "what VikingOS allocates per frame during the cycles, the inventory shut and open",
+                string.Format(IC, "shut {0:0} bytes a frame over {1} frames; open {2:0} bytes a frame over {3} frames; collections during the cycles {4} (gen-0) / {5} (gen-2). " +
+                    "Targets reported against, not tuned to: the baseline run's collections, and VikingOS's share of the first opening under 16 ms. " +
+                    "The rig's managed heap is small: how long one collection pauses on a large (heavily modded) heap is NOT ASSESSED here.",
+                    perShut, BarrkUI.FrameProfiler.ShutFrames, perOpen, BarrkUI.FrameProfiler.OpenFrames, gc0, gc2));
+
             try
             {
                 var rows = new List<string> { "frame\tms\tt\tevent\tgc0\tgc2\tunityframe" };

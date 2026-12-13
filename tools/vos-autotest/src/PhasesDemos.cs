@@ -87,10 +87,12 @@ namespace VOSAutoTest
 
                     var boxes = new Dictionary<string, Rect>();
                     foreach (var kv in t) if (RectOf(kv.Value, out Rect r)) boxes[kv.Key] = r;
-                    string problems = LayoutProblems(boxes);
+                    // The HUD's own scale: the minimap's drawn width against its 250 px on a 1080-high screen (phase E: 200 x 1.25).
+                    float hudScale = boxes.TryGetValue("minimap", out Rect mmBox) && mmBox.width > 1f ? mmBox.width / 250f : 1f;
+                    string problems = LayoutProblems(boxes, hudScale);
                     Result("INFO", $"{shown}: where each element stands (screen px, y up)", string.Join(", ", boxes.Select(kv => kv.Key + G(kv.Value))));
-                    Check(problems == null, $"{shown}: nothing overlaps and everything keeps the {Margin:0} px margin at {Screen.width} x {Screen.height}",
-                        problems ?? string.Join(", ", boxes.Select(kv => kv.Key + G(kv.Value))));
+                    Check(problems == null, $"{shown}: nothing overlaps and everything keeps the 16 px margin of a 1080-high screen, scaled with the HUD, at {Screen.width} x {Screen.height}",
+                        $"HUD scale {hudScale:0.000} (minimap {mmBox.width:0} px of 250), margin {Margin * hudScale:0.0} px, chat strip {StripRoom * hudScale:0.0} px; " + (problems ?? string.Join(", ", boxes.Select(kv => kv.Key + G(kv.Value)))));
 
                     Hud hud = Hud.instance;
                     float hb = BarY(hud.m_healthBarFast, 0f), sb = BarY(hud.m_staminaBar2Fast, 0f);
