@@ -1,0 +1,106 @@
+# gate-run.ps1 [-WithScreen] [-Baseline] [-Dry] : VikingOS's test chain, in the order of Order of Ops v1 (libs-Tools\ORDER-OF-OPS-v1.md).
+# Written 2026-12-13 for 0.13.0 from StackIT's tools\gate-run.ps1 (its Step function, hash line and verdict rule).
+#
+# ONE GATE JOB PER STEP (the rule; section 3 of the standard): the chain is started plainly, each step is its own heavy.ps1 call with
+# its own cap, the chain stops at the first step that does not pass, and the verdict is the worst step: FAIL over NOT ASSESSED over PASS.
+# A step the chain did not run is NOT ASSESSED, by name, never a pass.
+#
+#   powershell -NoProfile -ExecutionPolicy Bypass -File tools\gate-run.ps1                 steps 1 to 7: nobody needed
+#   powershell -NoProfile -ExecutionPolicy Bypass -File tools\gate-run.ps1 -WithScreen     adds steps 8 and 9 (the client autotest and the
+#                                                                                           two-player test): they TAKE THE SCREEN, only on the owner's go
+#   -Baseline   with -WithScreen: after step 9, the client again WITHOUT VikingOS (run-autotest.ps1 -Baseline), for the inventory hitch's
+#               baseline (phase I; reported as a measurement, its own verdict line)
+#   -Dry        prints the plan and runs nothing
+#
+# Steps (Order of Ops v1, section 2):
+#   1 build, Release (4G, -warnaserror)   2 reference check, client then server (4G)   3 offline: the translation checker, the SlotMap test (4G)
+#   4 stage the DLL and PDB (a copy)       5 build the driver (4G)                      6 server smoke (6G)
+#   7 joint test: not applicable (see below)
+#   8 client autotest (6G, screen)         9 two-player test (12G, screen)              10 pictures on a review page: a person (not run here)
+#   11 design check (not scripted yet: the design-check skill, by hand)                12 forge + zip + the DLL hash check (not scripted here)
+# After step 4 any rebuild starts the chain again from step 1.
+param([switch]$WithScreen, [switch]$Baseline, [switch]$Dry)
+$ErrorActionPreference = "Stop"
+$Mod = (Resolve-Path "$PSScriptRoot\..").Path
+$LT = (Resolve-Path "$Mod\..\libs-Tools").Path
+$Gate = "$env:USERPROFILE\valheim-testbed\heavy.ps1"
+$Dll = "$Mod\bin\Release\net48\VikingOS.dll"
+$Pdb = "$Mod\bin\Release\net48\VikingOS.pdb"
+$Ev = "$Mod\evidence\chain-" + (Get-Date -Format yyyyMMdd-HHmmss)
+$SteamCl = "C:\Program Files (x86)\Steam\steamapps\common\Valheim\valheim_Data\Managed"
+$SteamSv = "C:\Program Files (x86)\Steam\steamapps\common\Valheim dedicated server\valheim_server_Data\Managed"
+$PS = "powershell"; $PSArgs = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File")
+$Version = (Select-String "$Mod\Plugin.cs" -Pattern 'PluginVersion = "([^"]+)"').Matches[0].Groups[1].Value
+
+$script:ran = @(); $script:worst = "PASS"; $script:notRun = @()
+function Rank($v) { switch ($v) { "FAIL" { 3 } "NOT ASSESSED" { 2 } default { 1 } } }
+function Note($n, $what, $verdict, $detail) {
+    $script:ran += "step $n $what : $verdict $detail"
+    Write-Output ("[chain] step {0,-2} {1,-46} {2}  {3}" -f $n, $what, $verdict, $detail)
+    if ((Rank $verdict) -gt (Rank $script:worst)) { $script:worst = $verdict }
+}
+function Finish($why) {
+    # a step the chain never reached is NOT ASSESSED, so a clean run of fewer steps is not a PASS (Order of Ops v1, section 4, rule 4)
+    if ($script:worst -eq "PASS" -and $script:notRun.Count -gt 0) { $script:worst = "NOT ASSESSED" }
+    $total = 12
+    $hash = if (Test-Path $Dll) { (Get-FileHash $Dll).Hash } else { "no DLL" }
+    $line = "==== CHAIN: $($script:worst) at $why ($($script:ran.Count) step line(s) of $total steps; $($script:notRun.Count) NOT ASSESSED: $($script:notRun -join '; ')); VikingOS $Version DLL sha256 $hash"
+    Write-Output $line
+    New-Item -ItemType Directory -Force $Ev | Out-Null
+    ($script:ran + $line) | Set-Content "$Ev\chain.txt" -Encoding utf8
+    Write-Output "evidence: $Ev\chain.txt"
+    exit $(switch ($script:worst) { "PASS" { 0 } "FAIL" { 1 } default { 4 } })
+}
+# Run one step through the memory gate. $ok = the exit codes that are a PASS; 4 (the rigs' NOT ASSESSED) stops the chain too.
+function Step($n, $what, $cap, $label, [string[]]$cmd, [int[]]$ok = @(0)) {
+    if ($Dry) { Write-Output "[plan] step $n $what : heavy.ps1 $cap $label $($cmd -join ' ')"; return }
+    $out = & $PS @PSArgs $Gate $cap $label @cmd 2>&1 | Where-Object { $_ -notmatch 'heavy\.ps1: waiting' }
+    $code = $LASTEXITCODE
+    New-Item -ItemType Directory -Force $Ev | Out-Null
+    $out | Set-Content "$Ev\step-$n-$label.txt" -Encoding utf8
+    $tail = ($out | Where-Object { "$_".Trim() } | Select-Object -Last 3 | ForEach-Object { "$_".Trim() }) -join " | "
+    $verdict = if ($ok -contains $code) { "PASS" } elseif ($code -eq 4) { "NOT ASSESSED" } else { "FAIL" }
+    Note $n $what $verdict "(exit $code) $tail"
+    if ($verdict -ne "PASS") { Finish "step $n $what" }
+}
+
+Set-Location $Mod
+Write-Output "[chain] VikingOS ${Version}: screen steps $(if ($WithScreen) { 'ON' } else { 'off' })"
+
+Step 1 "build, Release" "4G" "vikingos-build" @("dotnet", "build", "BarrkUI.csproj", "-c", "Release", "-nologo", "-v", "q", "-warnaserror")
+Step 2 "reference check, client" "4G" "vikingos-refcheck" @("dotnet", "run", "--project", "$LT\refcheck", "-c", "Release", "--", $Dll, "--refs", $SteamCl, "--refs", $LT)
+Step 2 "reference check, dedicated server" "4G" "vikingos-refcheck" @("dotnet", "run", "--project", "$LT\refcheck", "-c", "Release", "--", $Dll, "--refs", $SteamSv, "--refs", $LT)
+Step 3 "offline: the translation checker" "4G" "vikingos-translations" @("python", "-I", "tools\check_translations.py")
+Step 3 "offline: the SlotMap test" "4G" "vikingos-slotmap-test" @("dotnet", "run", "--project", "tools\slotmap-test\SlotMapTest.csproj", "-c", "Release")
+
+# 4. stage: a copy, then the copy's hash must be the build's
+if ($Dry) { Write-Output "[plan] step 4 stage the DLL and PDB into HexiumDist\plugins and compare hashes (no gate job: a copy)" }
+else {
+    New-Item -ItemType Directory -Force "$Mod\HexiumDist\plugins" | Out-Null
+    Copy-Item $Dll, $Pdb "$Mod\HexiumDist\plugins\" -Force
+    $a = (Get-FileHash $Dll).Hash; $b = (Get-FileHash "$Mod\HexiumDist\plugins\VikingOS.dll").Hash
+    Note 4 "stage the DLL and PDB" $(if ($a -eq $b) { "PASS" } else { "FAIL" }) "DLL sha256 $a (staged $($b.Substring(0,12)))"
+    if ($a -ne $b) { Finish "step 4 stage" }
+}
+
+Step 5 "build the driver" "4G" "vikingos-driver-build" @("dotnet", "build", "tools\vos-autotest\VOSAutoTest.csproj", "-c", "Release", "-nologo", "-v", "q")
+Step 6 "server smoke" "6G" "vikingos-server" (@($PS) + $PSArgs + @("tools\server-smoke.ps1"))
+# 7. VikingOS colours the Guilds and Groups mods' chat lines (0.13.0), by reflection, client-side only: their receive calls run on the
+#    client, so the client autotest (step 8) loads both mods and checks the hooks. No server-side joint behaviour exists to test.
+if ($Dry) { Write-Output "[plan] step 7 joint test: not applicable (the Guilds/Groups colour hook is client-only; step 8 checks it)" }
+else { Note 7 "joint test" "PASS" "not applicable: the only other-mod contact (Guilds/Groups chat colours) is client-side and checked in step 8" }
+
+if ($WithScreen) {
+    Step 8 "client autotest (takes the screen)" "6G" "vikingos-client" (@($PS) + $PSArgs + @("tools\vos-autotest\run-autotest.ps1"))
+    Step 9 "two-player test (takes the screen)" "12G" "vikingos-mp" (@($PS) + $PSArgs + @("tools\vos-autotest\run-mp.ps1"))
+    if ($Baseline) { Step "8b" "client WITHOUT VikingOS: the hitch baseline (takes the screen)" "6G" "vikingos-baseline" (@($PS) + $PSArgs + @("tools\vos-autotest\run-autotest.ps1", "-Baseline")) }
+} else {
+    $script:notRun += "step 8 client autotest (needs -WithScreen and the owner's go)"
+    $script:notRun += "step 9 two-player test (needs -WithScreen and the owner's go)"
+}
+$script:notRun += "step 10 pictures approved on a review page (a person)"
+$script:notRun += "step 11 design check (the design-check skill, run by hand against this chain's evidence)"
+$script:notRun += "step 12 forge, zip and the hash check (fold-packages.py, after the owner's Approve)"
+
+if ($Dry) { exit 0 }
+Finish "the end"

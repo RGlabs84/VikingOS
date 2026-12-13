@@ -1,5 +1,21 @@
 # Changelog — VikingOS
 
+## [0.13.0] — unreleased
+
+### ✨ Added
+- **Shout without a map pin.** A new *Hide Pin* button beside *Shout* on the chat bar (or **Hide My Position When Shouting** in the config). While it is on, your shouts still reach everyone's chat, but no Shout pin appears on their map and no floating text marks where you stand. That holds for players without VikingOS too, because the hiding happens in the shout you send. It hides what a shout gives away. If you share your position on the map, that still shows you.
+- **The server decides whether shouts may be hidden:** **Allow Hidden Shouts** (server-owned, on by default). Turn it off and the button greys out for everyone, and the server puts the real position back on every shout that passes through it. That includes shouts from a player whose game ignores the setting.
+- **Your own chat colours, one per channel:** **Say Colour**, **Shout Colour**, **Whisper Colour**, **Guild Colour** and **Group Colour** in the config. They are shown on your screen only, in the chat log and in the floating text above a speaker. Guild and Group work with **Guilds** and **Groups** installed, and recolour those mods' lines. Each starts unset (fully transparent), which keeps today's colours, so nothing changes until you pick one. *Whisper Colour* also covers VikingOS's private `/w` messages.
+
+### 🐛 Fixed
+- **Server messages no longer pin the middle of the world.** A line a server broadcast through `outbox.txt` used to drop a Shout pin at the world centre on every map. It now carries no position.
+
+### 🔧 Changed
+- With VikingOS's debug logging on, any frame where VikingOS's own work takes more than 8 ms is now written to the log, with what took the time. This is to find the hitch when the inventory opens and closes; on its own it fixes nothing.
+
+### ⚠️ Versions
+- A 0.12.0 client cannot join a 0.13.0 server. Update the server and its players together.
+
 ## [0.12.0] — 2026-12-11
 
 ### ✨ Added
