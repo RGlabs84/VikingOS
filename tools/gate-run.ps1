@@ -1,4 +1,4 @@
-# gate-run.ps1 [-WithScreen] [-Baseline] [-Dry] : VikingOS's test chain, in the order of Order of Ops v1 (libs-Tools\ORDER-OF-OPS-v1.md).
+# gate-run.ps1 [-WithScreen] [-Baseline] [-Dry] [-QuestDll <path>] : VikingOS's test chain, in the order of Order of Ops v1 (libs-Tools\ORDER-OF-OPS-v1.md).
 # Written 2026-12-13 for 0.13.0 from StackIT's tools\gate-run.ps1 (its Step function, hash line and verdict rule).
 #
 # ONE GATE JOB PER STEP (the rule; section 3 of the standard): the chain is started plainly, each step is its own heavy.ps1 call with
@@ -11,15 +11,16 @@
 #   -Baseline   with -WithScreen: after step 9, the client again WITHOUT VikingOS (run-autotest.ps1 -Baseline), for the inventory hitch's
 #               baseline (phase I; reported as a measurement, its own verdict line)
 #   -Dry        prints the plan and runs nothing
+#   -QuestDll   the quest mod's PACKED QuestMod.dll (from its own chain): step 7 checks its API against the frozen contract
 #
 # Steps (Order of Ops v1, section 2):
 #   1 build, Release (4G, -warnaserror)   2 reference check, client then server (4G)   3 offline: the translation checker, the SlotMap test (4G)
 #   4 stage the DLL and PDB (a copy)       5 build the driver (4G)                      6 server smoke (6G)
-#   7 joint test: not applicable (see below)
+#   7 joint test: the quest mod's API shape (-QuestDll; see below)
 #   8 client autotest (6G, screen)         9 two-player test (12G, screen)              10 pictures on a review page: a person (not run here)
 #   11 design check (not scripted yet: the design-check skill, by hand)                12 forge + zip + the DLL hash check (not scripted here)
 # After step 4 any rebuild starts the chain again from step 1.
-param([switch]$WithScreen, [switch]$Baseline, [switch]$Dry)
+param([switch]$WithScreen, [switch]$Baseline, [switch]$Dry, [string]$QuestDll)
 $ErrorActionPreference = "Stop"
 $Mod = (Resolve-Path "$PSScriptRoot\..").Path
 $LT = (Resolve-Path "$Mod\..\libs-Tools").Path
@@ -91,10 +92,17 @@ else {
 
 Step 5 "build the driver" "4G" "vikingos-driver-build" @("dotnet", "build", "tools\vos-autotest\VOSAutoTest.csproj", "-c", "Release", "-nologo", "-v", "q")
 Step 6 "server smoke" "6G" "vikingos-server" (@($PS) + $PSArgs + @("tools\server-smoke.ps1"))
-# 7. VikingOS colours the Guilds and Groups mods' chat lines (0.13.0), by reflection, client-side only: their receive calls run on the
-#    client, so the client autotest (step 8) loads both mods and checks the hooks. No server-side joint behaviour exists to test.
-if ($Dry) { Write-Output "[plan] step 7 joint test: not applicable (the Guilds/Groups colour hook is client-only; step 8 checks it)" }
-else { Note 7 "joint test" "PASS" "not applicable: the only other-mod contact (Guilds/Groups chat colours) is client-side and checked in step 8" }
+# 7. Joint tests. (a) The quest mod's API (0.13.0, Quests\QuestApiReader.cs): the given QuestMod.dll, the PACKED one the quest mod's
+#    own chain passed, against the frozen contract copied into tools\questapi-shape. With no -QuestDll it is NOT ASSESSED by name and the
+#    chain goes on. The in-game rows (the rune toggling the real journal, the widget hosted and saved in a preset) need that DLL in the
+#    client test and stay NOT ASSESSED until then. (b) The Guilds/Groups chat colours are client-side only: step 8 checks them.
+if ($QuestDll) {
+    Step 7 "joint: the quest mod's API shape" "4G" "vikingos-questapi-shape" @("dotnet", "run", "--project", "tools\questapi-shape\QuestApiShape.csproj", "-c", "Release", "--", (Resolve-Path $QuestDll).Path)
+} else {
+    $script:notRun += "step 7 the quest mod's API shape (no packed QuestMod.dll given: -QuestDll)"
+    Write-Output "[chain] step 7  joint: the quest mod's API shape              NOT ASSESSED  no packed QuestMod.dll given (-QuestDll)"
+}
+$script:notRun += "step 7 the quest mod in game: journal rune and pinned widget (needs the packed QuestMod.dll in the client test)"
 
 if ($WithScreen) {
     Step 8 "client autotest (takes the screen)" "6G" "vikingos-client" (@($PS) + $PSArgs + @("tools\vos-autotest\run-autotest.ps1"))

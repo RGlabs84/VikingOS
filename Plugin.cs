@@ -229,6 +229,10 @@ namespace BarrkUI
             HallOfArms.QuickSlots.Tick();
             HallOfArms.HallOfArmsWindow.Tick();
 
+            // The quest mod's API (soft dependency): the journal rune and the pinned-quests claim. Takes, keeps and gives back the claim
+            // here in Update, so the widget's MeasurePinned in OnGUI only ever runs while VikingOS holds it.
+            Quests.QuestApiReader.Tick();
+
             // The server's chat switch gates the chat half and nothing else - the layout engine is not
             // the server's business and never asks it anything.
             if (ChatOverhaul.ChatFeatures.Enabled)

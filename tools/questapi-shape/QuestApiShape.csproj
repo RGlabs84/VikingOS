@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The offline shape check of the quest mod's public API that VikingOS reads (Quests\QuestApiReader.cs). It loads a QuestMod.dll it
+       is GIVEN and compares the public shape of QuestMod.QuestingQuestAPI, written the way the quest mod's own rig writes it, with the
+       frozen contract copied here byte for byte (QUESTINGQUEST-API.contract.txt, from QuestieMcTreasure docs\, W6 commit 7ba2859), and
+       checks every member VikingOS binds (Quests\QuestApiShape.cs, the same file the mod compiles) is in both. Run through the gate:
+       heavy.ps1 4G vikingos-questapi-shape dotnet run -c Release with this project, then two dashes and the path of QuestMod.dll.
+       Exit 0 PASS, 1 FAIL, 4 NOT ASSESSED (no DLL given or found). -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>QuestApiShapeCheck</RootNamespace>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <LibsTools>$(MSBuildThisFileDirectory)..\..\..\libs-Tools</LibsTools>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="..\..\Quests\QuestApiShape.cs" Link="Repo\QuestApiShape.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="QUESTINGQUEST-API.contract.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- For the method signatures only (UnityEngine.Vector2): resolved from libs-Tools at run time as well. -->
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(LibsTools)\UnityEngine.CoreModule.dll</HintPath><Private>true</Private></Reference>
+  </ItemGroup>
+
+</Project>

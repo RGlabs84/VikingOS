@@ -170,6 +170,7 @@ namespace BarrkUI
 
                 // The minimap's own controls let go of a drag in progress.
                 Skin.MinimapControls.ResetSession();
+                Quests.QuestApiReader.ResetSession();
 
                 // Critical: a cursor request left standing outlives the window that made it, and UIFocus
                 // replaces GameCamera.UpdateMouseCapture for as long as ANY request is registered - so a
