@@ -82,6 +82,7 @@ namespace VOSAutoTest
             Result("INFO", "that opening was the session's first",
                 (openingsBefore == 0 ? "yes" : $"NO: {openingsBefore} earlier opening(s) this session, so it was measured warm")
                 + $"; the figure's texture: {sizeBefore} before, {figure.TextureSize} after, {figure.TexturesMade - texBefore} made at the opening ({texBefore} before it, the prewarm's); renders {rendersBefore} before, {figure.Renders - rendersBefore} at the opening; bytes counted {BarrkUI.FrameProfiler.ByteSource ?? "not yet"}");
+            Result("INFO", "the figure's first renders, in order", figure.FirstRenders.Count > 0 ? string.Join("; ", figure.FirstRenders) : "none");
             BarrkUI.FrameProfiler.Reset();
 
             frames.Clear();

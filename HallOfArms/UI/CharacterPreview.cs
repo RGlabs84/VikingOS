@@ -28,6 +28,9 @@ namespace BarrkUI.HallOfArms
         public int Renders { get; private set; }
         public string TextureSize => _texture != null ? _texture.width + "x" + _texture.height : "none";
 
+        // The first renders, one line each (ms, frame, bag open or shut, a collection inside it): for the client rig (D3.7).
+        public readonly List<string> FirstRenders = new List<string>();
+
         public void Render(Player player, int width, int height)
         {
             if (player == null) return;
@@ -55,8 +58,17 @@ namespace BarrkUI.HallOfArms
             _camera.farClipPlane = Distance + Slab;
 
             _light.enabled = true;
+            bool note = FirstRenders.Count < 8;
+            long t0 = note ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
+            int gc0 = note ? System.GC.CollectionCount(0) : 0;
             try { _camera.Render(); }
             finally { _light.enabled = false; }
+            if (note)
+            {
+                double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                FirstRenders.Add(string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:0.00} ms (frame {1}, bag {2}{3})",
+                    ms, Time.frameCount, InventoryGui.IsVisible() ? "open" : "shut", System.GC.CollectionCount(0) != gc0 ? ", a collection inside" : ""));
+            }
             Renders++;
             FrameProfiler.Lap(FrameProfiler.Section.DollCamera, ref prof);
         }

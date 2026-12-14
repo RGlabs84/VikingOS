@@ -37,6 +37,7 @@ namespace VOSAutoTest
 
         void OnGUI()
         {
+            GuiFloorOnGUI();
             if (!_tipWindowShown || _tipWindow == null) return;
             _tipWindow.Draw("VOSAutoTest: U14", null, () => GUILayout.Label("No control here has a tip."), null, null, closeKey: null, footerKey: null);
         }

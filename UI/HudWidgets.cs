@@ -706,6 +706,11 @@ namespace BarrkUI.UI
 
         private const int SlotClockLabel = 0, SlotClockValue = 3, SlotWeightLabel = 6, SlotWeightValue = 7, SlotBearing = 8, SlotPinLabel = 9, SlotCount = 10;
 
+        // A TEST HOOK, set only by the client rig (phase SH's SH3) to find which part of a shadow redraw loses the frame's later draws:
+        // 0 as shipped; 1 no GUI.matrix change; 2 no GL matrix push/load/pop; 3 no clear; 4 no label drawn into the texture;
+        // 5 no redraw at all (the old shadow stays); 6 the label drawn in its own colour, not black. Never changed by a player.
+        internal static int ShadowVariant { get; set; }
+
         private sealed class ShadowSlot
         {
             public RenderTexture Texture;
@@ -763,6 +768,8 @@ namespace BarrkUI.UI
 
             // The target the interface is being drawn into, saved as buffers: RenderTexture.active reads null here, and putting back null
             // would send every later draw of this frame somewhere that is never shown.
+            int v = ShadowVariant;
+            if (v == 5) { s.Text = text; s.Style = style; s.LineW = needW; s.LineH = needH; ShadowRenders++; return s.Texture; }
             RenderBuffer colourBefore = Graphics.activeColorBuffer, depthBefore = Graphics.activeDepthBuffer;
             RenderTexture before = RenderTexture.active;
             Matrix4x4 matrix = GUI.matrix;
@@ -770,19 +777,18 @@ namespace BarrkUI.UI
             try
             {
                 RenderTexture.active = s.Texture;
-                GL.Clear(true, true, ShadowClear);
-                GL.PushMatrix();
-                GL.LoadPixelMatrix(0f, w, h, 0f);
-                GUI.matrix = Matrix4x4.identity;
-                style.normal.textColor = Color.black;
+                if (v != 3) GL.Clear(true, true, ShadowClear);
+                if (v != 2) { GL.PushMatrix(); GL.LoadPixelMatrix(0f, w, h, 0f); }
+                if (v != 1) GUI.matrix = Matrix4x4.identity;
+                if (v != 6) style.normal.textColor = Color.black;
                 float fx = r.x - Mathf.Floor(r.x), fy = r.y - Mathf.Floor(r.y);
-                GUI.Label(new Rect(0.5f + fx, 0.5f + fy, r.width, r.height), text, style);
-                GL.PopMatrix();
+                if (v != 4) GUI.Label(new Rect(0.5f + fx, 0.5f + fy, r.width, r.height), text, style);
+                if (v != 2) GL.PopMatrix();
             }
             finally
             {
                 style.normal.textColor = colour;
-                GUI.matrix = matrix;
+                if (v != 1) GUI.matrix = matrix;
                 if (before != null) { RenderTexture.active = before; GL.Viewport(new Rect(0f, 0f, before.width, before.height)); }
                 else { Graphics.SetRenderTarget(colourBefore, depthBefore); GL.Viewport(new Rect(0f, 0f, Screen.width, Screen.height)); }
             }

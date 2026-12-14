@@ -33,6 +33,93 @@ namespace VOSAutoTest
             return b;
         }
 
+        // Unity's own floor (D3.6): what IMGUI itself allocates per call, measured in the driver's own Repaint, 500 calls each, the heap
+        // figure before and after (whole heap blocks, so 500 calls make a per-call number readable). Nothing of VikingOS's runs in it.
+        static bool guiFloorWanted;
+        static string guiFloor;
+        static readonly GUIContent floorContent = new GUIContent("12:34 Day 3");
+        // called from the driver's one OnGUI (PhasesTips.cs)
+        void GuiFloorOnGUI()
+        {
+            if (!guiFloorWanted || Event.current.type != EventType.Repaint) return;
+            guiFloorWanted = false;
+            GUIStyle st = GUI.skin.label;
+            var r = new Rect(-400f, -400f, 200f, 30f);   // off the screen: drawn, not seen
+            long a = GC.GetTotalMemory(false);
+            for (int i = 0; i < 500; i++) GUI.Label(r, "12:34 Day 3", st);
+            long b = GC.GetTotalMemory(false);
+            for (int i = 0; i < 500; i++) GUI.DrawTexture(r, Texture2D.whiteTexture);
+            long c = GC.GetTotalMemory(false);
+            for (int i = 0; i < 500; i++) st.CalcSize(floorContent);
+            long d = GC.GetTotalMemory(false);
+            for (int i = 0; i < 500; i++) GUI.Label(r, floorContent, st);
+            long e = GC.GetTotalMemory(false);
+            guiFloor = string.Format(IC, "GUI.Label(string) {0:0.0} bytes a call, GUI.DrawTexture {1:0.0}, GUIStyle.CalcSize {2:0.0}, GUI.Label(GUIContent) {3:0.0} (500 calls each; a negative is a collection in between)",
+                (b - a) / 500.0, (c - b) / 500.0, (d - c) / 500.0, (e - d) / 500.0);
+        }
+
+        sealed class TickRun { public int Frames, Ticks, Redraws, BadOnRedraw, Made, Saved; public readonly List<string> Bad = new List<string>(); }
+
+        // SH3's measurement: `seconds` of one-game-minute ticks every 0.4 s, the clock's box read back at the end of every frame.
+        IEnumerator MeasureTicks(float seconds, TickRun res, string pic, int maxPics)
+        {
+            var ts = new List<int>(); var ss = new List<float>(); var redraws = new List<int>(); var ticks = new List<bool>();
+            var crops = new List<Color32[]>(); var sizes = new List<Vector2Int>();
+            string lastGame = HudWidgets.ClockValues[2];
+            int madeBefore = HudWidgets.ShadowBuilds;
+            Texture2D grab = null;
+            float start = Time.realtimeSinceStartup, until = start + seconds, nextStep = start + 0.4f;
+            while (Time.realtimeSinceStartup < until)
+            {
+                if (Time.realtimeSinceStartup >= nextStep) { EnvMan.instance.m_debugTime += 1f / 1440f; nextStep += 0.4f; }
+                yield return new WaitForEndOfFrame();
+                Rect c = HudWidgets.LastClockRect;
+                int w = Mathf.Clamp(Mathf.RoundToInt(c.width), 8, 600), h = Mathf.Clamp(Mathf.RoundToInt(c.height), 8, 300);
+                if (grab == null || grab.width != w || grab.height != h) { if (grab != null) UnityEngine.Object.Destroy(grab); grab = new Texture2D(w, h, TextureFormat.RGB24, false); }
+                grab.ReadPixels(new Rect(Mathf.Round(c.x), Screen.height - Mathf.Round(c.y) - h, w, h), 0, 0, false);
+                Color32[] px = grab.GetPixels32();
+                int bright = 0; float under = 0f; int underN = 0;
+                for (int y = 1; y < h; y++)
+                    for (int x = 0; x < w - 1; x++)
+                    {
+                        Color32 q = px[y * w + x];
+                        if ((q.r + q.g + q.b) / 765f < 0.6f) continue;
+                        bright++;
+                        Color32 u = px[(y - 1) * w + x + 1];   // one right, one down (texture rows run bottom-up)
+                        float ul = (u.r + u.g + u.b) / 765f;
+                        if (ul < 0.6f) { under += ul; underN++; }
+                    }
+                ts.Add(bright); ss.Add(underN > 0 ? under / underN : 1f); redraws.Add(HudWidgets.ShadowRenders);
+                crops.Add(px); sizes.Add(new Vector2Int(w, h));
+                string game = HudWidgets.ClockValues[2];
+                ticks.Add(game != lastGame); lastGame = game;
+            }
+            if (grab != null) UnityEngine.Object.Destroy(grab);
+            int n = ts.Count;
+            float tMed = n > 0 ? ts.OrderBy(x => x).ToList()[n / 2] : 0f, sMed = n > 0 ? ss.OrderBy(x => x).ToList()[n / 2] : 0f;
+            res.Frames = n; res.Ticks = ticks.Count(x => x); res.Made = HudWidgets.ShadowBuilds - madeBefore;
+            for (int i = 1; i < n; i++) if (redraws[i] != redraws[i - 1]) res.Redraws++;
+            for (int i = 0; i < n; i++)
+            {
+                if (!(Mathf.Abs(ts[i] - tMed) > tMed * 0.35f || ss[i] > sMed + 0.12f)) continue;
+                bool redrawn = i > 0 && redraws[i] != redraws[i - 1];
+                if (redrawn) res.BadOnRedraw++;
+                res.Bad.Add($"frame {i}: text {ts[i]} (median {tMed:0}), shadow {ss[i]:0.00} (median {sMed:0.00}){(ticks[i] ? ", a tick" : "")}{(redrawn ? ", shadow redrawn" : "")}");
+                if (res.Saved >= maxPics) continue;
+                try
+                {
+                    int cw = sizes[i].x, chh = sizes[i].y;
+                    var both = new Color32[cw * (chh * 2 + 4)];
+                    Array.Copy(crops[i], 0, both, 0, cw * chh);                                                   // bottom: the flicker frame
+                    if (i > 0 && sizes[i - 1] == sizes[i]) Array.Copy(crops[i - 1], 0, both, cw * (chh + 4), cw * chh);   // top: the frame before
+                    Directory.CreateDirectory(Path.Combine(Out, "img"));
+                    File.WriteAllBytes(Path.Combine(Out, "img", $"{pic}-{res.Saved + 1}-frame{i}.bmp"), Bmp(both, cw, chh * 2 + 4));
+                    res.Saved++;
+                }
+                catch (Exception e) { Log("SH3 picture not written: " + e.Message); }
+            }
+        }
+
         IEnumerator PhaseSH()
         {
             Player p = Player.m_localPlayer;
@@ -87,84 +174,46 @@ namespace VOSAutoTest
                 // ---- no flicker when the clock ticks (the owner, 2026-12-13: "there is also a flicker every second the clock ticks"). The light
                 // is held at noon and the clock is stepped by exactly one game minute every 0.4 s (a real tick is about 1.25 s; releasing the
                 // fixed time instead races the clock through hours while the light changes, as the first measurement did, run 20261213-224908).
-                // For ~6 s, at the end of every frame, the clock's box is read back from the screen: T = its bright text pixels, S = how dark
-                // the spot just below-right of each is (where the shadow falls). A frame whose text drops out or doubles (T off the median by
-                // 35%) or whose shadow goes missing (S more than 0.12 brighter than the median) is a flicker; the first four are saved as
-                // pictures beside the frame before each (img/SH3-*.bmp).
+                // At the end of every frame the clock's box is read back from the screen: T = its bright text pixels, S = how dark the spot
+                // just below-right of each is (where the shadow falls). A frame whose text drops out or doubles (T off the median by 35%) or
+                // whose shadow goes missing (S more than 0.12 brighter than the median) is a flicker; up to four are saved as pictures beside
+                // the frame before each (img/SH3-*.bmp). First, ~3 s under each of the test hook's variants (HudWidgets.ShadowVariant: one part
+                // of the redraw left out at a time), as INFO lines that name the part that loses the frame; then ~6 s as shipped, the check.
+                // (The screen's bottom-left corner was read too on run 20261213-233504: unchanged on every flicker frame, so the lost draws
+                // are not squeezed into a texture-sized viewport.)
                 EnvMan.instance.m_debugTimeOfDay = true;
                 EnvMan.instance.m_debugTime = 0.5f;
                 p.m_lookPitch = -40f;
                 yield return Sec(2f);
-                var ts = new List<int>(); var ss = new List<float>(); var builds = new List<int>(); var ticks = new List<bool>();
-                var crops = new List<Color32[]>(); int cw = 0, chh = 0;
-                // the screen's bottom-left corner too: a GUI pass left with a texture-sized viewport draws everything after it squeezed there
-                var corner = new List<int>(); var cornerGrab = new Texture2D(240, 80, TextureFormat.RGB24, false);
-                string lastGame = HudWidgets.ClockValues[2];
-                int madeBefore = HudWidgets.ShadowBuilds;
-                Texture2D grab = null;
-                float start = Time.realtimeSinceStartup, until = start + 6f, nextStep = start + 0.4f;
-                while (Time.realtimeSinceStartup < until)
+                string[] variantNames = { "as shipped", "no GUI.matrix change", "no GL matrix push/load/pop", "no clear", "no label drawn into the texture", "no redraw at all (control)", "the label in its own colour, not black" };
+                try
                 {
-                    if (Time.realtimeSinceStartup >= nextStep) { EnvMan.instance.m_debugTime += 1f / 1440f; nextStep += 0.4f; }
-                    yield return new WaitForEndOfFrame();
-                    Rect c = HudWidgets.LastClockRect;
-                    int w = Mathf.Clamp(Mathf.RoundToInt(c.width), 8, 600), h = Mathf.Clamp(Mathf.RoundToInt(c.height), 8, 300);
-                    if (grab == null || grab.width != w || grab.height != h) { if (grab != null) UnityEngine.Object.Destroy(grab); grab = new Texture2D(w, h, TextureFormat.RGB24, false); }
-                    grab.ReadPixels(new Rect(Mathf.Round(c.x), Screen.height - Mathf.Round(c.y) - h, w, h), 0, 0, false);
-                    Color32[] px = grab.GetPixels32();
-                    int bright = 0; float under = 0f; int underN = 0;
-                    for (int y = 1; y < h; y++)
-                        for (int x = 0; x < w - 1; x++)
-                        {
-                            Color32 q = px[y * w + x];
-                            if ((q.r + q.g + q.b) / 765f < 0.6f) continue;
-                            bright++;
-                            Color32 u = px[(y - 1) * w + x + 1];   // one right, one down (texture rows run bottom-up)
-                            float ul = (u.r + u.g + u.b) / 765f;
-                            if (ul < 0.6f) { under += ul; underN++; }
-                        }
-                    ts.Add(bright); ss.Add(underN > 0 ? under / underN : 1f); builds.Add(HudWidgets.ShadowRenders);
-                    crops.Add(px); cw = w; chh = h;
-                    cornerGrab.ReadPixels(new Rect(0, 0, 240, 80), 0, 0, false);
-                    int lit = 0; foreach (Color32 q in cornerGrab.GetPixels32()) if ((q.r + q.g + q.b) / 765f >= 0.6f) lit++;
-                    corner.Add(lit);
-                    string game = HudWidgets.ClockValues[2];
-                    ticks.Add(game != lastGame); lastGame = game;
-                }
-                UnityEngine.Object.Destroy(cornerGrab);
-                int n = ts.Count;
-                int cMed = n > 0 ? corner.OrderBy(v => v).ToList()[n / 2] : 0;
-                var tSorted = ts.OrderBy(v => v).ToList(); var sSorted = ss.OrderBy(v => v).ToList();
-                float tMed = n > 0 ? tSorted[n / 2] : 0f, sMed = n > 0 ? sSorted[n / 2] : 0f;
-                var bad = new List<string>(); int saved = 0;
-                for (int i = 0; i < n; i++)
-                    if (Mathf.Abs(ts[i] - tMed) > tMed * 0.35f || ss[i] > sMed + 0.12f)
+                    for (int v = 1; v <= 6; v++)
                     {
-                        bad.Add($"frame {i}: text {ts[i]} (median {tMed:0}), shadow {ss[i]:0.00} (median {sMed:0.00}){(ticks[i] ? ", a tick" : "")}{(i > 0 && builds[i] != builds[i - 1] ? ", shadow redrawn" : "")}, bottom-left corner lit {corner[i]} (median {cMed})");
-                        if (saved < 4 && grab != null && crops[i].Length == cw * chh)
-                        {
-                            try
-                            {
-                                var both = new Color32[cw * (chh * 2 + 4)];
-                                Array.Copy(crops[i], 0, both, 0, cw * chh);                                   // bottom: the flicker frame
-                                if (i > 0 && crops[i - 1].Length == cw * chh) Array.Copy(crops[i - 1], 0, both, cw * (chh + 4), cw * chh);   // top: the frame before
-                                Directory.CreateDirectory(Path.Combine(Out, "img"));
-                                File.WriteAllBytes(Path.Combine(Out, "img", $"SH3-flicker-{saved + 1}-frame{i}.bmp"), Bmp(both, cw, chh * 2 + 4));
-                                saved++;
-                            }
-                            catch (Exception e) { Log("SH3 picture not written: " + e.Message); }
-                        }
+                        HudWidgets.ShadowVariant = v;
+                        var tv = new TickRun();
+                        yield return MeasureTicks(3f, tv, "SH3-variant" + v, 1);
+                        Result("INFO", $"SH3 variant {v}, {variantNames[v]}", $"{tv.Frames} frames, {tv.Ticks} tick(s), {tv.Redraws} redraw frame(s), {tv.Bad.Count} flicker frame(s) ({tv.BadOnRedraw} on a redraw frame){(tv.Bad.Count > 0 ? ": " + tv.Bad[0] : "")}");
                     }
-                if (grab != null) UnityEngine.Object.Destroy(grab);
-                int madeDuring = HudWidgets.ShadowBuilds - madeBefore;
-                int tickCount = ticks.Count(x => x), rebuilt = 0, badOnRebuild = 0;
-                for (int i = 1; i < n; i++) if (builds[i] != builds[i - 1]) rebuilt++;
-                for (int i = 1; i < n; i++) if (builds[i] != builds[i - 1] && (Mathf.Abs(ts[i] - tMed) > tMed * 0.35f || ss[i] > sMed + 0.12f)) badOnRebuild++;
-                Check(n > 60 && tickCount >= 8 && bad.Count == 0, "SH3 no flicker when the clock ticks: no frame loses the clock's text or its shadow",
-                    $"{n} frames, {tickCount} tick(s) of one game minute, {rebuilt} frame(s) that redrew a shadow, {bad.Count} flicker frame(s) ({badOnRebuild} on a redraw frame){(bad.Count > 0 ? ": " + string.Join("; ", bad.Take(5)) + $"; {saved} saved as img/SH3-flicker-*.bmp (top the frame before, bottom the flicker)" : "")}");
+                }
+                finally { HudWidgets.ShadowVariant = 0; }
+                yield return Sec(0.5f);
+                var tr = new TickRun();
+                yield return MeasureTicks(6f, tr, "SH3-flicker", 4);
+                Check(tr.Frames > 60 && tr.Ticks >= 8 && tr.Bad.Count == 0, "SH3 no flicker when the clock ticks: no frame loses the clock's text or its shadow",
+                    $"{tr.Frames} frames, {tr.Ticks} tick(s) of one game minute, {tr.Redraws} frame(s) that redrew a shadow, {tr.Bad.Count} flicker frame(s) ({tr.BadOnRedraw} on a redraw frame){(tr.Bad.Count > 0 ? ": " + string.Join("; ", tr.Bad.Take(5)) + $"; {tr.Saved} saved as img/SH3-flicker-*.bmp (top the frame before, bottom the flicker)" : "")}");
                 // a tick draws into the texture the line has: nothing is made per tick (only a change of the box's size makes one)
-                Check(rebuilt >= tickCount && madeDuring <= Math.Max(0, tickCount / 4), "SH4 a tick redraws the line's own shadow texture; it does not make a new one",
-                    $"{tickCount} tick(s), {rebuilt} redraw frame(s), {madeDuring} texture(s) made during them (a box that changes size makes one)");
+                Check(tr.Redraws >= tr.Ticks && tr.Made <= Math.Max(0, tr.Ticks / 4), "SH4 a tick redraws the line's own shadow texture; it does not make a new one",
+                    $"{tr.Ticks} tick(s), {tr.Redraws} redraw frame(s), {tr.Made} texture(s) made during them (a box that changes size makes one)");
+
+                // Unity's own per-call floor (D3.6), measured twice
+                for (int k = 0; k < 2; k++)
+                {
+                    guiFloor = null; guiFloorWanted = true;
+                    float waitUntil = Time.realtimeSinceStartup + 2f;
+                    while (guiFloor == null && Time.realtimeSinceStartup < waitUntil) yield return null;
+                    Result("INFO", "what Unity's IMGUI itself allocates per call (the floor under VikingOS's widgets)", guiFloor ?? "not measured: no Repaint in 2 s");
+                }
 
                 // its cost, the inventory shut, the grass background
                 EnvMan.instance.m_debugTime = 0.5f;
