@@ -1226,6 +1226,9 @@ namespace BarrkUI.HallOfArms
             return true;
         }
 
+        private const int DollOpenDelay = 3;
+        private static int _dollRefreshFrame = -10, _dollShownFrame = -10;
+
         private static void RefreshDoll(Player p, ItemDrop.ItemData dragging, bool glowOn, bool anyFits)
         {
             bool glow = dragging != null && glowOn && (anyFits || Wieldable(dragging));
@@ -1237,6 +1240,14 @@ namespace BarrkUI.HallOfArms
             _dollGlowWas = glow; _dollW = w; _dollH = h;
             int frame = Time.frameCount;
             if (changed) { _dollForceFrames = 2; DollLastChangeFrame = frame; DollChangeDrawnAtOnce = false; }
+
+            // A fresh showing (the panel was not refreshed on the frame before) that finds the prewarm's figure at the same size shows that
+            // figure for its first frames and films the new one DollOpenDelay frames later (0.13.0, D3.7: the figure's render on the opening
+            // frame took 14.01 ms where the prewarm's had taken 1.87 and every later one about 1, run 20261213-235933). A gear change still
+            // draws on its own frame.
+            if (frame - _dollRefreshFrame > 1) _dollShownFrame = frame;
+            _dollRefreshFrame = frame;
+            if (!changed && _camera.Texture != null && frame - _dollShownFrame < DollOpenDelay) return;
 
             bool due = _dollForceFrames > 0 || frame - _dollLastFrame >= DollEvery;
             if (!due) return;
