@@ -124,12 +124,35 @@ if ($QuestDll) {
     $script:notRun += "step 7 the quest mod's API shape (no packed QuestMod.dll given: -QuestDll)"
     Write-Output "[chain] step 7  joint: the quest mod's API shape              NOT ASSESSED  no packed QuestMod.dll given (-QuestDll)"
 }
-$script:notRun += "step 7 the quest mod in game: journal rune and pinned widget (needs the packed QuestMod.dll in the client test)"
+if (-not ($QuestDll -and $WithScreen)) { $script:notRun += "step 7 the quest mod in game: journal rune and pinned widget (needs the packed QuestMod.dll in the client test: -QuestDll with -WithScreen)" }
+
+# A client step's exit 4 (NOT ASSESSED) is a PASS only when every SKIP line it printed is one another step of this chain covers: step 8's
+# HK12-13 (the separate test plugin: 8d), NC12-13 (Backpacks: 8d) and MM7-8 (a menu pack: 8c); an -Only run's 4 (the phases it did not
+# run) with no SKIP line at all. Any other SKIP keeps the chain NOT ASSESSED (2026-12-13: 8c's -Only run used to stop the chain every time).
+function SkipsCovered($n, $label, [string]$covered) {
+    $file = "$Ev\step-$n-$label.txt"
+    if (-not (Test-Path $file)) { return }
+    $left = @(Get-Content $file | Where-Object { $_ -match '^SKIP\s' -and ($covered -eq '' -or $_ -notmatch $covered) })
+    if ($left.Count -gt 0) {
+        Note $n "SKIP lines no other step covers" "NOT ASSESSED" (($left | Select-Object -First 4) -join ' | ')
+        Finish "step $n"
+    }
+}
 
 if ($WithScreen) {
-    Step 8 "client autotest (takes the screen)" "6G" "vikingos-client" (@($PS) + $PSArgs + @("tools\vos-autotest\run-autotest.ps1"))
+    # 8: the whole client test, with the quest mod's packed DLL when given (phase QA); the separate test plugin and Backpacks are left to
+    # 8d, because both change the rune row and the gear panel in every other phase's pictures
+    $full = @("tools\vos-autotest\run-autotest.ps1")
+    if ($QuestDll) { $full += @("-QuestDll", (Resolve-Path $QuestDll).Path) }
+    Step 8 "client autotest (takes the screen)" "6G" "vikingos-client" (@($PS) + $PSArgs + $full) @(0, 4)
+    SkipsCovered 8 "vikingos-client" '\s(HK12|NC12|MM7)'
     Step 9 "two-player test (takes the screen)" "12G" "vikingos-mp" (@($PS) + $PSArgs + @("tools\vos-autotest\run-mp.ps1"))
-    Step "8c" "client with the TEST menu pack: phase MM and the boot splash (takes the screen)" "6G" "vikingos-client-menupack" (@($PS) + $PSArgs + @("tools\vos-autotest\run-autotest.ps1", "-MenuPack", "-Only", "MM"))
+    Step "8c" "client with the TEST menu pack: phase MM and the boot splash (takes the screen)" "6G" "vikingos-client-menupack" (@($PS) + $PSArgs + @("tools\vos-autotest\run-autotest.ps1", "-MenuPack", "-Only", "MM")) @(0, 4)
+    SkipsCovered "8c" "vikingos-client-menupack" ''
+    Step "8d" "client with the separate test plugin and Backpacks: phases HK and NC (takes the screen)" "6G" "vikingos-client-apitest" (@($PS) + $PSArgs + @("tools\vos-autotest\run-autotest.ps1", "-ApiTest", "-Backpacks", "-Only", "HK,NC")) @(0, 4)
+    SkipsCovered "8d" "vikingos-client-apitest" ''
+    # the menu pack's offline rules, saved for the design check (D8.7, D9.6 cite its PASS lines)
+    Step "3m" "offline: the menu pack's rules, results for the design check" "4G" "vikingos-menupack-test" @("dotnet", "run", "--project", "tools\menupack-test\MenuPackTest.csproj", "-c", "Release")
     if ($Baseline) { Step "8b" "client WITHOUT VikingOS: the hitch baseline (takes the screen)" "6G" "vikingos-baseline" (@($PS) + $PSArgs + @("tools\vos-autotest\run-autotest.ps1", "-Baseline")) }
 } else {
     $script:notRun += "step 8 client autotest (needs -WithScreen and the owner's go)"
