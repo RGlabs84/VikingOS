@@ -47,11 +47,35 @@ namespace BarrkUI.Chests
             string label = VosText.L("vos_nc_button");
             if (_label != null && _label.text != label) _label.text = label;
 
-            // under the bag, or under the container panel when a chest or a backpack is open there
+            // under the bag, or under the container panel when a chest or a backpack is open there. Not under the panel's own rect: it does
+            // not bound what is drawn (UI/PanelTheme.cs:500-503); under its visible background, and below VikingOS's gilt frame round it,
+            // which is IMGUI drawn GiltFrameTheme.Band outside the background (UI/PanelFrame.cs:135-140) and over any uGUI (the
+            // new-features runs' pictures, 20261213-215705 and -220059, showed the button faint under the frame's bottom rail)
             RectTransform under = gui.m_container != null && gui.m_container.gameObject.activeInHierarchy ? gui.m_container : gui.m_player;
-            under.GetWorldCorners(Corners);   // 0 bottom-left, 3 bottom-right
+            Vector3 bottomLeft = BottomLeftDrawn(gui, under);
             var rt = (RectTransform)Button.transform;
-            rt.position = Corners[0] + new Vector3(0f, -4f * under.lossyScale.y, 0f);
+            rt.position = bottomLeft + new Vector3(0f, -(SharedUI.GiltFrameTheme.Band + 4f), 0f);   // the inventory's canvas is screen space: pixels
+            if (rt.GetSiblingIndex() != rt.parent.childCount - 1) rt.SetAsLastSibling();
+        }
+
+        private static readonly System.Collections.Generic.List<RectTransform> Backgrounds = new System.Collections.Generic.List<RectTransform>();
+
+        // the lowest bottom-left of the visible background boxes that belong to the panel (PanelTheme.CollectBackgrounds, the same set the
+        // gilt frames are drawn round), else the panel's own rect
+        private static Vector3 BottomLeftDrawn(InventoryGui gui, RectTransform panel)
+        {
+            UI.PanelTheme.CollectBackgrounds(gui, Backgrounds);
+            bool found = false;
+            Vector3 best = Vector3.zero;
+            foreach (RectTransform bg in Backgrounds)
+            {
+                if (bg == null || !bg.gameObject.activeInHierarchy || !(bg == panel || bg.IsChildOf(panel))) continue;
+                bg.GetWorldCorners(Corners);
+                if (!found || Corners[0].y < best.y) { best = new Vector3(Corners[0].x, Corners[0].y, Corners[0].z); found = true; }
+            }
+            if (found) return best;
+            panel.GetWorldCorners(Corners);
+            return Corners[0];
         }
 
         private static bool Make(InventoryGui gui)
