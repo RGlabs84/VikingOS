@@ -54,7 +54,18 @@ namespace BarrkUI.Chests
             RectTransform under = gui.m_container != null && gui.m_container.gameObject.activeInHierarchy ? gui.m_container : gui.m_player;
             Vector3 bottomLeft = BottomLeftDrawn(gui, under);
             var rt = (RectTransform)Button.transform;
-            rt.position = bottomLeft + new Vector3(0f, -(SharedUI.GiltFrameTheme.Band + 4f), 0f);   // the inventory's canvas is screen space: pixels
+            // the gilt frame VikingOS draws round that panel (UI/PanelFrame.Frames, IMGUI rects, y down): it wraps the whole cluster (the bag
+            // with the gear panel, a chest or backpack with the bag), so its bottom is lower than the panel's own background; the button stands
+            // just under it at its RIGHT end, clear of the item-share box that docks under its left (the chain's run 20261213-222300 put it on
+            // the rail; 20261213-223055 on the share box). With no frame drawn: under the background, below where a frame would be.
+            Vector2 inside = new Vector2(bottomLeft.x + 4f, Screen.height - bottomLeft.y - 4f);
+            bool framed = false; Rect frame = default;
+            foreach (Rect f in UI.PanelFrame.Frames)
+                if (f.Contains(inside) && (!framed || f.yMax > frame.yMax)) { frame = f; framed = true; }
+            float width = rt.rect.width * rt.lossyScale.x;
+            rt.position = framed
+                ? new Vector3(frame.xMax - width, Screen.height - frame.yMax - 4f, rt.position.z)                   // the canvas is screen space: pixels, y up
+                : bottomLeft + new Vector3(0f, -(SharedUI.GiltFrameTheme.Band + 4f), 0f);
             if (rt.GetSiblingIndex() != rt.parent.childCount - 1) rt.SetAsLastSibling();
         }
 

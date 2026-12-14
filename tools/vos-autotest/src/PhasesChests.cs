@@ -15,6 +15,23 @@ namespace VOSAutoTest
 {
     public partial class AutoTest
     {
+        // the button's screen box (IMGUI coordinates, y down) against every gilt frame VikingOS draws and the item-share box
+        static bool Clear(UnityEngine.UI.Button button, out string over)
+        {
+            var c = new Vector3[4];
+            ((RectTransform)button.transform).GetWorldCorners(c);
+            var box = new Rect(c[0].x, Screen.height - c[1].y, c[2].x - c[0].x, c[1].y - c[0].y);
+            foreach (Rect f in BarrkUI.UI.PanelFrame.Frames)
+            {
+                // a frame's rails are its outer band: overlapping the rect at all is over the frame (the button stands outside every frame)
+                if (f.Overlaps(box)) { over = $"a frame [{f.x:0},{f.y:0} {f.width:0}x{f.height:0}] (button [{box.x:0},{box.y:0} {box.width:0}x{box.height:0}])"; return false; }
+            }
+            if (BarrkUI.ChatOverhaul.ChatOverhaulWindow._invShareKnown && BarrkUI.ChatOverhaul.ChatOverhaulWindow._invShareRect.Overlaps(box))
+            { over = "the item-share box"; return false; }
+            over = "";
+            return true;
+        }
+
         IEnumerator PhaseNC()
         {
             Player me = Player.m_localPlayer;
@@ -64,10 +81,8 @@ namespace VOSAutoTest
             Vector3[] bag = new Vector3[4], btn = new Vector3[4], bag4 = new Vector3[4];
             InventoryGui.instance.m_player.GetWorldCorners(bag);
             if (button != null) ((RectTransform)button.transform).GetWorldCorners(btn);
-            // its left edge: the bag's DRAWN background's, which may stand a little off the panel's own rect (8d91256 places it there, below
-            // VikingOS's gilt frame): within the frame's band (18 px) of the panel's left
-            Check(button != null && btn[1].y <= bag[0].y + 0.5f && Mathf.Abs(btn[1].x - bag[0].x) <= SharedUI.GiltFrameTheme.Band, "NC2 it stands under the bag, at its left edge",
-                $"button top {btn[1].y:0}, bag bottom {bag[0].y:0}, button left {btn[1].x:0}, bag left {bag[0].x:0}");
+            Check(button != null && btn[1].y <= bag[0].y + 0.5f && Clear(button, out string over), "NC2 it stands under the bag, over none of VikingOS's gilt frames and not on the item-share box",
+                button != null ? $"button top {btn[1].y:0}, bag bottom {bag[0].y:0}; {(Clear(button, out string o2) ? "clear" : "over " + o2)}" : "no button");
             yield return Shot("NC1-the-button");
 
             NearbyWindow.Open();
@@ -126,8 +141,8 @@ namespace VOSAutoTest
             yield return Sec(1.5f);
             InventoryGui.instance.m_container.GetWorldCorners(bag);
             if (button != null) ((RectTransform)button.transform).GetWorldCorners(btn);
-            Check(button != null && btn[1].y <= bag[0].y + 0.5f, "NC10 with a chest (or a backpack) open, the button stands under that panel, never over it",
-                $"button top {btn[1].y:0}, container panel bottom {bag[0].y:0}");
+            Check(button != null && btn[1].y <= bag[0].y + 0.5f && Clear(button, out string over10), "NC10 with a chest (or a backpack) open, the button stands under that panel, over no frame and not on the share box",
+                button != null ? $"button top {btn[1].y:0}, container panel bottom {bag[0].y:0}; {(Clear(button, out string o10) ? "clear" : "over " + o10)}" : "no button");
             yield return Shot("NC3-button-under-a-chest");
             InventoryGui.instance.Hide();
             yield return Sec(1f);
@@ -160,8 +175,8 @@ namespace VOSAutoTest
                     {
                         InventoryGui.instance.m_container.GetWorldCorners(bag4);
                         if (button != null) ((RectTransform)button.transform).GetWorldCorners(btn);
-                        Check(button != null && btn[1].y <= bag4[0].y + 0.5f, "NC13 with a Backpacks backpack open, the button stands under its panel, never over it",
-                            $"{pack.name}: button top {btn[1].y:0}, backpack panel bottom {bag4[0].y:0}");
+                        Check(button != null && btn[1].y <= bag4[0].y + 0.5f && Clear(button, out string over13), "NC13 with a Backpacks backpack open, the button stands under its panel, over no frame and not on the share box",
+                            $"{pack.name}: button top {btn[1].y:0}, backpack panel bottom {bag4[0].y:0}; {(Clear(button, out string o13) ? "clear" : "over " + o13)}");
                         yield return Shot("NC4-button-under-a-backpack");
                     }
                     InventoryGui.instance.Hide();
