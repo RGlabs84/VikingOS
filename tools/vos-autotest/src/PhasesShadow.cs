@@ -16,6 +16,23 @@ namespace VOSAutoTest
 {
     public partial class AutoTest
     {
+        // a 24-bit BMP of bottom-up rows, as Texture2D.GetPixels32 gives them (the driver does not reference Unity's image-encoding module)
+        static byte[] Bmp(Color32[] px, int w, int h)
+        {
+            int row = (w * 3 + 3) & ~3, size = 54 + row * h;
+            var b = new byte[size];
+            void I32(int at, int v) { b[at] = (byte)v; b[at + 1] = (byte)(v >> 8); b[at + 2] = (byte)(v >> 16); b[at + 3] = (byte)(v >> 24); }
+            b[0] = (byte)'B'; b[1] = (byte)'M'; I32(2, size); I32(10, 54); I32(14, 40); I32(18, w); I32(22, h);
+            b[26] = 1; b[28] = 24; I32(34, row * h);
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    Color32 c = px[y * w + x]; int at = 54 + y * row + x * 3;
+                    b[at] = c.b; b[at + 1] = c.g; b[at + 2] = c.r;
+                }
+            return b;
+        }
+
         IEnumerator PhaseSH()
         {
             Player p = Player.m_localPlayer;
@@ -73,7 +90,7 @@ namespace VOSAutoTest
                 // For ~6 s, at the end of every frame, the clock's box is read back from the screen: T = its bright text pixels, S = how dark
                 // the spot just below-right of each is (where the shadow falls). A frame whose text drops out or doubles (T off the median by
                 // 35%) or whose shadow goes missing (S more than 0.12 brighter than the median) is a flicker; the first four are saved as
-                // pictures beside the frame before each (img/SH3-*.png).
+                // pictures beside the frame before each (img/SH3-*.bmp).
                 EnvMan.instance.m_debugTimeOfDay = true;
                 EnvMan.instance.m_debugTime = 0.5f;
                 p.m_lookPitch = -40f;
@@ -120,14 +137,12 @@ namespace VOSAutoTest
                         {
                             try
                             {
-                                var t2 = new Texture2D(cw, chh * 2 + 4, TextureFormat.RGB24, false);
                                 var both = new Color32[cw * (chh * 2 + 4)];
                                 Array.Copy(crops[i], 0, both, 0, cw * chh);                                   // bottom: the flicker frame
                                 if (i > 0 && crops[i - 1].Length == cw * chh) Array.Copy(crops[i - 1], 0, both, cw * (chh + 4), cw * chh);   // top: the frame before
-                                t2.SetPixels32(both); t2.Apply(false);
                                 Directory.CreateDirectory(Path.Combine(Out, "img"));
-                                File.WriteAllBytes(Path.Combine(Out, "img", $"SH3-flicker-{saved + 1}-frame{i}.png"), t2.EncodeToPNG());
-                                UnityEngine.Object.Destroy(t2); saved++;
+                                File.WriteAllBytes(Path.Combine(Out, "img", $"SH3-flicker-{saved + 1}-frame{i}.bmp"), Bmp(both, cw, chh * 2 + 4));
+                                saved++;
                             }
                             catch (Exception e) { Log("SH3 picture not written: " + e.Message); }
                         }
@@ -137,7 +152,7 @@ namespace VOSAutoTest
                 for (int i = 1; i < n; i++) if (builds[i] != builds[i - 1]) rebuilt++;
                 for (int i = 1; i < n; i++) if (builds[i] != builds[i - 1] && (Mathf.Abs(ts[i] - tMed) > tMed * 0.35f || ss[i] > sMed + 0.12f)) badOnRebuild++;
                 Check(n > 60 && tickCount >= 8 && bad.Count == 0, "SH3 no flicker when the clock ticks: no frame loses the clock's text or its shadow",
-                    $"{n} frames, {tickCount} tick(s) of one game minute, {rebuilt} frame(s) that rebuilt a shadow, {bad.Count} flicker frame(s) ({badOnRebuild} on a rebuild frame){(bad.Count > 0 ? ": " + string.Join("; ", bad.Take(5)) + $"; {saved} saved as img/SH3-flicker-*.png (top the frame before, bottom the flicker)" : "")}");
+                    $"{n} frames, {tickCount} tick(s) of one game minute, {rebuilt} frame(s) that rebuilt a shadow, {bad.Count} flicker frame(s) ({badOnRebuild} on a rebuild frame){(bad.Count > 0 ? ": " + string.Join("; ", bad.Take(5)) + $"; {saved} saved as img/SH3-flicker-*.bmp (top the frame before, bottom the flicker)" : "")}");
 
                 // its cost, the inventory shut, the grass background
                 EnvMan.instance.m_debugTime = 0.5f;
