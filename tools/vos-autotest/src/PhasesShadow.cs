@@ -45,7 +45,7 @@ namespace VOSAutoTest
                 EnvMan.instance.SetForceEnvironment("Clear");
                 EnvMan.instance.m_debugTimeOfDay = true;
                 Chat.instance.m_hideTimer = 99f;
-                int buildsBefore = HudWidgets.ShadowBuilds;
+                int rendersBefore = HudWidgets.ShadowRenders;
 
                 var backgrounds = new[] { (Name: "bright", Time: 0.5f, Pitch: -40f), (Name: "night", Time: 0.0f, Pitch: 0f), (Name: "grass", Time: 0.5f, Pitch: 35f) };
                 foreach (var bg in backgrounds)
@@ -62,7 +62,7 @@ namespace VOSAutoTest
                     yield return Shot("SH-" + bg.Name);
                 }
                 try { File.WriteAllText(Path.Combine(Out, "shadow-rects.json"), "[" + string.Join(",\n", rects) + "]\n"); } catch (Exception e) { Log("shadow-rects.json not written: " + e.Message); }
-                Check(HudWidgets.ShadowBuilds > buildsBefore, "SH1 the HUD's text shadows are the cached kind (textures made, the only way now)", $"{HudWidgets.ShadowBuilds - buildsBefore} made over the three backgrounds");
+                Check(HudWidgets.ShadowRenders > rendersBefore, "SH1 the HUD's text shadows are the cached kind (drawn into textures, the only way now)", $"{HudWidgets.ShadowRenders - rendersBefore} line(s) drawn into a texture over the three backgrounds; {HudWidgets.ShadowBuilds} texture(s) made this session");
 
                 // the cached texture holds the text (read back from the GPU)
                 yield return new WaitForEndOfFrame();
@@ -98,6 +98,7 @@ namespace VOSAutoTest
                 var ts = new List<int>(); var ss = new List<float>(); var builds = new List<int>(); var ticks = new List<bool>();
                 var crops = new List<Color32[]>(); int cw = 0, chh = 0;
                 string lastGame = HudWidgets.ClockValues[2];
+                int madeBefore = HudWidgets.ShadowBuilds;
                 Texture2D grab = null;
                 float start = Time.realtimeSinceStartup, until = start + 6f, nextStep = start + 0.4f;
                 while (Time.realtimeSinceStartup < until)
@@ -120,7 +121,7 @@ namespace VOSAutoTest
                             float ul = (u.r + u.g + u.b) / 765f;
                             if (ul < 0.6f) { under += ul; underN++; }
                         }
-                    ts.Add(bright); ss.Add(underN > 0 ? under / underN : 1f); builds.Add(HudWidgets.ShadowBuilds);
+                    ts.Add(bright); ss.Add(underN > 0 ? under / underN : 1f); builds.Add(HudWidgets.ShadowRenders);
                     crops.Add(px); cw = w; chh = h;
                     string game = HudWidgets.ClockValues[2];
                     ticks.Add(game != lastGame); lastGame = game;
@@ -132,7 +133,7 @@ namespace VOSAutoTest
                 for (int i = 0; i < n; i++)
                     if (Mathf.Abs(ts[i] - tMed) > tMed * 0.35f || ss[i] > sMed + 0.12f)
                     {
-                        bad.Add($"frame {i}: text {ts[i]} (median {tMed:0}), shadow {ss[i]:0.00} (median {sMed:0.00}){(ticks[i] ? ", a tick" : "")}{(i > 0 && builds[i] != builds[i - 1] ? ", shadow rebuilt" : "")}");
+                        bad.Add($"frame {i}: text {ts[i]} (median {tMed:0}), shadow {ss[i]:0.00} (median {sMed:0.00}){(ticks[i] ? ", a tick" : "")}{(i > 0 && builds[i] != builds[i - 1] ? ", shadow redrawn" : "")}");
                         if (saved < 4 && grab != null && crops[i].Length == cw * chh)
                         {
                             try
@@ -148,11 +149,15 @@ namespace VOSAutoTest
                         }
                     }
                 if (grab != null) UnityEngine.Object.Destroy(grab);
+                int madeDuring = HudWidgets.ShadowBuilds - madeBefore;
                 int tickCount = ticks.Count(x => x), rebuilt = 0, badOnRebuild = 0;
                 for (int i = 1; i < n; i++) if (builds[i] != builds[i - 1]) rebuilt++;
                 for (int i = 1; i < n; i++) if (builds[i] != builds[i - 1] && (Mathf.Abs(ts[i] - tMed) > tMed * 0.35f || ss[i] > sMed + 0.12f)) badOnRebuild++;
                 Check(n > 60 && tickCount >= 8 && bad.Count == 0, "SH3 no flicker when the clock ticks: no frame loses the clock's text or its shadow",
-                    $"{n} frames, {tickCount} tick(s) of one game minute, {rebuilt} frame(s) that rebuilt a shadow, {bad.Count} flicker frame(s) ({badOnRebuild} on a rebuild frame){(bad.Count > 0 ? ": " + string.Join("; ", bad.Take(5)) + $"; {saved} saved as img/SH3-flicker-*.bmp (top the frame before, bottom the flicker)" : "")}");
+                    $"{n} frames, {tickCount} tick(s) of one game minute, {rebuilt} frame(s) that redrew a shadow, {bad.Count} flicker frame(s) ({badOnRebuild} on a redraw frame){(bad.Count > 0 ? ": " + string.Join("; ", bad.Take(5)) + $"; {saved} saved as img/SH3-flicker-*.bmp (top the frame before, bottom the flicker)" : "")}");
+                // a tick draws into the texture the line has: nothing is made per tick (only a change of the box's size makes one)
+                Check(rebuilt >= tickCount && madeDuring <= Math.Max(0, tickCount / 4), "SH4 a tick redraws the line's own shadow texture; it does not make a new one",
+                    $"{tickCount} tick(s), {rebuilt} redraw frame(s), {madeDuring} texture(s) made during them (a box that changes size makes one)");
 
                 // its cost, the inventory shut, the grass background
                 EnvMan.instance.m_debugTime = 0.5f;

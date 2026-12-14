@@ -202,8 +202,8 @@ namespace BarrkUI.UI
             // legible over snow and sky. The same treatment as the compass readout.
             for (int i = 0; i < 3; i++)
             {
-                Shadowed(new Rect(x, y, labelW, rowH), ClockLabels[i], key);
-                Shadowed(new Rect(x + labelW + gutter, y, valueW, rowH), ClockValues[i], value);
+                Shadowed(SlotClockLabel + i, new Rect(x, y, labelW, rowH), ClockLabels[i], key);
+                Shadowed(SlotClockValue + i, new Rect(x + labelW + gutter, y, valueW, rowH), ClockValues[i], value);
                 y += rowH;
             }
         }
@@ -303,7 +303,7 @@ namespace BarrkUI.UI
             float y = r.y + pad;
             float inner = r.width - pad * 2f;
 
-            Shadowed(new Rect(x, y, l.x, rowH), label, key);
+            Shadowed(SlotWeightLabel, new Rect(x, y, l.x, rowH), label, key);
 
             // Same blink vanilla gives an overloaded inventory readout, so the two never disagree in style.
             // The shadow pass is drawn from the PLAIN string: DrawShadowed recolours the style, and a
@@ -311,7 +311,7 @@ namespace BarrkUI.UI
             // the red number.
             string text = over && Mathf.Sin(Time.time * 10f) > 0f ? _weightRed : plain;
             var readout = new Rect(x + l.x + gutter, y, r.width - pad - (x + l.x + gutter - r.x), rowH);
-            Shadowed(readout, plain, value, text);
+            Shadowed(SlotWeightValue, readout, plain, value, text);
 
             y += rowH + Px(3f, scale);
 
@@ -414,7 +414,7 @@ namespace BarrkUI.UI
             // (see DrawShell) this line reads against the sky, the snow, whatever is there.
             var headRect = new Rect(r.x + pad, r.y + pad, r.width - pad * 2f, headH);
             GUIStyle centred = CentredValue(value);
-            Shadowed(headRect, bearing, centred);
+            Shadowed(SlotBearing, headRect, bearing, centred);
 
             var tape = new Rect(r.x + pad, headRect.yMax + Px(4f, scale), r.width - pad * 2f, tapeH);
             GiltFrameTheme.DrawInset(tape);
@@ -486,7 +486,7 @@ namespace BarrkUI.UI
                 _pinLabelFor = m.Label; _pinLabelMetres = metres; _pinLabelLanguage = VosText.Language;
                 _pinLabelText = m.Label + "  " + CompassPins.DistanceText(m.Distance);
             }
-            Shadowed(where, _pinLabelText, CentredKey(key));
+            Shadowed(SlotPinLabel, where, _pinLabelText, CentredKey(key));
         }
 
         // Ticks and cardinal letters, clipped to the well so a letter half off the end is cut rather than
@@ -689,22 +689,40 @@ namespace BarrkUI.UI
         // size changes, and put down at +1 px (the texture holds it at +0.5 and the line's own fraction, so it lands where the old +1.5
         // copy did) at 70%; the line itself drawn once. Half the text draws of the old way (every line drawn twice), which is gone; there is
         // no setting. The owner picked B on the shadow-takes page (6 saved of 9: B on all three backgrounds) and answered "Ship B only".
-        internal static int ShadowBuilds { get; private set; }
+        //
+        // ONE texture per line (a slot per Shadowed call), made once and drawn into again in place when its line changes (0.13.0, the
+        // owner: "there is also a flicker every second the clock ticks"). The first version made a new texture per new line and switched
+        // the render target back with `RenderTexture.active = before`: during OnGUI that is null, and null is NOT where the game's
+        // interface is being drawn, so every IMGUI draw after a rebuild was lost for that frame (the rest of the clock, the weight, the
+        // compass; phase SH's SH3: 7 flicker frames of 656, all 7 on a rebuild frame, run 20261213-230330). Now the real target is saved
+        // (Graphics.activeColorBuffer / activeDepthBuffer) and put back with Graphics.SetRenderTarget, and a tick makes nothing new.
+        internal static int ShadowBuilds { get; private set; }     // textures made
+        internal static int ShadowRenders { get; private set; }    // lines drawn into a texture (a made one or an existing one)
         internal static RenderTexture LastShadowTexture { get; private set; }
 
-        private static readonly Dictionary<(string text, GUIStyle style, int w, int h), RenderTexture> _shadows =
-            new Dictionary<(string, GUIStyle, int, int), RenderTexture>();
+        private const int SlotClockLabel = 0, SlotClockValue = 3, SlotWeightLabel = 6, SlotWeightValue = 7, SlotBearing = 8, SlotPinLabel = 9, SlotCount = 10;
+
+        private sealed class ShadowSlot
+        {
+            public RenderTexture Texture;
+            public string Text;
+            public GUIStyle Style;
+            public int W, H;
+        }
+
+        private static readonly ShadowSlot[] _shadowSlots = new ShadowSlot[SlotCount];
         private static readonly Color ShadowInk = new Color(0f, 0f, 0f, 0.7f);
+        private static readonly Color ShadowClear = new Color(0f, 0f, 0f, 0f);
 
         // `shadowText` is what casts the shadow, `text` what is drawn (they differ only for the weight's blinking red number: its
         // shadow is the plain number, because a <color> tag would colour the shadow too).
-        private static void Shadowed(Rect r, string shadowText, GUIStyle style, string text = null)
+        private static void Shadowed(int slot, Rect r, string shadowText, GUIStyle style, string text = null)
         {
             if (style == null || string.IsNullOrEmpty(shadowText)) return;
             text = text ?? shadowText;
             if (Event.current != null && Event.current.type == EventType.Repaint)
             {
-                RenderTexture shadow = ShadowOf(shadowText, style, r);
+                RenderTexture shadow = ShadowOf(slot, shadowText, style, r);
                 if (shadow != null)
                 {
                     Color prev = GUI.color;
@@ -716,24 +734,35 @@ namespace BarrkUI.UI
             GUI.Label(r, text, style);
         }
 
-        // The cached shadow of one line: made once (on a Repaint), in black, then reused. Drawn into the texture at (0.5, 0.5) +
-        // the line's own fraction of a pixel, so that put down at the line's whole pixel + 1 it lands where A's +1.5 copy lands.
-        private static RenderTexture ShadowOf(string text, GUIStyle style, Rect r)
+        // The shadow of one line, in black, in its slot's texture. Drawn into the texture at (0.5, 0.5) + the line's own fraction of a
+        // pixel, so that put down at the line's whole pixel + 1 it lands where the old two-draw shadow's +1.5 copy landed. The texture is
+        // made again only when the line's box changes size; a new line of the same size is drawn into the texture it has.
+        private static RenderTexture ShadowOf(int slot, string text, GUIStyle style, Rect r)
         {
             int w = Mathf.CeilToInt(r.width) + 2, h = Mathf.CeilToInt(r.height) + 2;
-            var key = (text, style, w, h);
-            if (_shadows.TryGetValue(key, out RenderTexture rt) && rt != null && rt.IsCreated()) return rt;
-            if (_shadows.Count > 48) ClearShadows();
+            ShadowSlot s = _shadowSlots[slot] ?? (_shadowSlots[slot] = new ShadowSlot());
+            bool live = s.Texture != null && s.Texture.IsCreated();
+            if (live && s.W == w && s.H == h && ReferenceEquals(s.Style, style) && string.Equals(s.Text, text, StringComparison.Ordinal)) return s.Texture;
 
-            rt = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32) { name = "VikingOS widget shadow", filterMode = FilterMode.Point };
-            rt.Create();
+            if (!live || s.W != w || s.H != h)
+            {
+                if (s.Texture != null) { s.Texture.Release(); UnityEngine.Object.Destroy(s.Texture); }
+                s.Texture = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32) { name = "VikingOS widget shadow", filterMode = FilterMode.Point };
+                s.Texture.Create();
+                s.W = w; s.H = h;
+                ShadowBuilds++;
+            }
+
+            // The target the interface is being drawn into, saved as buffers: RenderTexture.active reads null here, and putting back null
+            // would send every later draw of this frame somewhere that is never shown.
+            RenderBuffer colourBefore = Graphics.activeColorBuffer, depthBefore = Graphics.activeDepthBuffer;
             RenderTexture before = RenderTexture.active;
             Matrix4x4 matrix = GUI.matrix;
             Color colour = style.normal.textColor;
             try
             {
-                RenderTexture.active = rt;
-                GL.Clear(true, true, new Color(0f, 0f, 0f, 0f));
+                RenderTexture.active = s.Texture;
+                GL.Clear(true, true, ShadowClear);
                 GL.PushMatrix();
                 GL.LoadPixelMatrix(0f, w, h, 0f);
                 GUI.matrix = Matrix4x4.identity;
@@ -746,18 +775,13 @@ namespace BarrkUI.UI
             {
                 style.normal.textColor = colour;
                 GUI.matrix = matrix;
-                RenderTexture.active = before;
+                if (before != null) RenderTexture.active = before;
+                else Graphics.SetRenderTarget(colourBefore, depthBefore);
             }
-            _shadows[key] = rt;
-            ShadowBuilds++;
-            LastShadowTexture = rt;
-            return rt;
-        }
-
-        internal static void ClearShadows()
-        {
-            foreach (RenderTexture rt in _shadows.Values) if (rt != null) { rt.Release(); UnityEngine.Object.Destroy(rt); }
-            _shadows.Clear();
+            s.Text = text; s.Style = style;
+            ShadowRenders++;
+            LastShadowTexture = s.Texture;
+            return s.Texture;
         }
 
         private static int _weightCurrent = int.MinValue, _weightMax;
