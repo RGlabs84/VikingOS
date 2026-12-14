@@ -19,6 +19,7 @@
 - **A window's tooltip no longer shows in the next window.** With the pointer left still, a tip from a window you had just closed could be drawn by the next VikingOS window or chat panel; each now draws only its own.
 
 ### 🔧 Changed
+- **The clock, weight and compass text shadows are drawn once and kept**, instead of every line being drawn twice every frame: the same look, about a third less garbage made each frame.
 - With VikingOS's debug logging on, any frame where VikingOS's own work takes more than 8 ms is now written to the log, with what took the time. This is to find the hitch when the inventory opens and closes; on its own it fixes nothing.
 
 ### ⚠️ Versions
