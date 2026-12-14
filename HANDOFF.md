@@ -1,6 +1,15 @@
 # HANDOFF — VikingOS
 
 
+## 2026-12-14 (newest, read this first): 0.13.1 PUBLISHED on all three (owner: "lets go fold that shit and pub it")
+
+- **Zip:** `HexiumDist/VikingOS-v0.13.1.zip`, 6,794,583 bytes, sha256 `614e8d3a2d02a29def0fe882ba2c7c6c8c7e975aa79eeaf738e3101aeae928bd`, 13 entries stamped 13:04:06; plugin DLL `f010c72b8175b85fdc3adcf3959437bd6e29c6ceabcf154099d78c370715a4ce`, patcher `c5540fbe...` (unchanged since 0.13.0).
+- **Tests on this DLL:** build 0 warnings; refcheck client, patcher and server OK; translations 32848 of 32848, patch list 38 of 38, SlotMap 10052 of 10052, menu pack 43 of 43, Start reader and guard 44 of 44; server smoke 13 of 13; join test 20 of 21 (the join passed, FastLink absent; the fail was Steam's index catching up after a restore); menu phase SJ 22 of 27 (5 fails: the test's wrong token, Start did read "Start Game"; fixed, not rerun); upgrade 0.13.0 -> 0.13.1 8 of 8 (first ever for VikingOS; its Cecil read fixed).
+- **Waived by the owner ("this needs to stop, we just tested it"), NOT ASSESSED on this DLL:** the full client autotest (4, 4b), the other two-player phases (11), clean install (9), old saves (10). Design check: 66 pass, 0 broken, 0 missing, 3 not assessed of 69, most passes resting on 0.13.0's runs.
+- **Release review page (all three picked):** the new NEW IN picture and the ten carried ones approved, store description B (210 characters).
+- **Publish:** P1 master 8872181 -> 7ad9e18 and tag v0.13.1 pushed from the side worktree (`git push origin HEAD:master`; the main checkout not touched). P2 shots live 11 of 11. P3 manifest success (README validator 500 as always; rendered 45 of 45 pictures). P4 Thunderstore and Hexium SUBMITTED. P5 GitHub release. P6 Thunderstore 13 of 13 (whole zip), GitHub 13 of 13, Hexium 12 of 13 (manifest.json). P7 both APIs list 0.13.1. P8 Discord: not asked.
+- **The owner's main checkout** is behind: `git pull` there (its untracked `evidence\` is not touched). This worktree holds 0.13.1's zip and `evidence\` (chain 20261214-124421, design check).
+
 ## 2026-12-14 (newest, read this first): 0.13.1 started, the Start button joins your server; NOT published, NOT seen in game
 
 - **Owner:** "use the azulink for the start button", then "Take over Start" (VikingOS joins itself, not through FastLink) and "support fastlink \"style\" (ie existing) files".

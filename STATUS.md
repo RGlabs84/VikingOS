@@ -1,12 +1,10 @@
 <!-- CHECKPOINT -->
 - **Updated:** 2026-12-14 (side session "FastLink start button").
-- **Where:** 0.13.0 is PUBLISHED (tag v0.13.0). 0.13.1 is on branch `claude/fastlink-start-button-36888c`: not published, not merged, not seen in game.
-- **Built to the owner's four answers** (review page, 2026-12-14): acts whenever FastLink's file holds ONE real server (setting to turn it off); several servers = Valheim's; "Other Worlds" button under it; label "Join <server name>". No Shift escape (not chosen).
-- **Join:** VikingOS itself (FastLink not needed): Menu/FastLinkFile.cs, StartJoin.cs, StartButtons.cs; password only to that server.
-- **Lock-up:** FastLink 1.5.3 crashes on a BLANK `password:` line, which ended Valheim's Start; Menu/StartScreenGuard.cs ends that error. Asked the owner: FastLink out of both packs?
-- **Screen runs (2026-12-14, DLL F010C72B):** join (12:51, run 20261214-125120) 20 of 21, the join passing end to end without FastLink, the one fail Steam's index catching up to the restored recent list (list verified original). Menu phase SJ (12:53) 22 of 27: the 5 fails were the test's wrong guess of Valheim's button token (Start did read "Start Game"); test fixed, rerun owed. First join run 12:46 wrote the real recent list (restored; rig fixed).
-- **Blocked on:** nothing. The clean screen rerun is waiting (the owner, 2026-12-14: "Not now").
-- **Next step:** when the owner gives the screen: run-mp.ps1 -JoinOnly and run-autotest.ps1 -Only SJ (both, about 4 minutes). Then the release steps (README NEW IN, design check D13, date the CHANGELOG, fold). Not asked: publishing.
+- **Where:** 0.13.1 is PUBLISHED on Thunderstore, Hexium and GitHub (tag v0.13.1 = 7ad9e18; zip sha256 614e8d3a...ae928bd; DLL f010c72b). HANDOFF's newest entry has every step.
+- **Waived by the owner (2026-12-14, "this needs to stop, we just tested it"):** the full client autotest, the other two-player phases, clean install and old saves on this build; D13.5 and D13.6 are not assessed.
+- **Next step:** both servers and both packs to 0.13.1 together (the handshake is exact); at the next screen run, phase SJ (fixed, not rerun).
+- **Blocked on:** nothing.
+- **Open questions for the owner:** FastLink out of both packs? (asked, unanswered). Old home paths and an email address in HANDOFF.md are public on GitHub: scrub?
 <!-- /CHECKPOINT -->
 
 ## The owner's decisions recorded here (2026-12-13)
