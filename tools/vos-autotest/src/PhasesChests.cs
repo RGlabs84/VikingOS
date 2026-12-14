@@ -136,15 +136,15 @@ namespace VOSAutoTest
                 Check(pack != null, "NC12 Backpacks is loaded and registers a backpack item", pack != null ? pack.name : "no item named *Backpack* in ObjectDB");
                 if (pack != null)
                 {
-                    ItemDrop.ItemData bag = pack.GetComponent<ItemDrop>().m_itemData.Clone();
-                    bag.m_dropPrefab = pack;
-                    me.GetInventory().AddItem(bag);
-                    me.EquipItem(bag);
+                    ItemDrop.ItemData backpack = pack.GetComponent<ItemDrop>().m_itemData.Clone();
+                    backpack.m_dropPrefab = pack;
+                    me.GetInventory().AddItem(backpack);
+                    me.EquipItem(backpack);
                     yield return Sec(1f);
                     InventoryGui.instance.Show(null);
                     yield return Sec(2.5f);
                     bool panel = InventoryGui.instance.m_container != null && InventoryGui.instance.m_container.gameObject.activeInHierarchy;
-                    if (!panel) Result("SKIP", "NC13 the button stands clear of the backpack's panel", $"NOT ASSESSED: with {pack.name} worn ({me.IsItemEquiped(bag)}) the inventory opened no backpack panel");
+                    if (!panel) Result("SKIP", "NC13 the button stands clear of the backpack's panel", $"NOT ASSESSED: with {pack.name} worn ({me.IsItemEquiped(backpack)}) the inventory opened no backpack panel");
                     else
                     {
                         InventoryGui.instance.m_container.GetWorldCorners(bag4);
@@ -154,8 +154,8 @@ namespace VOSAutoTest
                         yield return Shot("NC4-button-under-a-backpack");
                     }
                     InventoryGui.instance.Hide();
-                    me.UnequipItem(bag);
-                    me.GetInventory().RemoveItem(bag);
+                    me.UnequipItem(backpack);
+                    me.GetInventory().RemoveItem(backpack);
                     yield return Sec(1f);
                 }
             }

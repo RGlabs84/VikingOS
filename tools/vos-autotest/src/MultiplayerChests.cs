@@ -103,7 +103,7 @@ namespace VOSAutoTest
                 NearbyClient.Start(id, c => "MOVED: must not happen");
                 until = Time.realtimeSinceStartup + 8f;
                 while (NearbyClient.Busy && Time.realtimeSinceStartup < until) yield return null;
-                Check(NearbyClient.Refused == refusedBefore + 1 && NearbyClient.Status == VosText(want), $"C3 the server refuses a joined client's ask for the chest {what}", NearbyClient.Status);
+                Check(NearbyClient.Refused == refusedBefore + 1 && NearbyClient.Status == Said(want), $"C3 the server refuses a joined client's ask for the chest {what}", NearbyClient.Status);
             }
 
             // a good ask moves the stack: the server hands its own chest over, the client takes the wood, the server's copy shows it
@@ -123,6 +123,6 @@ namespace VOSAutoTest
             yield return Ask("chests clear");
         }
 
-        static string VosText(string key) => BarrkUI.VosText.L(key);
+        static string Said(string key) => BarrkUI.VosText.L(key);
     }
 }
