@@ -95,7 +95,7 @@ namespace VOSAutoTest
                     BarrkUI.Configuration.ConfigManager.allowHiddenShouts.Value = cmd == "allow on";
                     reply = "allow: " + BarrkUI.Configuration.ConfigManager.allowHiddenShouts.Value;
                 }
-                else reply = ServerTradeCommand(cmd, sender) ?? "unknown command " + cmd;
+                else reply = ServerChestCommand(cmd, sender) ?? ServerTradeCommand(cmd, sender) ?? "unknown command " + cmd;
             }
             catch (Exception e) { reply = "server error: " + e.Message; }
             Log($"server: '{cmd}' from {sender}: {reply}");
@@ -150,6 +150,7 @@ namespace VOSAutoTest
             ("M", "a second party sees the helmet: worn, hidden with one click, shown again", MpHelmet),
             ("N", "the hidden shout as the server holds it: off the map while allowed, the real place back when not", MpHiddenShout),
             ("T", "a trade with a second party (the server's stand-in): the wire, the escrow, forged senders refused", MpTrade),
+            ("C", "the nearby-chests bag against the dedicated server: its list for the joined client, its refusals, a good move", MpChests),
         };
 
         IEnumerator MpClientMain()

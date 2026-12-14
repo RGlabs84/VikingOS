@@ -59,7 +59,7 @@ namespace VOSAutoTest
             UnityEngine.UI.Button button = NearbyButton.Button;
             Check(button != null && button.gameObject.activeInHierarchy && button.interactable, "NC1 the Nearby chests button is on the bag's frame, active once the server answers",
                 button != null ? $"interactable {button.interactable}, server answered {NearbyClient.Answered}, on {NearbyClient.ServerOn}" : "no button");
-            Vector3[] bag = new Vector3[4], btn = new Vector3[4];
+            Vector3[] bag = new Vector3[4], btn = new Vector3[4], bag4 = new Vector3[4];
             InventoryGui.instance.m_player.GetWorldCorners(bag);
             if (button != null) ((RectTransform)button.transform).GetWorldCorners(btn);
             Check(button != null && btn[1].y <= bag[0].y + 0.5f && Mathf.Abs(btn[1].x - bag[0].x) < 2f, "NC2 it stands under the bag, at its left edge",
@@ -127,7 +127,37 @@ namespace VOSAutoTest
             yield return Shot("NC3-button-under-a-chest");
             InventoryGui.instance.Hide();
             yield return Sec(1f);
-            Result("SKIP", "NC Backpacks by Smoothbrain itself", "NOT ASSESSED: Backpacks is not in the test pack; it shows a backpack in the same container panel NC10 checks with a chest");
+            // ---- Backpacks by Smoothbrain (the owner's note on question 8), when the rig put it in this run's own copy (run-autotest.ps1 -Backpacks)
+            if (BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey("org.bepinex.plugins.backpacks"))
+            {
+                GameObject pack = ObjectDB.instance.m_items.FirstOrDefault(i => i != null && i.name.IndexOf("Backpack", StringComparison.OrdinalIgnoreCase) >= 0 && i.GetComponent<ItemDrop>() != null);
+                Check(pack != null, "NC12 Backpacks is loaded and registers a backpack item", pack != null ? pack.name : "no item named *Backpack* in ObjectDB");
+                if (pack != null)
+                {
+                    ItemDrop.ItemData bag = pack.GetComponent<ItemDrop>().m_itemData.Clone();
+                    bag.m_dropPrefab = pack;
+                    me.GetInventory().AddItem(bag);
+                    me.EquipItem(bag);
+                    yield return Sec(1f);
+                    InventoryGui.instance.Show(null);
+                    yield return Sec(2.5f);
+                    bool panel = InventoryGui.instance.m_container != null && InventoryGui.instance.m_container.gameObject.activeInHierarchy;
+                    if (!panel) Result("SKIP", "NC13 the button stands clear of the backpack's panel", $"NOT ASSESSED: with {pack.name} worn ({me.IsItemEquiped(bag)}) the inventory opened no backpack panel");
+                    else
+                    {
+                        InventoryGui.instance.m_container.GetWorldCorners(bag4);
+                        if (button != null) ((RectTransform)button.transform).GetWorldCorners(btn);
+                        Check(button != null && btn[1].y <= bag4[0].y + 0.5f, "NC13 with a Backpacks backpack open, the button stands under its panel, never over it",
+                            $"{pack.name}: button top {btn[1].y:0}, backpack panel bottom {bag4[0].y:0}");
+                        yield return Shot("NC4-button-under-a-backpack");
+                    }
+                    InventoryGui.instance.Hide();
+                    me.UnequipItem(bag);
+                    me.GetInventory().RemoveItem(bag);
+                    yield return Sec(1f);
+                }
+            }
+            else Result("SKIP", "NC12-NC13 Backpacks by Smoothbrain", "NOT ASSESSED: Backpacks is not in this run's pack (run-autotest.ps1 -Backpacks)");
 
             // ---- the server's switch off: the button greyed
             bool was = ConfigManager.nearbyChests.Value;

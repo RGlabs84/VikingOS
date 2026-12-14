@@ -20,7 +20,7 @@
 #
 # Exit: 0 PASS, 1 FAIL, 2 setup error (nothing run), 3 not safe to start, 4 NOT ASSESSED (did not finish, or checks skipped).
 # -QuestDll <path>: the quest mod's DLL as its own chain passed it (copied into plugins\QuestMod, never built against), for phase QA.
-param([int]$Timeout = 1500, [switch]$Keep, [switch]$Dry, [switch]$Baseline, [string]$Only = "", [string]$QuestDll = "", [int]$Width = 1920, [int]$Height = 1080, [switch]$QuestTestQuests, [switch]$ApiTest, [switch]$MenuPack, [switch]$ExampleScene)
+param([int]$Timeout = 1500, [switch]$Keep, [switch]$Dry, [switch]$Baseline, [string]$Only = "", [string]$QuestDll = "", [int]$Width = 1920, [int]$Height = 1080, [switch]$QuestTestQuests, [switch]$ApiTest, [switch]$MenuPack, [switch]$ExampleScene, [switch]$Backpacks)
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\..\stop-game.ps1"
 
@@ -149,6 +149,10 @@ else { Copy-Item $DriverDll "$ClientGame\BepInEx\plugins\VOSAutoTest\" -Force }
 # these private copies are loaded. A missing one is a SKIP in the results, never a pass.
 $Gale = "$env:APPDATA\com.kesomannen.gale\valheim\profiles\Blood Fury - Admin\BepInEx\plugins"
 $softMods = if ($Baseline) { @() } else { @("$Mod\..\WingsoftheValkyrie\bin\Release\net48\WingsoftheValkyrie.dll", "$Gale\Smoothbrain-Groups\Groups.dll", "$Gale\Smoothbrain-Guilds\Guilds.dll") }
+# -Backpacks: Smoothbrain's Backpacks (the owner's note on the nearby-chests button), COPIED from the Gale profile into this run's own client
+# copy only (Gale folders are read only: nothing is written there or run from there). Phase NC's NC12-NC13.
+if ($Backpacks -and -not $Baseline) { $softMods += "$Gale\Smoothbrain-Backpacks\Backpacks.dll" }
+elseif (Test-Path "$ClientGame\BepInEx\plugins\Backpacks") { Remove-Item "$ClientGame\BepInEx\plugins\Backpacks" -Recurse -Force }   # never left loaded by an earlier -Backpacks run
 foreach ($soft in $softMods) {
     if (-not (Test-Path $soft)) { Log "not in the pack (missing): $soft"; continue }
     $into = "$ClientGame\BepInEx\plugins\$([IO.Path]::GetFileNameWithoutExtension($soft))"
