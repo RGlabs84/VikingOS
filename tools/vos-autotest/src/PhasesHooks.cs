@@ -53,33 +53,41 @@ namespace VOSAutoTest
             }
             else Result("SKIP", "HK12-HK13 a separate plugin registering a rune and a widget", "NOT ASSESSED: the API test plugin is not in this run's pack (run-autotest.ps1 -ApiTest)");
 
-            // ---- VikingRunes
-            int cap = runeCapacity();
-            Check(cap == 2, "HK2 with no quest mod journal the rune row has two free places", $"Capacity {cap}");
+            // ---- VikingRunes. The row's free places are 2, or 1 while the quest mod's journal is there (the full chain's step 8 runs with the
+            // quest mod: run 20261213-220942 had Capacity 1 and this phase assumed 2). The checks fill exactly what is free.
+            bool journal = BarrkUI.Quests.QuestApiReader.JournalAvailable;
+            int cap = runeCapacity(), expected = journal ? 1 : 2;
+            Check(cap == expected, "HK2 the rune row's free places are two, or one while the quest mod's journal is there",
+                $"Capacity {cap}, journal {(journal ? "there" : "not there")}, expected {expected}");
             int clicks = 0;
             bool first = R("HK test", "hktest.ledger", "Ledger", "The test's ledger", "ᚠ", () => clicks++);
             bool replaced = R("HK test", "hktest.ledger", "Ledger 2", "Replaced", "ᚱ", () => clicks++);
             bool otherOwner = R("Someone else", "hktest.ledger", "Theirs", "", "ᚦ", () => { });
             bool badKey = R("HK test", "bad;key", "x", "", "ᚠ", () => { });
-            bool second = R("HK test", "hktest.map", "Map", "The test's map", "X", () => { });   // not a rune: drawn as the fallback
-            bool third = R("HK test", "hktest.third", "Third", "", "ᚢ", () => { });
-            Check(first && replaced && !otherOwner && !badKey && second && !third,
+            bool second = cap >= 2 && R("HK test", "hktest.map", "Map", "The test's map", "X", () => { });   // not a rune: drawn as the fallback
+            bool over = R("HK test", "hktest.third", "Third", "", "ᚢ", () => { });                         // one past the free places
+            Check(first && replaced && !otherOwner && !badKey && (cap < 2 || second) && !over,
                 "HK3 rules: register, same owner replaces, another owner refused, a bad key refused, the free places fill and the next is refused",
-                $"first {first}, replaced {replaced}, other owner {otherOwner}, bad key {badKey}, second {second}, third (over capacity) {third}");
+                $"first {first}, replaced {replaced}, other owner {otherOwner}, bad key {badKey}, second {(cap >= 2 ? second.ToString() : "(one free place: none)")}, past the free places {over}");
 
             InventoryGui.instance.Show(null);
             yield return Sec(1.5f);
             GameObject stone = GameObject.Find("VikingOS rune stone hktest.ledger");
-            Check(stone != null && GameObject.Find("VikingOS rune stone hktest.map") != null, "HK4 the registered stones are on the Hall of Arms rune row",
-                $"ledger {(stone != null)}, map {(GameObject.Find("VikingOS rune stone hktest.map") != null)}");
+            bool mapShown = GameObject.Find("VikingOS rune stone hktest.map") != null;
+            Check(stone != null && (cap < 2 || mapShown), "HK4 the registered stones are on the Hall of Arms rune row",
+                $"ledger {(stone != null)}, map {(cap >= 2 ? mapShown.ToString() : "(not registered: one free place)")}");
             if (stone != null) { stone.GetComponent<Button>()?.onClick.Invoke(); yield return null; }
             Check(clicks == 1, "HK5 a click on the stone runs the registering mod's callback once", $"{clicks} call(s)");
             yield return Shot("HK1-registered-runes");
 
-            setVisible.Invoke(null, new object[] { "hktest.map", false });
+            string hideKey = cap >= 2 ? "hktest.map" : "hktest.ledger";
+            setVisible.Invoke(null, new object[] { hideKey, false });
             yield return Sec(1.5f);
-            Check(GameObject.Find("VikingOS rune stone hktest.map") == null && GameObject.Find("VikingOS rune stone hktest.ledger") != null,
-                "HK6 SetRuneVisible(false) takes the stone off the row (rebuilt once)", "");
+            bool hidden = GameObject.Find("VikingOS rune stone " + hideKey) == null;
+            setVisible.Invoke(null, new object[] { hideKey, true });
+            yield return Sec(1.5f);
+            Check(hidden && GameObject.Find("VikingOS rune stone " + hideKey) != null, "HK6 SetRuneVisible takes the stone off the row and puts it back (rebuilt once each)",
+                $"{hideKey}: hidden {hidden}, back {GameObject.Find("VikingOS rune stone " + hideKey) != null}");
 
             R("HK test", "hktest.ledger", "Ledger", "throws", "ᚠ", () => throw new InvalidOperationException("HK test throw"));
             yield return Sec(1.5f);

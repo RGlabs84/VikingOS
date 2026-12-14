@@ -64,7 +64,9 @@ namespace VOSAutoTest
             Vector3[] bag = new Vector3[4], btn = new Vector3[4], bag4 = new Vector3[4];
             InventoryGui.instance.m_player.GetWorldCorners(bag);
             if (button != null) ((RectTransform)button.transform).GetWorldCorners(btn);
-            Check(button != null && btn[1].y <= bag[0].y + 0.5f && Mathf.Abs(btn[1].x - bag[0].x) < 2f, "NC2 it stands under the bag, at its left edge",
+            // its left edge: the bag's DRAWN background's, which may stand a little off the panel's own rect (8d91256 places it there, below
+            // VikingOS's gilt frame): within the frame's band (18 px) of the panel's left
+            Check(button != null && btn[1].y <= bag[0].y + 0.5f && Mathf.Abs(btn[1].x - bag[0].x) <= SharedUI.GiltFrameTheme.Band, "NC2 it stands under the bag, at its left edge",
                 $"button top {btn[1].y:0}, bag bottom {bag[0].y:0}, button left {btn[1].x:0}, bag left {bag[0].x:0}");
             yield return Shot("NC1-the-button");
 
