@@ -60,12 +60,18 @@ namespace VOSAutoTest
             PlayerProfile own = SelectOwnCharacter(fs);
             yield return Sec(1.5f);
 
-            Func<string> vanillaWords = () => Localization.instance.Localize("$menu_start");
+            // "Valheim's own": the words Valheim itself put on the button, and still in its translation cache (so a language change keeps them
+            // right). Asked of the game, not assumed: the token is not the one the first run of this phase guessed (2026-12-14, 5 false fails).
+            Localization loc = Localization.instance;
+            TMP_Text label = start.GetComponentInChildren<TMP_Text>(true);
+            string token = loc.textMeshStrings.TryGetValue(label, out string t) ? t : null;
+            string vanilla = Words(start);
+            Func<bool> valheims = () => loc.textMeshStrings.TryGetValue(label, out string now) && now == token && Words(start) == vanilla;
             string joinWords = VosText.L("vos_start_join", FastLinkFile.Label(RigServerName));
             int buttons = fs.m_menuButtons.Length;
             var below = start.navigation.selectOnDown;
-            StartSaw(Words(start) == vanillaWords() && OtherWorldsButton(fs) == null, "SJ1 with no servers file, Start is Valheim's own and there is no Other Worlds button",
-                $"Start reads \"{Words(start)}\", Other Worlds {(OtherWorldsButton(fs) == null ? "absent" : "PRESENT")}");
+            StartSaw(token != null && valheims() && OtherWorldsButton(fs) == null, "SJ1 with no servers file, Start is Valheim's own and there is no Other Worlds button",
+                $"Start reads \"{Words(start)}\" (token {token ?? "NONE"}), Other Worlds {(OtherWorldsButton(fs) == null ? "absent" : "PRESENT")}");
             bool setting = ConfigManager.startJoins.Value;
             try
             {
@@ -83,11 +89,11 @@ namespace VOSAutoTest
 
                 File.WriteAllText(file, Entry("Example Server", "example.com", 1234) + Entry("Some IPv6 Server", "2606:2800:220:1:248:1893:25c8:1946", 4023));
                 yield return Sec(1.2f);
-                StartSaw(Words(start) == vanillaWords() && OtherWorldsButton(fs) == null, "SJ5 FastLink's example servers are not joined: Start stays Valheim's", $"\"{Words(start)}\"");
+                StartSaw(valheims() && OtherWorldsButton(fs) == null, "SJ5 FastLink's example servers are not joined: Start stays Valheim's", $"\"{Words(start)}\"");
 
                 File.WriteAllText(file, Entry(RigServerName, "127.0.0.1", 2999) + Entry("Second", "127.0.0.1", 2998));
                 yield return Sec(1.2f);
-                StartSaw(Words(start) == vanillaWords() && OtherWorldsButton(fs) == null, "SJ6 with two servers in the file, Start stays Valheim's", $"\"{Words(start)}\"");
+                StartSaw(valheims() && OtherWorldsButton(fs) == null, "SJ6 with two servers in the file, Start stays Valheim's", $"\"{Words(start)}\"");
 
                 File.WriteAllText(file, Entry(RigServerName, "127.0.0.1", 2999));
                 yield return Sec(1.2f);
@@ -119,7 +125,7 @@ namespace VOSAutoTest
 
                 ConfigManager.startJoins.Value = false;
                 yield return Sec(1.2f);
-                StartSaw(Words(start) == vanillaWords() && OtherWorldsButton(fs) == null, "SJ10 with the setting off, Start is Valheim's own", $"\"{Words(start)}\"");
+                StartSaw(valheims() && OtherWorldsButton(fs) == null, "SJ10 with the setting off, Start is Valheim's own", $"\"{Words(start)}\"");
                 ConfigManager.startJoins.Value = setting;
                 yield return Sec(1.2f);
                 StartSaw(Words(start) == joinWords && OtherWorldsButton(fs) != null, "SJ11 and on again, Start joins again", $"\"{Words(start)}\"");
@@ -130,7 +136,7 @@ namespace VOSAutoTest
                 if (File.Exists(file)) File.Delete(file);   // the driver's own file
             }
             yield return Sec(1.2f);
-            StartSaw(Words(start) == vanillaWords() && OtherWorldsButton(fs) == null && fs.m_menuButtons.Length == buttons && start.navigation.selectOnDown == below,
+            StartSaw(valheims() && OtherWorldsButton(fs) == null && fs.m_menuButtons.Length == buttons && start.navigation.selectOnDown == below,
                 "SJ12 with the file gone, the menu is as Valheim made it (words, buttons, keyboard and gamepad order)",
                 $"\"{Words(start)}\", {fs.m_menuButtons.Length} buttons (before {buttons})");
         }

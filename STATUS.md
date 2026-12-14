@@ -4,9 +4,9 @@
 - **Built to the owner's four answers** (review page, 2026-12-14): acts whenever FastLink's file holds ONE real server (setting to turn it off); several servers = Valheim's; "Other Worlds" button under it; label "Join <server name>". No Shift escape (not chosen).
 - **Join:** VikingOS itself (FastLink not needed): Menu/FastLinkFile.cs, StartJoin.cs, StartButtons.cs; password only to that server.
 - **Lock-up:** FastLink 1.5.3 crashes on a BLANK `password:` line, which ended Valheim's Start; Menu/StartScreenGuard.cs ends that error. Asked the owner: FastLink out of both packs?
-- **Join test RUN (2026-12-14 12:46, run 20261214-124608, DLL F010C72B):** 22 of 23; the join worked with FastLink absent (wrong password, Valheim's box, right password, in the world, no password in logs). FAIL: it wrote the owner's real recent-server list (restored hash for hash; the driver now blocks list saves). Client phase SJ NOT RUN.
-- **Blocked on:** the owner's go for a second screen run (a clean verdict; phase SJ).
-- **Next step:** on a go: run-mp.ps1 -JoinOnly again, then run-autotest.ps1 -Only SJ. Offline chain 2026-12-14 12:44: steps 1-6 PASS.
+- **Screen runs (2026-12-14, DLL F010C72B):** join (12:51, run 20261214-125120) 20 of 21, the join passing end to end without FastLink, the one fail Steam's index catching up to the restored recent list (list verified original). Menu phase SJ (12:53) 22 of 27: the 5 fails were the test's wrong guess of Valheim's button token (Start did read "Start Game"); test fixed, rerun owed. First join run 12:46 wrote the real recent list (restored; rig fixed).
+- **Blocked on:** the owner's go for one more screen run (both, about 4 minutes).
+- **Next step:** on a go: run-mp.ps1 -JoinOnly and run-autotest.ps1 -Only SJ. Offline chain 2026-12-14 12:44: steps 1-6 PASS.
 <!-- /CHECKPOINT -->
 
 ## The owner's decisions recorded here (2026-12-13)
