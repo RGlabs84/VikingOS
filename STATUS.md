@@ -5,8 +5,8 @@
 - **Join:** VikingOS itself (FastLink not needed): Menu/FastLinkFile.cs, StartJoin.cs, StartButtons.cs; password only to that server.
 - **Lock-up:** FastLink 1.5.3 crashes on a BLANK `password:` line, which ended Valheim's Start; Menu/StartScreenGuard.cs ends that error. Asked the owner: FastLink out of both packs?
 - **Screen runs (2026-12-14, DLL F010C72B):** join (12:51, run 20261214-125120) 20 of 21, the join passing end to end without FastLink, the one fail Steam's index catching up to the restored recent list (list verified original). Menu phase SJ (12:53) 22 of 27: the 5 fails were the test's wrong guess of Valheim's button token (Start did read "Start Game"); test fixed, rerun owed. First join run 12:46 wrote the real recent list (restored; rig fixed).
-- **Blocked on:** the owner's go for one more screen run (both, about 4 minutes).
-- **Next step:** on a go: run-mp.ps1 -JoinOnly and run-autotest.ps1 -Only SJ. Offline chain 2026-12-14 12:44: steps 1-6 PASS.
+- **Blocked on:** nothing. The clean screen rerun is waiting (the owner, 2026-12-14: "Not now").
+- **Next step:** when the owner gives the screen: run-mp.ps1 -JoinOnly and run-autotest.ps1 -Only SJ (both, about 4 minutes). Then the release steps (README NEW IN, design check D13, date the CHANGELOG, fold). Not asked: publishing.
 <!-- /CHECKPOINT -->
 
 ## The owner's decisions recorded here (2026-12-13)
