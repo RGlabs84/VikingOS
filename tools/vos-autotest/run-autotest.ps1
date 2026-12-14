@@ -265,7 +265,10 @@ if (-not $Baseline -and (Test-Path $SplashDll)) {
     Check "R-splash-released" "the splash cards release Valheim's own start-up (SceneLoader released, the menu reached)" ($lo -match 'SceneLoader released at') "see [VikingOS.Splash] lines"
     if ($MenuPack) {
         Check "R-splash-cards" "VikingOS's studio card, then the pack's card, each photographed at full strength" ((Test-Path "$Run\img\splash-card-1.png") -and (Test-Path "$Run\img\splash-card-2.png")) "splash-card-1.png / -2.png in img"
-        Check "R-splash-loading" "the pack's loading picture behind Valheim's progress bar" (($lo -match "the pack's loading picture") -and (Test-Path "$Run\img\splash-loading.png")) "splash-loading.png in img"
+        # placed is what the patcher logs once the picture stands behind the progress bar; the picture of it is taken 0.5 s after the bar
+        # shows, and a menu that loads sooner leaves no picture (run 20261213-222936): the check rests on the placement, the picture is extra
+        $loadingShot = Test-Path "$Run\img\splash-loading.png"
+        Check "R-splash-loading" "the pack's loading picture behind Valheim's progress bar" ($lo -match "the pack's loading picture \(\d+x\d+\) is behind the progress bar") $(if ($loadingShot) { "placed; splash-loading.png in img" } else { "placed (the log); no picture: the progress bar was up less than 0.5 s" })
         Check "R-pack-refused" "the pack's request to hide Start Game is refused with a log line" ($lo -match 'hideButtons "start" is not one VikingOS hides') ""
     }
 }
