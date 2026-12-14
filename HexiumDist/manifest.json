@@ -2,7 +2,7 @@
     "name": "VikingOS",
     "version_number": "0.13.0",
     "website_url": "https://wubarrk.rossgilsonlabs.dev",
-    "description": "Rebuild Valheim's interface: move, resize and turn any HUD or inventory piece in a live edit mode. Gear gets slots beside a live figure of your Viking, with a Wings slot and a helmet toggle. Chat keeps capitals, shares items and GIFs, and trades.",
+    "description": "Move and resize any piece of Valheim's interface, wear gear in slots beside a live Viking, and chat your way: emoji, GIFs, trades, your own colours, shouts without a map pin. Plus a nearby-chests bag and menu packs for servers.",
     "dependencies": [
         "denikson-BepInExPack_Valheim-5.4.2360",
         "ValheimModding-JsonDotNET-13.0.4"
