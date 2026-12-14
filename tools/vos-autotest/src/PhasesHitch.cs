@@ -27,6 +27,17 @@ namespace VOSAutoTest
         const float HitchWindow = 1f;     // "around" an event: from its call to one second after it
 
         sealed class FrameRow { public float Ms, At; public int Frame; public string Tag = ""; public bool Gc0, Gc2; }
+
+        // Every opening of the inventory this session, by any phase (D3.7: phase I's "first opening" is the session's first only when
+        // phase I runs first; in a full run earlier phases have opened it, and run 20261213-220942 measured a warm 11.45 ms that way).
+        static int inventoryOpenings;
+        static bool inventoryWasVisible;
+        void Update()
+        {
+            bool v = InventoryGui.IsVisible();
+            if (v && !inventoryWasVisible) inventoryOpenings++;
+            inventoryWasVisible = v;
+        }
         static readonly List<FrameRow> frames = new List<FrameRow>();
         static bool recordingFrames;
         static string nextTag = "";
@@ -55,6 +66,10 @@ namespace VOSAutoTest
             yield return Sec(2f);
 
             // One opening first, not counted: the panel may be built or placed for the first time on it (a fresh profile, a new spot).
+            int openingsBefore = inventoryOpenings;
+            var figure = BarrkUI.HallOfArms.HallOfArmsPanel._camera;
+            int texBefore = figure.TexturesMade, rendersBefore = figure.Renders;
+            string sizeBefore = figure.TextureSize;
             InventoryGui.instance.Show(null);
             yield return Sec(HitchHold);
             InventoryGui.instance.Hide();
@@ -64,6 +79,9 @@ namespace VOSAutoTest
             // start to here, and what it allocated; then the profiler starts again, so the cycles' line is the cycles' alone.
             Result("INFO", "the first opening after world entry (not counted in the cycles): VikingOS's share",
                 VosShare() + "; allocated: " + BarrkUI.FrameProfiler.AllocBreakdown);
+            Result("INFO", "that opening was the session's first",
+                (openingsBefore == 0 ? "yes" : $"NO: {openingsBefore} earlier opening(s) this session, so it was measured warm")
+                + $"; the figure's texture: {sizeBefore} before, {figure.TextureSize} after, {figure.TexturesMade - texBefore} made at the opening ({texBefore} before it, the prewarm's); renders {rendersBefore} before, {figure.Renders - rendersBefore} at the opening; bytes counted {BarrkUI.FrameProfiler.ByteSource ?? "not yet"}");
             BarrkUI.FrameProfiler.Reset();
 
             frames.Clear();

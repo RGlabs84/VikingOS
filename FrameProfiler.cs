@@ -21,6 +21,11 @@ namespace BarrkUI
     // section (HallSurvey ... HallRefresh) is charged its own bytes and the section around it only the rest; a collection in between
     // shrinks the heap and is counted as 0, not as a negative. Unity's Mono collector has one generation in practice, so every
     // collection shows in GC.CollectionCount(0) and (2) alike: the bytes are the cause to look at.
+    //
+    // EXACT BYTES WHERE THE RUNTIME HAS THEM (0.13.0, D3.6): the game's mscorlib has GC.GetAllocatedBytesForCurrentThread (an icall the
+    // .NET 4.8 reference VikingOS builds against does not show, so it is reached through a delegate). It counts this thread's own
+    // allocations, byte for byte; the heap figure above moves in whole heap blocks and counts every thread. The counter is used only
+    // after a self-test (a 1,000-byte array must move it by at least 1,000); otherwise the heap figure stays. ByteSource says which.
     internal static class FrameProfiler
     {
         public enum Section
@@ -33,6 +38,8 @@ namespace BarrkUI
             HudClock, HudWeight, HudCompass, HudTracker,
             // Detail sections inside HallRefresh (0.13.0, the first opening's 12.69 ms), likewise left out of the total.
             RefreshSockets, RefreshFigure, RefreshDoll, RefreshPage,
+            // Detail sections inside RefreshDoll (0.13.0, D3.7: the figure's 13 ms on a cold first opening), likewise left out.
+            DollTexture, DollCamera,
             Count
         }
 
@@ -63,14 +70,49 @@ namespace BarrkUI
         // Set by the client rig so a run measures without turning on every Trace line.
         public static bool ForceOn { get; set; }
 
+        private static Func<long> _allocated;
+        private static bool _sourceChosen;
+
+        // "per thread" or "heap" (see above); null until the profiler first ran.
+        public static string ByteSource { get; private set; }
+
+        private static long Allocated()
+        {
+            if (!_sourceChosen) ChooseSource();
+            return _allocated != null ? _allocated() : GC.GetTotalMemory(false);
+        }
+
+        private static void ChooseSource()
+        {
+            _sourceChosen = true;
+            ByteSource = "heap";
+            try
+            {
+                var m = typeof(GC).GetMethod("GetAllocatedBytesForCurrentThread", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static, null, Type.EmptyTypes, null);
+                if (m == null) return;
+                var f = (Func<long>)Delegate.CreateDelegate(typeof(Func<long>), m);
+                long a = f();
+                var probe = new byte[1000];
+                long b = f();
+                GC.KeepAlive(probe);
+                if (b - a < 1000) return;
+                _allocated = f;
+                ByteSource = "per thread";
+            }
+            catch (Exception) { _allocated = null; }
+        }
+
         // A start mark, or 0 when off (then Lap does nothing).
         public static long Mark()
         {
             if (!On) return 0;
             Roll();
-            _lastHeap = GC.GetTotalMemory(false);
+            _lastHeap = Allocated();
             return Stopwatch.GetTimestamp();
         }
+
+        // A mark for a detail section INSIDE one already marked: the time only (the bytes run from the last Lap, as for any section).
+        public static long Now() => On ? Stopwatch.GetTimestamp() : 0;
 
         // Adds the time since `mark` to the section and moves the mark on, so consecutive sections need one Mark between them.
         public static void Lap(Section s, ref long mark)
@@ -79,7 +121,7 @@ namespace BarrkUI
             long now = Stopwatch.GetTimestamp();
             _frame[(int)s] += (now - mark) * TicksToMs;
             mark = now;
-            long heap = GC.GetTotalMemory(false);
+            long heap = Allocated();
             if (heap > _lastHeap) { _bytes[(int)s] += heap - _lastHeap; _frameBytes += heap - _lastHeap; }
             _lastHeap = heap;
         }

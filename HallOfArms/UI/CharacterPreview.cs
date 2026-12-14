@@ -23,10 +23,17 @@ namespace BarrkUI.HallOfArms
         public float Yaw;
         public Texture Texture => _texture;
 
+        // For the client rig (0.13.0, D3.7): how many textures the figure has had, and the last one's size.
+        public int TexturesMade { get; private set; }
+        public int Renders { get; private set; }
+        public string TextureSize => _texture != null ? _texture.width + "x" + _texture.height : "none";
+
         public void Render(Player player, int width, int height)
         {
             if (player == null) return;
+            long prof = FrameProfiler.Now();
             Ensure(width, height);
+            FrameProfiler.Lap(FrameProfiler.Section.DollTexture, ref prof);
 
             if (_layersFor != player || Time.time >= _nextLayerScan)
             {
@@ -50,6 +57,8 @@ namespace BarrkUI.HallOfArms
             _light.enabled = true;
             try { _camera.Render(); }
             finally { _light.enabled = false; }
+            Renders++;
+            FrameProfiler.Lap(FrameProfiler.Section.DollCamera, ref prof);
         }
 
         private void Ensure(int width, int height)
@@ -61,6 +70,7 @@ namespace BarrkUI.HallOfArms
                 if (_texture != null) { _texture.Release(); Object.Destroy(_texture); }
                 _texture = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32) { name = "VikingOS hall preview", antiAliasing = 2 };
                 _texture.Create();
+                TexturesMade++;
                 if (_camera != null) _camera.targetTexture = _texture;
             }
             if (_rig != null) return;

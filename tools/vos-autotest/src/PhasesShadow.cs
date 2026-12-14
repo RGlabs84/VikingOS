@@ -97,6 +97,8 @@ namespace VOSAutoTest
                 yield return Sec(2f);
                 var ts = new List<int>(); var ss = new List<float>(); var builds = new List<int>(); var ticks = new List<bool>();
                 var crops = new List<Color32[]>(); int cw = 0, chh = 0;
+                // the screen's bottom-left corner too: a GUI pass left with a texture-sized viewport draws everything after it squeezed there
+                var corner = new List<int>(); var cornerGrab = new Texture2D(240, 80, TextureFormat.RGB24, false);
                 string lastGame = HudWidgets.ClockValues[2];
                 int madeBefore = HudWidgets.ShadowBuilds;
                 Texture2D grab = null;
@@ -123,17 +125,22 @@ namespace VOSAutoTest
                         }
                     ts.Add(bright); ss.Add(underN > 0 ? under / underN : 1f); builds.Add(HudWidgets.ShadowRenders);
                     crops.Add(px); cw = w; chh = h;
+                    cornerGrab.ReadPixels(new Rect(0, 0, 240, 80), 0, 0, false);
+                    int lit = 0; foreach (Color32 q in cornerGrab.GetPixels32()) if ((q.r + q.g + q.b) / 765f >= 0.6f) lit++;
+                    corner.Add(lit);
                     string game = HudWidgets.ClockValues[2];
                     ticks.Add(game != lastGame); lastGame = game;
                 }
+                UnityEngine.Object.Destroy(cornerGrab);
                 int n = ts.Count;
+                int cMed = n > 0 ? corner.OrderBy(v => v).ToList()[n / 2] : 0;
                 var tSorted = ts.OrderBy(v => v).ToList(); var sSorted = ss.OrderBy(v => v).ToList();
                 float tMed = n > 0 ? tSorted[n / 2] : 0f, sMed = n > 0 ? sSorted[n / 2] : 0f;
                 var bad = new List<string>(); int saved = 0;
                 for (int i = 0; i < n; i++)
                     if (Mathf.Abs(ts[i] - tMed) > tMed * 0.35f || ss[i] > sMed + 0.12f)
                     {
-                        bad.Add($"frame {i}: text {ts[i]} (median {tMed:0}), shadow {ss[i]:0.00} (median {sMed:0.00}){(ticks[i] ? ", a tick" : "")}{(i > 0 && builds[i] != builds[i - 1] ? ", shadow redrawn" : "")}");
+                        bad.Add($"frame {i}: text {ts[i]} (median {tMed:0}), shadow {ss[i]:0.00} (median {sMed:0.00}){(ticks[i] ? ", a tick" : "")}{(i > 0 && builds[i] != builds[i - 1] ? ", shadow redrawn" : "")}, bottom-left corner lit {corner[i]} (median {cMed})");
                         if (saved < 4 && grab != null && crops[i].Length == cw * chh)
                         {
                             try
