@@ -46,3 +46,54 @@ are checked in `DESIGN-CHECK.tsv` (the `design-check` skill).
 4. Loaded, each keeps the promises of its take: nothing overlaps, everything keeps a 16 px margin from the screen edge, stamina's bar bottom is level with health's and eitr's middle with stamina's (within 2 px).
 5. Point 4 holds at a second resolution as well as at 1920 x 1080.
 6. The demos place the whole HUD (pieces they do not name go back to their default spots, as with every preset) and nothing else: loading one leaves the player's theme colours, text sizes, chat settings and which widgets are switched on (with their compass-pin choices) as they were. The files carry only "8 - Window Positions" entries (positions and sizes), and a preset load leaves any entry it does not carry alone.
+
+## 6. The six-place rune row (0.13.0, the owner: "Grow the row to six")
+
+1. The Hall of Arms rune row has six places: VikingOS's four, the quest mod's journal while its API offers one, and the rest free for other mods' stones.
+
+## 7. VikingRunes and VikingWidgets: other mods' stones and HUD widgets (0.13.0, the owner: "Ship both anyway")
+
+1. Another mod, found by reflection only, can register a stone on the rune row (in a free place; past them refused) and a click runs its callback.
+2. The rules hold: the same key under the same owner replaces; another owner's key, a bad key and a full row are refused.
+3. A stone or widget whose callback throws three times is switched off; the Hall of Arms and the HUD go on.
+4. A registered widget is drawn on the HUD, its place is a local setting, and layout presets carry it.
+5. A separate plugin with its own id and no reference to VikingOS registers a stone and a widget, and they work.
+
+## 8. Menu packs (0.13.0, the owner's answers on the main-menu API page)
+
+1. A pack is files only, found in `config/VikingOS/MenuPack` or a modpack's plugins; no pack code runs.
+2. A pack's title takes the place of Valheim's logo; its background stands behind the main menu.
+3. A pack can hide Valheim's buttons, never Start Game, Settings or Quit.
+4. A pack's music plays as the menu's music.
+5. A pack's picture is on the loading screens.
+6. The start-up splash shows VikingOS's card, then the pack's, before Valheim's own; the patcher changes nothing else and the game starts.
+7. Anything wrong in a pack is refused piece by piece with a log line; the rest stands.
+
+## 9. A replacement scene behind the menu (0.13.0, the owner's answers on the scene-API page)
+
+1. A pack's scene of Valheim's build pieces stands behind the main menu; a piece the game does not have is left out and named.
+2. A scene carries data, never code: no script but Unity's own is left in it, no physics.
+3. The menu's camera and the character select's spot move to the scene's.
+4. Valheim's own props inside the scene's area are hidden; its ground, sea and sky stay; a character is never hidden.
+5. A Unity asset bundle's prefab stands in the scene with its scripts removed.
+6. The piece cap (10,000 by default) is applied while reading: a huge scene cannot stall the menu.
+7. The example scene ships as the owner approved it.
+
+## 10. The nearby-chests bag (0.13.0, the owner's answers on the nearby-chests page)
+
+1. A Nearby chests button stands under the bag, and under the container panel when a chest or a Backpacks backpack is open; greyed while the server has the bag off.
+2. The server lists the 48 nearest chests within its range that the player may use; not one past the range, another player's private one, one under another player's ward, or one in use.
+3. The bag shows one cell per kind with its total across chests, grouped by type.
+4. A click takes a stack from the nearest chest holding it; the chest is in use during the move and closed after.
+5. A stack put back goes to the nearest chest already holding that kind with room.
+6. The server refuses a chest that is private, warded, past the range or in use, for a joined client as for the host.
+7. The timed refresh does not hitch.
+8. With Backpacks by Smoothbrain installed the button still stands clear of the backpack's panel.
+
+## 11. The quest mod hosted by VikingOS (0.13.0)
+
+1. VikingOS reads the quest mod's API (ApiVersion 1) and shows its journal stone while the journal is available; the rune opens and closes the quest mod's journal.
+
+## 12. Text shadows on the HUD (0.13.0, the owner's pick pending)
+
+1. The HUD's text shadow is the way the owner picks on the shadow-takes page.
