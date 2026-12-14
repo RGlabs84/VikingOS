@@ -121,7 +121,7 @@ namespace BarrkUI
             typeof(MenuPack.StartJoin.JoinPatch),
             typeof(MenuPack.StartJoin.PasswordPatch),
             typeof(MenuPack.StartJoin.BackPatch),
-            typeof(MenuPack.StartJoin.ErrorPatch),
+            typeof(MenuPack.StartJoin.MenuPatch),
 
             // The nearby-chests bag (0.13.0, Chests/): its button, the drop onto its window, and the silent open of a chest for a move.
             typeof(Chests.NearbyButton.UpdatePatch),

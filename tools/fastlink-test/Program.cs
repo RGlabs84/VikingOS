@@ -3,9 +3,11 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using BarrkUI.MenuPack;
+using HarmonyLib;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 using YamlDotNet.Core;
@@ -107,6 +109,7 @@ internal static class Program
         Hand();
         Refusals();
         Serialized();
+        StartScreen();
 
         string dll = args.FirstOrDefault(a => a.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) && File.Exists(a));
         if (dll == null) Skip("FastLink's own example file: no FastLink.dll given");
@@ -215,6 +218,58 @@ internal static class Program
             $"{same} of {values.Length}" + (wrong.Count > 0 ? ", differing: value " + string.Join(", ", wrong.Select(x => x.ToString()).ToArray()) : ""));
     }
 
+    // ---- a start screen under Harmony: Start() calls SetupGui() and then does the rest of the start-up
+    private static bool _rest, _ours;
+    private static string _logged = "";
+
+    private sealed class StandInStartup
+    {
+        [MethodImpl(MethodImplOptions.NoInlining)] internal void Start() { SetupGui(); _rest = true; }
+        [MethodImpl(MethodImplOptions.NoInlining)] private void SetupGui() { }
+    }
+
+    private static void OtherModsPostfix() => throw new NullReferenceException("another mod's");
+    private static void OurPostfix() => _ours = true;
+    private static Exception OurFinalizer(Exception __exception) { _ours = true; return StartScreenGuard.Contain(__exception, s => _logged = s); }
+
+    private static Exception RunStart()
+    {
+        _rest = _ours = false;
+        _logged = "";
+        try { new StandInStartup().Start(); return null; }
+        catch (Exception e) { return e; }
+    }
+
+    private static void StartScreen()
+    {
+        var harmony = new Harmony("vos.fastlink.test");
+        var setupGui = AccessTools.Method(typeof(StandInStartup), "SetupGui");
+        HarmonyMethod Ours(string name, int priority = -1) => new HarmonyMethod(typeof(Program), name) { priority = priority };
+        var fastLinks = new HarmonyMethod(AccessTools.Method(typeof(FastLink.Util.StandInTooltip), "Postfix"));
+
+        harmony.Patch(setupGui, postfix: fastLinks);
+        harmony.Patch(setupGui, postfix: Ours(nameof(OurPostfix), Priority.Last));
+        Exception thrown = RunStart();
+        Check(thrown is NullReferenceException && !_ours && !_rest, "the fault: FastLink's error skips a later postfix and cuts Start short",
+            $"thrown {thrown?.GetType().Name ?? "nothing"}, postfix ran {_ours}, rest of Start ran {_rest}");
+
+        harmony.UnpatchSelf();
+        harmony.Patch(setupGui, postfix: fastLinks);
+        harmony.Patch(setupGui, finalizer: Ours(nameof(OurFinalizer)));
+        thrown = RunStart();
+        Check(thrown == null && _ours && _rest, "VikingOS's finalizer: its work runs, the error ends there, the rest of Start runs",
+            $"thrown {thrown?.GetType().Name ?? "nothing"}, ours ran {_ours}, rest of Start ran {_rest}");
+        Check(_logged.Contains("StandInTooltip"), "the ended error is written to the log with its stack");
+
+        harmony.UnpatchSelf();
+        harmony.Patch(setupGui, postfix: Ours(nameof(OtherModsPostfix)));
+        harmony.Patch(setupGui, finalizer: Ours(nameof(OurFinalizer)));
+        thrown = RunStart();
+        Check(thrown is NullReferenceException && _ours && !_rest && _logged.Length == 0, "an error that is not FastLink's is left to travel",
+            $"thrown {thrown?.GetType().Name ?? "nothing"}, ours ran {_ours}");
+        harmony.UnpatchSelf();
+    }
+
     // FastLink's example file: the lines its Servers.Init appends to a new file
     private static void Stock(string dll)
     {
@@ -232,5 +287,15 @@ internal static class Program
         Same("FastLink's own example file reads as the reference reads it", text.ToString());
         FastLinkFile.TryParse(text.ToString(), out List<FastLinkServer> read, out _);
         Check(read.Count > 0 && FastLinkFile.Usable(read).Count == 0, "none of its example servers is joined", $"{FastLinkFile.Usable(read).Count} usable of {read.Count}");
+    }
+}
+
+namespace FastLink.Util
+{
+    // throws from a FastLink namespace, as FastLink's ServerTooltip.Build did
+    internal static class StandInTooltip
+    {
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void Postfix() => throw new System.NullReferenceException("a stand-in for FastLink's");
     }
 }

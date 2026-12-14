@@ -17,9 +17,14 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="../../Menu/FastLinkFile.cs" Link="Repo/FastLinkFile.cs" />
+    <Compile Include="../../Menu/StartScreenGuard.cs" Link="Repo/StartScreenGuard.cs" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="Mono.Cecil"><HintPath>$(LibsTools)/Mono.Cecil.dll</HintPath><Private>true</Private></Reference>
     <Reference Include="YamlDotNet"><HintPath>$(LibsTools)/YamlDotNet.dll</HintPath><Private>true</Private></Reference>
+    <!-- the game's own Harmony (BepInEx's), for the start-screen check -->
+    <Reference Include="0Harmony"><HintPath>$(LibsTools)/0Harmony.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="MonoMod.Utils"><HintPath>$(LibsTools)/MonoMod.Utils.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="MonoMod.RuntimeDetour"><HintPath>$(LibsTools)/MonoMod.RuntimeDetour.dll</HintPath><Private>true</Private></Reference>
   </ItemGroup>
 </Project>

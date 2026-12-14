@@ -5,6 +5,7 @@
 
 - **Owner:** "use the azulink for the start button", then "Take over Start" (VikingOS joins itself, not through FastLink) and "support fastlink \"style\" (ie existing) files".
 - **How it joins:** reads `BepInEx/config/Azumatt.FastLink_servers.yml` with its own small reader (no YAML library shipped; tools/fastlink-test holds it against YamlDotNet), then Valheim's invite path (`ProceedJoinRequest`): character screen, `JoinServer`. The password is set in `FejdStartup.ServerPassword` only for the length of `ZNet.RPC_ClientHandshake` of that exact server, and not again after the server refused it. FastLink's example entries are never joined. FastLink's join queue (`joindelay`) and mod warnings are not reproduced.
+- **The start-screen lock-up:** FastLink's `ServerTooltip.Build` reads `definition.password.Length`; a blank `password:` line gives null. The throw skips every later `SetupGui` postfix and ends `FejdStartup.Start`, so `ZSteamMatchmaking` is never initialised and `SteamworksMatchmaking.Tick` throws every frame (rig run 20261214-120744: 8,632). VikingOS's menu pack and password check are now finalizers, and a FastLink error stops at `SetupGui` (Menu/StartScreenGuard.cs). Not seen in game.
 - **Worktree builds:** the projects and rigs now find libs-Tools four folders up from `.claude/worktrees/<name>` (no junction; libs-Tools/BUILD-GATE-AND-WORKTREE-FACTS.md).
 - **Open:** four answers on the review page (STATUS checkpoint has the link), and everything they decide. See STATUS.
 

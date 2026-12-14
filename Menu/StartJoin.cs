@@ -149,15 +149,14 @@ namespace BarrkUI.MenuPack
             private static void Postfix() => Forget();
         }
 
-        // the menu is back (every load of it shows the last connection's error, if any): a wrong password in the file is not sent again, so
-        // the next try gets Valheim's own password box
-        [HarmonyPatch(typeof(FejdStartup), "ShowConnectError")]
-        internal static class ErrorPatch
+        // the menu is back: a wrong password in the file is not sent again, so the next try gets Valheim's own password box. On SetupGui
+        // and as a finalizer, so another mod's error on the start screen cannot skip it (StartScreenGuard.cs).
+        [HarmonyPatch(typeof(FejdStartup), "SetupGui")]
+        internal static class MenuPatch
         {
-            private static void Postfix(ZNet.ConnectionStatus statusOverride)
+            private static void Finalizer()
             {
-                ZNet.ConnectionStatus status = statusOverride == ZNet.ConnectionStatus.None ? ZNet.GetConnectionStatus() : statusOverride;
-                if (status == ZNet.ConnectionStatus.ErrorPassword && _sentTo.Length > 0 && Refused.Add(_sentTo))
+                if (ZNet.GetConnectionStatus() == ZNet.ConnectionStatus.ErrorPassword && _sentTo.Length > 0 && Refused.Add(_sentTo))
                     Warn("the server refused the password in the servers file: Valheim asks for it next time");
                 Forget();
             }

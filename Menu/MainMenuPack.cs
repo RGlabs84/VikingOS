@@ -42,14 +42,22 @@ namespace BarrkUI.MenuPack
         [HarmonyPriority(Priority.Last)]
         internal static class SetupGuiPatch
         {
-            private static void Postfix(FejdStartup __instance)
+            // A FINALIZER, not a postfix: a postfix is skipped when another mod's before it throws; this runs all the same, and ends
+            // FastLink's error there so the rest of the start screen goes on (StartScreenGuard.cs).
+            private static Exception Finalizer(FejdStartup __instance, Exception __exception)
+            {
+                Apply(__instance);
+                return StartScreenGuard.Contain(__exception, s => Plugin.Log.LogWarning("[start screen] " + s));
+            }
+
+            private static void Apply(FejdStartup fs)
             {
                 MenuPackFile p = Current();
-                if (p == null || __instance == null) return;
-                Piece("title", () => Title(__instance, p));
-                Piece("background", () => Background(__instance, p));
-                Piece("hidden buttons", () => Hide(__instance, p));
-                Piece("music", () => { if (p.Music != null) __instance.StartCoroutine(Music(p.Music)); });
+                if (p == null || fs == null) return;
+                Piece("title", () => Title(fs, p));
+                Piece("background", () => Background(fs, p));
+                Piece("hidden buttons", () => Hide(fs, p));
+                Piece("music", () => { if (p.Music != null) fs.StartCoroutine(Music(p.Music)); });
             }
         }
 
