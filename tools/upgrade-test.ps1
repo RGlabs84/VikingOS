@@ -136,7 +136,13 @@ function Read-Cache {
 # The NEW DLL's own attributes (Mono.Cecil from the pack): the truth the cache must hold after the update.
 function Read-Attributes($dll) {
     Add-Type -Path "$Pack\BepInEx\core\Mono.Cecil.dll" -ErrorAction SilentlyContinue
-    $asm = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($dll)
+    # BepInDependency's flags are an enum in BepInEx.dll: without its folder to resolve from, Cecil cannot decode them, and
+    # PowerShell turns that into a null (the first VikingOS run stopped here, before the second start, 2026-12-14).
+    $resolver = New-Object Mono.Cecil.DefaultAssemblyResolver
+    $resolver.AddSearchDirectory("$Pack\BepInEx\core")
+    $rp = New-Object Mono.Cecil.ReaderParameters
+    $rp.AssemblyResolver = $resolver
+    $asm = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($dll, $rp)
     try {
         $ver = $null; $deps = @(); $procs = @()
         foreach ($t in $asm.MainModule.Types) {
