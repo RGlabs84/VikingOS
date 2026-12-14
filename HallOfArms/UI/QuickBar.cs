@@ -163,6 +163,7 @@ namespace BarrkUI.HallOfArms
 
                 bar.Counts[i] = Text(cell, sample, 13f, TextAlignmentOptions.BottomRight, Color.white, new Vector2(2f, 1f));
                 bar.KeyTexts[i] = bar.Keys ? Text(cell, sample, 11f, TextAlignmentOptions.TopLeft, NorseArt.Gold, new Vector2(4f, 2f)) : null;
+                if (bar.Keys) _keysDirty = true;   // new labels: their names are written on the next refresh
                 bar.Stacks[i] = int.MinValue;
             }
             bar.Root.gameObject.SetActive(false);
@@ -188,12 +189,28 @@ namespace BarrkUI.HallOfArms
             if (!show) return;
 
             var keys = Configuration.ConfigManager.hallOfArmsQuickKeys;
-            for (int i = 0; i < bar.Max; i++)
+            if (_keyTexts == null || _keyTexts.Length != bar.Max) { _keyTexts = new string[bar.Max]; _keysDirty = true; }
+            if (!_keysWatched && keys != null)
             {
-                ShowItem(bar, i, QuickSlots.ItemIn(i));
-                bar.KeyTexts[i].text = keys != null && i < keys.Length && keys[i] != null ? Short(keys[i].Value) : "";
+                // The key names are made again only when a key setting changes (0.13.0, D3.6: Short made two strings and an enumerator per
+                // slot on every frame, about 340 bytes a frame for the collector in the client rig's cycles).
+                _keysWatched = true;
+                foreach (var k in keys) if (k != null) k.SettingChanged += (_, __) => _keysDirty = true;
             }
+            if (_keysDirty)
+            {
+                _keysDirty = false;
+                for (int i = 0; i < bar.Max; i++)
+                {
+                    _keyTexts[i] = keys != null && i < keys.Length && keys[i] != null ? Short(keys[i].Value) : "";
+                    if (bar.KeyTexts[i] != null) bar.KeyTexts[i].text = _keyTexts[i];
+                }
+            }
+            for (int i = 0; i < bar.Max; i++) ShowItem(bar, i, QuickSlots.ItemIn(i));
         }
+
+        private static string[] _keyTexts;
+        private static bool _keysDirty = true, _keysWatched;
 
         private static void RefreshQuiver(bool show, Player p)
         {
