@@ -290,7 +290,8 @@ namespace VOSAutoTest
                 $"Swedish: {(loaded.ContainsKey("Swedish") ? sw.ToString() : "not loaded")} key(s), want 1 (the unknown key in the same file is ignored)");
             string bep = BepLog();
             Check(bep.Contains("broken.json skipped"), "9L: a broken translation file is skipped with a warning, never an error", bep.Contains("broken.json skipped") ? "warning logged" : "no 'broken.json skipped' line");
-            Check(bep.Contains("Localization: 11 languages"), "9L: the log names the languages", bep.Split('\n').FirstOrDefault(l => l.Contains("Localization: ") && l.Contains("languages")) ?? "no line");
+            // the detail quotes VikingOS's own line (another mod's localization line can come first: the quest mod's did in run 20261213-220942)
+            Check(bep.Contains("Localization: 11 languages"), "9L: the log names the languages", bep.Split('\n').FirstOrDefault(l => l.Contains("Localization: 11 languages")) ?? "no line");
             Check(File.Exists(Path.Combine(VosLocalization.OverrideDir, VosLocalization.TemplateFile)), "9L: TEMPLATE-English.json is written beside the overrides", VosLocalization.OverrideDir);
 
             string wireKey = VosText.English.Keys.FirstOrDefault(k => k.StartsWith("vos_wire_", StringComparison.Ordinal) && VosText.English[k].Contains("$1") && !VosText.English[k].Contains("$2"));
