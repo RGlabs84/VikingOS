@@ -28,31 +28,23 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 
 ---
 
-{{rune ᛞ | NEW IN {{version}} | YOUR VIKING · YOUR WINGS | 8b1e1e}}
+{{rune ᛞ | NEW IN {{version}} | SHOUT UNSEEN · YOUR SERVER'S MENU | 8b1e1e}}
 
-**Your Viking stands beside your bag, your wings have a slot of their own, one click hides your helmet, and your guild or group chat can be held open.**
+**Shout without giving away where you stand, colour the chat your way, take from the chests around you without opening them, and give your server start screens of its own.**
 
-🧍 **Preview.** The new default {{key Arrangement}}: the slim panel on your bag, with your live figure beside the slots. Drag to turn them, drop gear on them to wear it. The rune stones stay; the big HALL OF ARMS title is gone from every arrangement.
+📣 **Shout without a map pin.** A *Hide Pin* button beside *Shout* on the chat bar ({{key Hide My Position When Shouting}}). Your shouts still reach everyone's chat, but no Shout pin lands on their map and no floating text marks where you stand, for players without VikingOS too. It hides what a shout gives away: a player who shares their position on the map is still shown by that. The server decides with {{key Allow Hidden Shouts}} (on unless its owner turns it off); off, the button greys out and the server puts the real position back on every shout.
 
-{{shot screenshots/02-preview-figure.png | The Hall of Arms panel: slot cells in columns, rune stones below and the Viking figure at the right | Preview: the slots on your bag's edge, the rune stones beneath, and your figure beside them.}}
+🎨 **Your own chat colours.** One per channel: {{key Say Colour}}, {{key Shout Colour}}, {{key Whisper Colour}}, and {{key Guild Colour}} and {{key Group Colour}} with **Guilds** and **Groups** installed. They show on your screen only, in the chat log and above a speaker's head. Each starts unset, which keeps today's colours.
 
-🪽 **A Wings slot.** With **Wings of the Valkyrie** installed, your wings leave the Cape slot for one of their own, so a cape and wings no longer fight over one cell.
+🧰 **The nearby-chests bag.** A *Nearby chests* button under your bag opens one searchable bag of every stack in the chests around you, grouped by kind, with the total of each. Click a stack to take it, drop one from your bag to put it back. The server decides which chests you may use: within its {{key Range}} (20 m unless changed, 40 at most), by Valheim's own privacy and ward rules, and never a chest someone else has open. Off with {{key Nearby Chests}} on the server.
 
-{{shot screenshots/03-wings-slot.png | The slot panel with a pair of green wings in their own cell and a blue cape worn in the Cape cell | Wings in a slot of their own, with a cape worn in the Cape slot.}}
+🏰 **Menu packs: your server's own start screens.** A server can give the main menu its own title, background, music and loading pictures, and stand a 3D scene of its own behind the menu and the character select: Valheim's pieces from a list (saved in game with `vikingos_menuscene save`, or a PlanBuild blueprint) and an asset bundle for models of its own. A pack is files only; no pack code ever runs. An example ships in *plugins/MenuPack-Example*, switched off until you rename its file (its README says how). Off with {{key Use Menu Pack}}.
 
-👁 **Hide your helmet.** A small eye on the Helm slot. One click hides it, another brings it back. The armour stays, and everyone sees it the same way.
+🎬 **A start-up card.** "A Thorium Wubarrk Production" for two seconds before Valheim's own logos, as an example of the splash cards a pack can add. A click skips it; {{key Studio Card On Start}} turns it off.
 
-{{shot screenshots/04-helmet-eye.png | The slot panel with the Helm slot's eye marked as hidden and the figure bare headed | The helmet hidden with one click: the figure is bare headed, the helmet is still worn.}}
+🔹 **A small patcher comes with it.** The start-up card and a pack's splash cards need *patchers/VikingOS.Splash.dll*, which VikingOS's package now carries; it changes nothing else in the game.
 
-🔒 **Guild and Group chat lock.** With **Guilds** or **Groups** installed, one small *Lock* button ends the chat bar. Click it and what you type goes to your guild, click again for your group, again for normal chat. It is the mods' own `/g` and `/p` lock, so the two always agree. Without them there is no button.
-
-{{shot screenshots/05-chat-lock.png | The right end of the chat button bar with Whisper, Reply, Trade and a small Lock button | The Lock button at the end of the chat bar, dimmed here because this player is in no guild or group.}}
-
-🔹 **Two things move once.** Every profile moves to *Preview* the first time 0.12.0 starts, and the **clock and compass** move to the bottom right corner, side by side, out of the way of the slots. Put either back where you like and it stays: it is not done twice.
-
-🔹 **Wings and a cape:** whether both can be worn at once is still up to the server's `WingsSlot` setting in Wings of the Valkyrie.
-
-🔹 **Versions must match.** A server on 0.11.4 will not accept a client on 0.12.0. Update the server and its players together.
+🔹 **Versions must match.** A server on 0.12 and a player on 0.13.0 cannot play together, either way round. Update the server and its players together.
 
 ---
 

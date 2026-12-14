@@ -4,36 +4,35 @@
   "plan": {
     "new_in": [
       {
-        "id": "preview",
-        "claim": "your live figure beside the slots",
+        "id": "hidden-shout",
+        "claim": "A *Hide Pin* button beside *Shout* on the chat bar",
         "visible": true
       },
       {
-        "id": "wings-slot",
-        "claim": "your wings leave the Cape slot for one of their own",
+        "id": "chat-colours",
+        "claim": "One per channel",
         "visible": true
       },
       {
-        "id": "helmet-eye",
-        "claim": "A small eye on the Helm slot",
+        "id": "nearby-chests",
+        "claim": "opens one searchable bag of every stack in the chests around you",
         "visible": true
       },
       {
-        "id": "chat-lock",
-        "claim": "ends the chat bar",
+        "id": "menu-pack",
+        "claim": "stand a 3D scene of its own behind the menu and the character select",
         "visible": true
       },
       {
-        "id": "moves-once",
-        "claim": "Two things move once",
+        "id": "studio-card",
+        "claim": "for two seconds before Valheim's own logos",
+        "visible": true
+      },
+      {
+        "id": "patcher",
+        "claim": "A small patcher comes with it",
         "visible": false,
-        "why": "an upgrade note about two one-time moves, nothing on screen to picture"
-      },
-      {
-        "id": "wings-and-cape",
-        "claim": "Wings and a cape",
-        "visible": false,
-        "why": "a note on a server setting of another mod, nothing on screen to picture"
+        "why": "an install note about a file in the package, nothing on screen to picture"
       },
       {
         "id": "versions-match",
