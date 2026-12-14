@@ -208,6 +208,9 @@ namespace VOSAutoTest
 
         IEnumerator Main()
         {
+            // Joining a server writes Valheim's "recent servers" list, which lives in Steam Cloud and NOT in the run's save folder (the join
+            // test changed the owner's list on 2026-12-14; put back from serverlist_local, hash for hash). Valheim's own switch, set first.
+            SaveSystem.SetSessionFlags(SaveSystemSessionFlags.DontSaveServerList);
             Log($"VOSAutoTest: results in {Out}; overall timeout {timeoutSeconds:0} s");
             yield return WaitFor(() => FejdStartup.instance != null, 300f);
             if (!waitOk) { Result("FAIL", "main menu", "FejdStartup never appeared within 300 s"); yield return Quit(); yield break; }
