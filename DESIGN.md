@@ -28,7 +28,8 @@ are checked in `DESIGN-CHECK.tsv` (the `design-check` skill).
 1. With debug logging on, a frame where VikingOS's own work takes over 8 ms is logged with a per-section breakdown.
 2. The client rig opens and closes the inventory twenty times and records every frame. It records the same with VikingOS removed (`-Baseline`), so the two can be compared.
 3. No fix is claimed until the numbers name a cause.
-4. With the fixes, the worst frame within a second of opening and of closing the inventory is no worse than the game's own without VikingOS (the same 20 cycles, the baseline run).
+4. VikingOS adds at most about 3 ms to the game's own worst frame within a second of opening and of closing the inventory (the owner's decision, 2026-12-14, "Accept, reword" on the lead's pop-up: step 8's 19.8 and 21.4 ms against the baseline's 17.2 and 18.0, inside the five baseline runs' spread after an opening and 3.0 ms over it after a closing, with VikingOS's own work at most 3.10 ms a frame).
+   Which part makes the 3 ms (VikingOS's own work or the collections the accepted IMGUI cost brings) is on the next version's to-do list.
 5. VikingOS's own work stays under 8 ms in every frame of the 20 cycles.
 6. VikingOS's own per-frame code allocates nothing with the inventory shut (the client rig's phase AL). What Unity's IMGUI allocates for
    each text line it draws (about 48 bytes) and each button (about 32) stays, so the collector runs more often than without VikingOS
