@@ -30,7 +30,10 @@ are checked in `DESIGN-CHECK.tsv` (the `design-check` skill).
 3. No fix is claimed until the numbers name a cause.
 4. With the fixes, the worst frame within a second of opening and of closing the inventory is no worse than the game's own without VikingOS (the same 20 cycles, the baseline run).
 5. VikingOS's own work stays under 8 ms in every frame of the 20 cycles.
-6. VikingOS allocates nothing on every frame of normal play in the layout engine, so the collector runs no more often than without VikingOS.
+6. VikingOS's own per-frame code allocates nothing with the inventory shut (the client rig's phase AL). What Unity's IMGUI allocates for
+   each text line it draws (about 48 bytes) and each button (about 32) stays, so the collector runs more often than without VikingOS
+   (4 collections against the baseline's 1 over the 20 cycles). The owner accepted that cost on 2026-12-14 ("Accept Unity's cost", on
+   the lead's pop-up) instead of drawing the widgets' text from cached images, which changes how its edges look.
 7. VikingOS's share of the first opening after entering a world is under 16 ms.
 8. The figure in the gear panel is drawn at most every other frame while the inventory is open, and a gear change on its own frame.
 
