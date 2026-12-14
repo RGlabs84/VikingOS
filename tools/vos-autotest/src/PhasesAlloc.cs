@@ -18,7 +18,10 @@ namespace VOSAutoTest
 {
     public partial class AutoTest
     {
-        const int AllocCalls = 1000;
+        // 10,000 calls, three repeats, the LOWEST kept: the heap figure moves in whole blocks and other threads only ever add to it, so
+        // 1,000 calls left a few blocks of noise (ShippedLayoutPrompt.Draw read 8.2 then 32.8 bytes a call on two runs).
+        const int AllocCalls = 10000;
+        const int AllocRepeats = 3;
 
         static readonly List<(string Name, Action Call)> allocGui = new List<(string, Action)>();
         static readonly Dictionary<string, double> allocGuiResult = new Dictionary<string, double>();
@@ -38,15 +41,19 @@ namespace VOSAutoTest
 
         static double MeasureCalls(Action call)
         {
-            for (int attempt = 0; attempt < 3; attempt++)
+            double best = double.NaN;
+            for (int attempt = 0, kept = 0; attempt < AllocRepeats + 3 && kept < AllocRepeats; attempt++)
             {
                 int gc = GC.CollectionCount(0);
                 long a = GC.GetTotalMemory(false);
                 for (int i = 0; i < AllocCalls; i++) call();
                 long b = GC.GetTotalMemory(false);
-                if (GC.CollectionCount(0) == gc) return (double)(b - a) / AllocCalls;
+                if (GC.CollectionCount(0) != gc) continue;   // a collection fell in: not counted
+                kept++;
+                double v = (double)(b - a) / AllocCalls;
+                if (double.IsNaN(best) || v < best) best = v;
             }
-            return double.NaN;
+            return best;
         }
 
         static void Safe(Action a) { try { a(); } catch (Exception) { } }
@@ -87,9 +94,10 @@ namespace VOSAutoTest
             };
             allocGui.Clear();
             allocGui.Add(("PanelFrame.Draw", () => PanelFrame.Draw()));
-            allocGui.Add(("HudWidgets.DrawClock", () => HudWidgets.DrawClock()));
-            allocGui.Add(("HudWidgets.DrawWeight", () => HudWidgets.DrawWeight()));
-            allocGui.Add(("HudWidgets.DrawCompass", () => HudWidgets.DrawCompass()));
+            // each widget alone: the rect list is reset per call, as HudWidgets.Draw does, so its growth in this loop is not charged
+            allocGui.Add(("HudWidgets.DrawClock", () => { BarrkUI.Layout.LayoutSnap.BeginWidgetRects(); HudWidgets.DrawClock(); }));
+            allocGui.Add(("HudWidgets.DrawWeight", () => { BarrkUI.Layout.LayoutSnap.BeginWidgetRects(); HudWidgets.DrawWeight(); }));
+            allocGui.Add(("HudWidgets.DrawCompass", () => { BarrkUI.Layout.LayoutSnap.BeginWidgetRects(); HudWidgets.DrawCompass(); }));
             allocGui.Add(("HudWidgets.Draw (all of it)", () => HudWidgets.Draw()));
             allocGui.Add(("QuickBar.OnGUI", () => BarrkUI.HallOfArms.QuickBar.OnGUI()));
             allocGui.Add(("MinimapControls.OnGUI", () => BarrkUI.Skin.MinimapControls.OnGUI()));
@@ -104,9 +112,12 @@ namespace VOSAutoTest
             var gc = new GUIContent("Local");
             GUIStyle KeyS() => HudWidgets.KeyStyle(1f);
             GUIStyle ValS() => HudWidgets.ValueStyle(1f);
-            allocSub.Add(("GUI.Label(GUIContent) key style", () => GUI.Label(cr, gc, KeyS())));
-            allocSub.Add(("GUI.Label(GUIContent) value style", () => GUI.Label(cr, gc, ValS())));
-            allocSub.Add(("GUI.Label(string) value style", () => GUI.Label(cr, "11:17 PM", ValS())));
+            allocSub.Add(("GUI.Label(GUIContent) the widgets' key style", () => GUI.Label(cr, gc, KeyS())));
+            allocSub.Add(("GUI.Label(GUIContent) the widgets' value style", () => GUI.Label(cr, gc, ValS())));
+            allocSub.Add(("GUI.Label(GUIContent) the theme's Value style, rich text on", () => GUI.Label(cr, gc, SharedUI.GiltFrameTheme.Value)));
+            var richOff = new GUIStyle(SharedUI.GiltFrameTheme.Value) { richText = false };
+            allocSub.Add(("GUI.Label(GUIContent) the theme's Value style, rich text off", () => GUI.Label(cr, gc, richOff)));
+            allocSub.Add(("GUI.Label(string) the widgets' value style", () => GUI.Label(cr, "11:17 PM", ValS())));
             allocSub.Add(("HudWidgets.Label", () => HudWidgets.Label(cr, "Local", KeyS())));
             allocSub.Add(("GUI.DrawTexture(a shadow texture)", () => { if (HudWidgets.LastShadowTexture != null) GUI.DrawTexture(cr, HudWidgets.LastShadowTexture); }));
             allocSub.Add(("GUI.color set and put back", () => { Color c = GUI.color; GUI.color = new Color(c.r, c.g, c.b, 0.7f); GUI.color = c; }));
@@ -128,6 +139,8 @@ namespace VOSAutoTest
             var plus = new GUIContent("+");
             allocSub.Add(("GUI.Button(string) gilt style", () => GUI.Button(cr, "+", SharedUI.GiltFrameTheme.Button)));
             allocSub.Add(("GUI.Button(GUIContent) gilt style", () => GUI.Button(cr, plus, SharedUI.GiltFrameTheme.Button)));
+            var buttonOff = new GUIStyle(SharedUI.GiltFrameTheme.Button) { richText = false };
+            allocSub.Add(("GUI.Button(GUIContent) gilt style, rich text off", () => GUI.Button(cr, plus, buttonOff)));
 
             var rows = new Dictionary<string, double>();
             for (int round = 0; round < 2; round++)
@@ -146,7 +159,7 @@ namespace VOSAutoTest
                 : string.Format(IC, "{0} {1:0.0}{2}", kv.Key, kv.Value, guarded.Contains(kv.Key) ? " (may be guarded: low)" : "");
             var allocating = rows.Where(kv => double.IsNaN(kv.Value) || kv.Value >= 1.0).OrderByDescending(kv => double.IsNaN(kv.Value) ? 1e9 : kv.Value).ToList();
             var clean = rows.Where(kv => !double.IsNaN(kv.Value) && kv.Value < 1.0).Select(kv => kv.Key).ToList();
-            Result("INFO", $"AL bytes a call, the inventory shut ({AllocCalls} calls each, the second round)",
+            Result("INFO", $"AL bytes a call, the inventory shut ({AllocCalls} calls each, the lowest of {AllocRepeats} repeats, the second round)",
                 allocating.Count == 0 ? "every entry point under 1 byte a call" : string.Join("; ", allocating.Select(Line)));
             Result("INFO", "AL the pieces a widget is made of, bytes a call (not part of AL1)",
                 string.Join("; ", allocSubResult.OrderByDescending(kv => double.IsNaN(kv.Value) ? 1e9 : kv.Value).Select(kv => double.IsNaN(kv.Value) ? kv.Key + " not measured" : string.Format(IC, "{0} {1:0.0}", kv.Key, kv.Value))));
