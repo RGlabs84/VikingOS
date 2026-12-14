@@ -25,7 +25,7 @@ namespace BarrkUI
     // EXACT BYTES WHERE THE RUNTIME HAS THEM (0.13.0, D3.6): the game's mscorlib has GC.GetAllocatedBytesForCurrentThread (an icall the
     // .NET 4.8 reference VikingOS builds against does not show, so it is reached through a delegate). It counts this thread's own
     // allocations, byte for byte; the heap figure above moves in whole heap blocks and counts every thread. The counter is used only
-    // after a self-test (a 1,000-byte array must move it by at least 1,000); otherwise the heap figure stays. ByteSource says which.
+    // after a self-test (a 256 KB array must move it by at least that); otherwise the heap figure stays. ByteSource says which.
     internal static class FrameProfiler
     {
         public enum Section
@@ -91,11 +91,13 @@ namespace BarrkUI
                 var m = typeof(GC).GetMethod("GetAllocatedBytesForCurrentThread", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static, null, Type.EmptyTypes, null);
                 if (m == null) return;
                 var f = (Func<long>)Delegate.CreateDelegate(typeof(Func<long>), m);
+                // A large probe: under the game's Boehm collector the counter may move only in whole blocks, so a 1,000-byte array did
+                // not move it (run 20261213-233504); 256 KB is allocated straight from the heap and must show.
                 long a = f();
-                var probe = new byte[1000];
+                var probe = new byte[256 * 1024];
                 long b = f();
                 GC.KeepAlive(probe);
-                if (b - a < 1000) return;
+                if (b - a < 256 * 1024) return;
                 _allocated = f;
                 ByteSource = "per thread";
             }
