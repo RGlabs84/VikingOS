@@ -383,8 +383,9 @@ from plugins, so allow `VikingOS.Splash.dll` there as you do any patcher.
 **The player's two settings**, in `9 - Main Menu`: **Use Menu Pack** (on; off gives Valheim's own menu and splash) and **Studio Card
 On Start** (on; off skips VikingOS's own card). Both are the player's own and read when the game starts.
 
-**The example.** The package carries one in `plugins/MenuPack-Example`. Its file is named `vikingos-menu.example.json`, so it is never
-used by itself: copy the folder to `BepInEx/config/VikingOS/MenuPack/` and rename the file to try it.
+**The example.** The package carries one in `plugins/MenuPack-Example`: a text title, the Raven Iron Games card, two buttons hidden,
+and a campsite yard of 24 of Valheim's own build pieces as its scene (`scene.json`). Its file is named `vikingos-menu.example.json`, so
+it is never used by itself: copy the folder to `BepInEx/config/VikingOS/MenuPack/` and rename the file to try it.
 
 **Not in ApiVersion 1:** a join button (held for 0.14.0, with VikingOS's own way of joining a server), an intro film, and moving cameras.
 

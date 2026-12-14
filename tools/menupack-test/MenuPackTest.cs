@@ -144,6 +144,23 @@ static class MenuPackTest
             p = MenuPackFile.Read(Path.Combine(sp, MenuPackFile.FileName), L);
             Check(p.Scene == null && log.Any(x => x.Contains("scene \"town.txt\" must be")) && p.SceneOffset[0] == 0f, "a scene of another kind is refused; an offset that is not three numbers is ignored");
 
+            // the example pack as it ships (its scene approved by the owner, Menu/PICKS.md): read from the repository
+            string repo = AppDomain.CurrentDomain.BaseDirectory;
+            while (repo != null && !Directory.Exists(Path.Combine(repo, "Menu", "ExamplePack"))) repo = Path.GetDirectoryName(repo.TrimEnd(Path.DirectorySeparatorChar));
+            Check(repo != null, "the repository's Menu/ExamplePack is found", repo ?? "not found");
+            if (repo != null)
+            {
+                string ex = Path.Combine(repo, "Menu", "ExamplePack");
+                log.Clear();
+                p = MenuPackFile.Read(Path.Combine(ex, "vikingos-menu.example.json"), L);
+                Check(p != null && p.Name == "Example: Modded Server" && p.Scene != null && p.SplashCards.Count == 1 && p.HideButtons.Count == 2 && !log.Any(x => x.Contains("ignored")),
+                    "the shipped example pack reads with nothing refused: its title, card, two hidden buttons and its scene", string.Join(" | ", log.ToArray()));
+                s = p?.Scene != null ? MenuSceneFile.Read(p.Scene, 10000, L) : null;
+                Check(s != null && s.Pieces.Count == 24 && s.Skipped == 0 && s.Camera != null && s.CharacterCamera != null && s.CharacterPoint != null,
+                    "its scene has the 24 approved pieces and all three spots", s != null ? $"{s.Pieces.Count} pieces, {s.Skipped} skipped" : "no scene");
+                Check(!File.Exists(Path.Combine(ex, MenuPackFile.FileName)), "the example is never active by itself (no vikingos-menu.json in it)");
+            }
+
             // the .cfg reader the patcher uses
             string file = Path.Combine(cfg, "wubarrk.VikingOS.cfg");
             File.WriteAllText(file, "[9 - Main Menu]\r\n\r\n## Shows a server's menu pack\r\n# Setting type: Boolean\r\n# Default value: true\r\nUse Menu Pack = false\r\nStudio Card On Start = true\r\n");

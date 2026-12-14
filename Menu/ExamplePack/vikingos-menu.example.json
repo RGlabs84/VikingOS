@@ -2,6 +2,7 @@
   "apiVersion": 1,
   "name": "Example: Modded Server",
   "titleText": "Example: Modded Server",
+  "scene": "scene.json",
   "hideButtons": [
     "merch",
     "changelog"

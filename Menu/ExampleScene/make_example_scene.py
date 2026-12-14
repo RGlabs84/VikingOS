@@ -2,7 +2,8 @@
 with Valheim's own pieces ... shown to you as pictures on a review page before it ships" (the scene-API page, 2026-12-13).
 A campsite yard: a fire pit in the middle, benches and a chair round it, a workbench, chests and a cart beyond, torches at the corners, and
 an arc of sharpened stakes behind; free-standing pieces only (nothing that has to snap to another piece), all of Valheim's own hammer pieces.
-It is NOT in the package until the owner approves its pictures (then it moves into Menu/ExamplePack). Run: python Menu/ExampleScene/make_example_scene.py
+The owner approved its pictures on 2026-12-13 (Menu/PICKS.md): it ships as Menu/ExamplePack/scene.json, which this writes. A change to it
+goes back through a review page before it ships. Run: python Menu/ExampleScene/make_example_scene.py
 """
 import json, math, os
 
@@ -41,7 +42,7 @@ def main():
              "characterCamera": {"position": [1.2, 1.6, -4.2], "lookAt": [0.6, 1.1, -1.8]},
              "characterPoint": {"position": [0.6, 0, -1.8], "lookAt": [0.6, 0, -4]},
              "pieces": pieces}
-    open(os.path.join(HERE, "scene.json"), "w", encoding="utf-8", newline="\r\n").write(json.dumps(scene, indent=2) + "\n")
+    open(os.path.join(HERE, "..", "ExamplePack", "scene.json"), "w", encoding="utf-8", newline="\r\n").write(json.dumps(scene, indent=2) + "\n")
     print(len(pieces), "pieces written")
 
 

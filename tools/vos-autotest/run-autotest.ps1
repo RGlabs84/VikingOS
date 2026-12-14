@@ -118,14 +118,12 @@ if ($MenuPack) {
     else { Log "no test bundle ($Guards missing): the bundle check will be NOT ASSESSED" }
 }
 if ($ExampleScene) {
-    # the EXAMPLE pack with the EXAMPLE scene (Menu\ExampleScene, not in the package until the owner approves its pictures): for its review page
+    # the EXAMPLE pack as it ships (Menu\ExamplePack, its scene approved by the owner 2026-12-13), made active the way its README says:
+    # copied to config\VikingOS\MenuPack and its file named vikingos-menu.json
     New-Item -ItemType Directory -Force "$ClientGame\BepInEx\config\VikingOS\MenuPack" | Out-Null
     Copy-Item "$Mod\Menu\ExamplePack\*" "$ClientGame\BepInEx\config\VikingOS\MenuPack\" -Force
-    Copy-Item "$Mod\Menu\ExampleScene\scene.json" "$ClientGame\BepInEx\config\VikingOS\MenuPack\" -Force
-    $ex = Get-Content "$ClientGame\BepInEx\config\VikingOS\MenuPack\vikingos-menu.example.json" -Raw | ConvertFrom-Json
-    $ex | Add-Member -NotePropertyName scene -NotePropertyValue "scene.json" -Force
-    [IO.File]::WriteAllText("$ClientGame\BepInEx\config\VikingOS\MenuPack\vikingos-menu.json", ($ex | ConvertTo-Json -Depth 5), (New-Object System.Text.UTF8Encoding($false)))
-    Log "the EXAMPLE menu pack with the example scene is in the run's config (-ExampleScene)"
+    Move-Item "$ClientGame\BepInEx\config\VikingOS\MenuPack\vikingos-menu.example.json" "$ClientGame\BepInEx\config\VikingOS\MenuPack\vikingos-menu.json" -Force
+    Log "the EXAMPLE menu pack, as it ships, is in the run's config (-ExampleScene)"
 }
 if ($ApiTest) {
     # Installed even with -Baseline (VikingOS absent): then it must do nothing and log once.
