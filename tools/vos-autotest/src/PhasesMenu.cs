@@ -135,12 +135,19 @@ namespace VOSAutoTest
             yield return Shot("EX1-example-main-menu");
             // the run's own character (never a real one from the Steam cloud list: its name must not reach a review page)
             PlayerProfile own = EnsureCharacter();   // made and saved in the run's own save folder
+            // the menu keeps its profile list once loaded (FejdStartup.ShowCharacterSelection reloads only when it is null): drop it, so the
+            // character just made is in it (run 20261213-204543 showed another character, and its label had been overwritten)
+            SaveSystem.InvalidateCache();
+            fs.m_profiles = null;
             fs.OnStartGame();   // Valheim's own character select, at the scene's character spot
             yield return new WaitForSecondsRealtime(1f);
             fs.SetSelectedProfile(own.GetFilename());
             fs.UpdateCharacterList();
             yield return new WaitForSecondsRealtime(3f);
-            if (fs.m_csName != null && fs.m_csName.text != own.GetName()) { Log($"the character select showed another name; the label is set to the run's own before the picture"); fs.m_csName.text = own.GetName(); }
+            bool ours = fs.m_profiles != null && fs.m_profileIndex >= 0 && fs.m_profileIndex < fs.m_profiles.Count && fs.m_profiles[fs.m_profileIndex].GetFilename() == own.GetFilename();
+            Saw(ours, "EX5 the character select shows the run's own test character (never one of the player's real ones)",
+                ours ? own.GetName() : $"index {fs.m_profileIndex} of {fs.m_profiles?.Count ?? 0}: another character; NO picture taken");
+            if (!ours) { fs.OnSelelectCharacterBack(); yield return new WaitForSecondsRealtime(2f); yield break; }
             if (fs.m_csFileSource != null) fs.m_csFileSource.gameObject.SetActive(false);
             Saw(fs.m_playerInstance != null && Vector3.Distance(fs.m_playerInstance.transform.position, fs.m_characterPreviewPoint.position) < 0.5f && fs.m_playerInstance.GetComponentsInChildren<Renderer>().Any(r => r.enabled),
                 "EX4 the character stands, seen, at the example scene's character spot", fs.m_playerInstance != null ? $"{fs.m_playerInstance.transform.position}, spot {fs.m_characterPreviewPoint.position}" : "no character");

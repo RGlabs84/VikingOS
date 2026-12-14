@@ -250,19 +250,16 @@ namespace BarrkUI.MenuPack
             return all;
         }
 
-        // Valheim's own props that stand where a piece of the scene stands (its campfire, its stones) are hidden, each against each piece's
-        // own footprint (1 m round it); its ground, sea and sky stay (anything larger than 80 m, or named like ground, water or sky), and so
-        // does a character (the menu's preview character stands at Valheim's spot, which is the scene's origin)
+        // Valheim's own props inside the scene's area (its campfire, its stones; the owner's answer: "its own props ... are hidden") are hidden:
+        // the area is the box round the scene's MESHES (never particles or lights: run 20261213-203719's box over every renderer was 176 x 241 m
+        // for an 18 m yard), 2 m round it; hiding only under each piece (run 20261213-204543) left Valheim's campfire burning in the open yard.
+        // Its ground, sea and sky stay (anything larger than 80 m, or named like ground, water or sky), and so does a character (the menu's
+        // preview character stands at Valheim's spot, which is the scene's origin)
         private static void HideValheimProps(FejdStartup fs)
         {
             Bounds near = SceneBounds;
-            near.Expand(2f);
-            bool Meets(Bounds b)
-            {
-                if (!near.Intersects(b)) return false;
-                foreach (Bounds f in Footprints) { Bounds g = f; g.Expand(2f); if (g.Intersects(b)) return true; }
-                return false;
-            }
+            near.Expand(4f);   // 2 m on every side
+            bool Meets(Bounds b) => near.Intersects(b);
             bool Spared(Transform t) => t.GetComponentInParent<Character>(true) != null || (fs.m_playerInstance != null && t.IsChildOf(fs.m_playerInstance.transform));
             foreach (GameObject top in SceneManager.GetActiveScene().GetRootGameObjects())
             {
