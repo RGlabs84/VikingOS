@@ -44,6 +44,9 @@ namespace BarrkUI.MenuPack
         internal static bool BundlePlaced, Done, CameraMoved, CharacterMoved;
         internal static readonly List<string> MissingNames = new List<string>(), HiddenProps = new List<string>();
         internal static Bounds SceneBounds;
+        // what the scene takes up: each piece's own meshes, each of the bundle's meshes (never particles, trails or lights, whose bounds can
+        // reach far past the scene: the first example run's one box over everything was 176 x 241 m for an 18 m yard)
+        internal static readonly List<Bounds> Footprints = new List<Bounds>();
 
         private static void Log(string s) => Plugin.Log.LogInfo("[menu scene] " + s);
 
@@ -62,6 +65,10 @@ namespace BarrkUI.MenuPack
         {
             yield return null;   // after SetupObjectDB and every mod's piece registration on it
             float began = Time.realtimeSinceStartup;
+            // each menu visit builds its own (the start scene is loaded again after a world, and the old scene went with it)
+            Placed = Missing = Stripped = MissingScripts = 0;
+            BundlePlaced = Done = CameraMoved = CharacterMoved = false;
+            MissingNames.Clear(); HiddenProps.Clear(); HiddenRenderers.Clear(); HiddenBehaviours.Clear(); Footprints.Clear();
             int cap = ConfigManager.menuSceneCap != null ? Mathf.Max(0, ConfigManager.menuSceneCap.Value) : 10000;
             MenuSceneFile scene = p.Scene != null ? MenuSceneFile.Read(p.Scene, cap, Log) : null;
             Quaternion yaw = Quaternion.Euler(0f, p.SceneYaw, 0f);
@@ -113,8 +120,8 @@ namespace BarrkUI.MenuPack
             {
                 Root.SetActive(true);
                 if (Placed > 0) StaticBatchingUtility.Combine(pieces);   // pieces never move: fewer draw calls (never the bundle: it may animate)
-                SceneBounds = BoundsOf(Root);
-                HideValheimProps(fs, SceneBounds);
+                SceneBounds = Footprint(pieces, bundleRoot);
+                HideValheimProps(fs);
                 Markers(fs, p, scene, bundleRoot, yaw, origin);
                 Done = true;
                 if (MissingScripts > 0) Log($"{MissingScripts} component(s) name a script this game does not have (left inert: a missing script never runs)");
@@ -223,37 +230,56 @@ namespace BarrkUI.MenuPack
             return go;
         }
 
-        private static Bounds BoundsOf(GameObject root)
+        private static bool IsMesh(Renderer r) => r is MeshRenderer || r is SkinnedMeshRenderer;
+
+        // the footprints (one per piece, one per bundle mesh) and the box round them all, from meshes only
+        private static Bounds Footprint(GameObject pieces, GameObject bundle)
         {
-            Renderer[] rs = root.GetComponentsInChildren<Renderer>();
-            if (rs.Length == 0) return new Bounds(root.transform.position, Vector3.one * 4f);
-            Bounds b = rs[0].bounds;
-            foreach (Renderer r in rs) b.Encapsulate(r.bounds);
-            return b;
+            foreach (Transform piece in pieces.transform)
+            {
+                Renderer[] rs = piece.GetComponentsInChildren<Renderer>().Where(IsMesh).ToArray();
+                if (rs.Length == 0) continue;
+                Bounds b = rs[0].bounds;
+                foreach (Renderer r in rs) b.Encapsulate(r.bounds);
+                Footprints.Add(b);
+            }
+            if (bundle != null) foreach (Renderer r in bundle.GetComponentsInChildren<Renderer>().Where(IsMesh)) Footprints.Add(r.bounds);
+            if (Footprints.Count == 0) return new Bounds(Root.transform.position, Vector3.one * 4f);
+            Bounds all = Footprints[0];
+            foreach (Bounds b in Footprints) all.Encapsulate(b);
+            return all;
         }
 
-        // Valheim's own props inside the scene's space (its campfire, its stones) are hidden; its ground, sea and sky stay: anything larger
-        // than 80 m, or named like ground, water or sky is never touched
-        private static void HideValheimProps(FejdStartup fs, Bounds scene)
+        // Valheim's own props that stand where a piece of the scene stands (its campfire, its stones) are hidden, each against each piece's
+        // own footprint (1 m round it); its ground, sea and sky stay (anything larger than 80 m, or named like ground, water or sky), and so
+        // does a character (the menu's preview character stands at Valheim's spot, which is the scene's origin)
+        private static void HideValheimProps(FejdStartup fs)
         {
-            Bounds near = scene;
-            near.Expand(4f);
+            Bounds near = SceneBounds;
+            near.Expand(2f);
+            bool Meets(Bounds b)
+            {
+                if (!near.Intersects(b)) return false;
+                foreach (Bounds f in Footprints) { Bounds g = f; g.Expand(2f); if (g.Intersects(b)) return true; }
+                return false;
+            }
+            bool Spared(Transform t) => t.GetComponentInParent<Character>(true) != null || (fs.m_playerInstance != null && t.IsChildOf(fs.m_playerInstance.transform));
             foreach (GameObject top in SceneManager.GetActiveScene().GetRootGameObjects())
             {
                 if (top == Root || top == fs.gameObject || top.GetComponentInChildren<Canvas>(true) != null && top.GetComponentInChildren<Renderer>(true) == null) continue;
                 foreach (Renderer r in top.GetComponentsInChildren<Renderer>())
                 {
                     if (!r.enabled || r.transform.IsChildOf(Root.transform) || r.transform.IsChildOf(fs.m_mainCamera.transform)) continue;
-                    if (r.bounds.size.x > 80f || r.bounds.size.z > 80f || Ground(r.transform)) continue;
-                    if (!near.Intersects(r.bounds)) continue;
+                    if (r.bounds.size.x > 80f || r.bounds.size.z > 80f || Ground(r.transform) || Spared(r.transform)) continue;
+                    if (!Meets(r.bounds)) continue;
                     r.enabled = false;
                     HiddenRenderers.Add(r);
                     HiddenProps.Add(top.name + "/" + r.name);
                 }
                 foreach (Light l in top.GetComponentsInChildren<Light>())
-                    if (l.type != LightType.Directional && near.Contains(l.transform.position) && !l.transform.IsChildOf(Root.transform)) { l.enabled = false; HiddenBehaviours.Add(l); HiddenProps.Add(top.name + "/" + l.name + " (light)"); }
+                    if (l.type != LightType.Directional && Meets(new Bounds(l.transform.position, Vector3.one)) && !l.transform.IsChildOf(Root.transform) && !Spared(l.transform)) { l.enabled = false; HiddenBehaviours.Add(l); HiddenProps.Add(top.name + "/" + l.name + " (light)"); }
                 foreach (AudioSource a in top.GetComponentsInChildren<AudioSource>())
-                    if (near.Contains(a.transform.position) && !a.transform.IsChildOf(Root.transform)) { a.enabled = false; HiddenBehaviours.Add(a); }
+                    if (Meets(new Bounds(a.transform.position, Vector3.one)) && !a.transform.IsChildOf(Root.transform) && !Spared(a.transform)) { a.enabled = false; HiddenBehaviours.Add(a); }
             }
         }
 
@@ -287,6 +313,9 @@ namespace BarrkUI.MenuPack
             bool cam = Spot(fs.m_cameraMarkerCharacter, p.CharacterCamera ?? scene?.CharacterCamera, Marker(MarkerCharacterCamera), yaw, origin);
             bool point = Spot(fs.m_characterPreviewPoint, p.CharacterPoint ?? scene?.CharacterPoint, Marker(MarkerCharacterPoint), yaw, origin);
             CharacterMoved = cam || point;
+            // the menu's preview character was made before the scene (it stands on the main menu too): it goes to the new spot
+            if (point && fs.m_playerInstance != null)
+                fs.m_playerInstance.transform.SetPositionAndRotation(fs.m_characterPreviewPoint.position, fs.m_characterPreviewPoint.rotation);
             Log($"camera at {fs.m_cameraMarkerMain.position}; the character select {(CharacterMoved ? $"moved (camera {(cam ? "set" : "Valheim's")}, spot {(point ? "set" : "Valheim's")})" : "keeps Valheim's spot")}");
         }
 

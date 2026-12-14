@@ -113,6 +113,9 @@ namespace VOSAutoTest
             if (MenuSceneHost.Root != null)
             {
                 Vector3 at = fs.m_cameraMarkerMain.position; Quaternion rot = fs.m_cameraMarkerMain.rotation;
+                Transform title = fs.m_mainMenu.transform.Find(MainMenuPack.TitleName), logo = fs.m_mainMenu.transform.Find("Logo");
+                if (title != null) title.gameObject.SetActive(false);
+                if (logo != null) logo.gameObject.SetActive(true);
                 MenuSceneHost.Root.SetActive(false);
                 foreach (Renderer r in MenuSceneHost.HiddenRenderers) if (r != null) r.enabled = true;
                 foreach (Behaviour b in MenuSceneHost.HiddenBehaviours) if (b != null) b.enabled = true;
@@ -123,13 +126,24 @@ namespace VOSAutoTest
                 foreach (Renderer r in MenuSceneHost.HiddenRenderers) if (r != null) r.enabled = false;
                 foreach (Behaviour b in MenuSceneHost.HiddenBehaviours) if (b != null) b.enabled = false;
                 MenuSceneHost.Root.SetActive(true);
+                if (title != null) title.gameObject.SetActive(true);
+                if (logo != null) logo.gameObject.SetActive(false);
                 fs.m_cameraMarkerMain.SetPositionAndRotation(at, rot);
                 fs.m_mainCamera.transform.SetPositionAndRotation(at, rot);
             }
             yield return new WaitForSecondsRealtime(3f);
             yield return Shot("EX1-example-main-menu");
+            // the run's own character (never a real one from the Steam cloud list: its name must not reach a review page)
+            PlayerProfile own = EnsureCharacter();   // made and saved in the run's own save folder
             fs.OnStartGame();   // Valheim's own character select, at the scene's character spot
-            yield return new WaitForSecondsRealtime(4f);
+            yield return new WaitForSecondsRealtime(1f);
+            fs.SetSelectedProfile(own.GetFilename());
+            fs.UpdateCharacterList();
+            yield return new WaitForSecondsRealtime(3f);
+            if (fs.m_csName != null && fs.m_csName.text != own.GetName()) { Log($"the character select showed another name; the label is set to the run's own before the picture"); fs.m_csName.text = own.GetName(); }
+            if (fs.m_csFileSource != null) fs.m_csFileSource.gameObject.SetActive(false);
+            Saw(fs.m_playerInstance != null && Vector3.Distance(fs.m_playerInstance.transform.position, fs.m_characterPreviewPoint.position) < 0.5f && fs.m_playerInstance.GetComponentsInChildren<Renderer>().Any(r => r.enabled),
+                "EX4 the character stands, seen, at the example scene's character spot", fs.m_playerInstance != null ? $"{fs.m_playerInstance.transform.position}, spot {fs.m_characterPreviewPoint.position}" : "no character");
             yield return Shot("EX2-example-character-select");
             Saw(MenuSceneHost.CharacterMoved, "EX3 the character select stands at the example scene's character spot", fs.m_characterPreviewPoint.position.ToString());
             fs.OnSelelectCharacterBack();
