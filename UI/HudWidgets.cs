@@ -683,14 +683,12 @@ namespace BarrkUI.UI
         private static GUIStyle _key, _keySource, _value, _valueSource;
         private static float _keyScale = float.NaN, _valueScale = float.NaN;
 
-        // ---- the text shadow, three ways (0.13.0: the owner picks by eye on a review page) ------------------------------------------
+        // ---- the text shadow: drawn once into a cached texture (0.13.0, the owner: "Ship B only") ---------------------------------------
         //
-        // A: as before - the line drawn twice, a black copy at +1.5 px at 70%, then the line (GiltFrameTheme.DrawShadowed).
-        // B: the shadow drawn ONCE into a small cached RenderTexture (black, opaque), reused until the line, its style or its size
-        //    changes, and put down at A's offset at A's 70%; the line itself drawn once. Half the text draws of A.
-        // C: no shadow: the line drawn once.
-        // Set only by the client rig for the review page (no player setting yet). The default is A, today's look.
-        internal static int ShadowMode { get; set; }
+        // The shadow of each line is drawn ONCE into a small cached RenderTexture (black, opaque), reused until the line, its style or its
+        // size changes, and put down at +1 px (the texture holds it at +0.5 and the line's own fraction, so it lands where the old +1.5
+        // copy did) at 70%; the line itself drawn once. Half the text draws of the old way (every line drawn twice), which is gone; there is
+        // no setting. The owner picked B on the shadow-takes page (6 saved of 9: B on all three backgrounds) and answered "Ship B only".
         internal static int ShadowBuilds { get; private set; }
         internal static RenderTexture LastShadowTexture { get; private set; }
 
@@ -699,39 +697,23 @@ namespace BarrkUI.UI
         private static readonly Color ShadowInk = new Color(0f, 0f, 0f, 0.7f);
 
         // `shadowText` is what casts the shadow, `text` what is drawn (they differ only for the weight's blinking red number: its
-        // shadow is the plain number, as before, because a <color> tag would colour the shadow too).
+        // shadow is the plain number, because a <color> tag would colour the shadow too).
         private static void Shadowed(Rect r, string shadowText, GUIStyle style, string text = null)
         {
             if (style == null || string.IsNullOrEmpty(shadowText)) return;
             text = text ?? shadowText;
-            switch (ShadowMode)
+            if (Event.current != null && Event.current.type == EventType.Repaint)
             {
-                case 2:
-                    GUI.Label(r, text, style);
-                    return;
-                case 1:
-                    if (Event.current != null && Event.current.type == EventType.Repaint)
-                    {
-                        RenderTexture shadow = ShadowOf(shadowText, style, r);
-                        if (shadow != null)
-                        {
-                            Color prev = GUI.color;
-                            GUI.color = new Color(prev.r, prev.g, prev.b, prev.a * ShadowInk.a);
-                            GUI.DrawTexture(new Rect(Mathf.Floor(r.x) + 1f, Mathf.Floor(r.y) + 1f, shadow.width, shadow.height), shadow);
-                            GUI.color = prev;
-                        }
-                    }
-                    GUI.Label(r, text, style);
-                    return;
-                default:
-                    if (ReferenceEquals(text, shadowText)) { GiltFrameTheme.DrawShadowed(r, text, style); return; }
-                    Color was = style.normal.textColor;
-                    style.normal.textColor = ShadowInk;
-                    GUI.Label(new Rect(r.x + 1.5f, r.y + 1.5f, r.width, r.height), shadowText, style);
-                    style.normal.textColor = was;
-                    GUI.Label(r, text, style);
-                    return;
+                RenderTexture shadow = ShadowOf(shadowText, style, r);
+                if (shadow != null)
+                {
+                    Color prev = GUI.color;
+                    GUI.color = new Color(prev.r, prev.g, prev.b, prev.a * ShadowInk.a);
+                    GUI.DrawTexture(new Rect(Mathf.Floor(r.x) + 1f, Mathf.Floor(r.y) + 1f, shadow.width, shadow.height), shadow);
+                    GUI.color = prev;
+                }
             }
+            GUI.Label(r, text, style);
         }
 
         // The cached shadow of one line: made once (on a Repaint), in black, then reused. Drawn into the texture at (0.5, 0.5) +

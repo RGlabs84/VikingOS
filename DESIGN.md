@@ -94,6 +94,6 @@ are checked in `DESIGN-CHECK.tsv` (the `design-check` skill).
 
 1. VikingOS reads the quest mod's API (ApiVersion 1) and shows its journal stone while the journal is available; the rune opens and closes the quest mod's journal.
 
-## 12. Text shadows on the HUD (0.13.0, the owner's pick pending)
+## 12. Text shadows on the HUD (0.13.0, the owner: "Ship B only")
 
-1. The HUD's text shadow is the way the owner picks on the shadow-takes page.
+1. The HUD's text shadow is the cached one (B), the owner's pick; today's shadow (A) is gone and there is no setting.
