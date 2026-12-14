@@ -42,6 +42,8 @@
     <Compile Remove="HELPER\**\*.cs" />
     <!-- tools\ holds the test rigs (the offline SlotMap test, the client autotest driver): their own projects, never part of the plugin. -->
     <Compile Remove="tools\**\*.cs" />
+    <!-- the boot splash patcher is its own DLL (Splash/VikingOS.Splash.csproj); its sources are not VikingOS.dll's -->
+    <Compile Remove="Splash\**\*.cs" />
   </ItemGroup>
 
   <!-- The embedded emoji library: the full Twemoji v15.1.0 static set (CC-BY 4.0, 3,838 PNGs at 72px,
@@ -176,6 +178,14 @@
          certificate store, which Mono's System.Net does not reliably do on Linux. -->
     <Reference Include="UnityEngine.UnityWebRequestModule">
       <HintPath>..\libs-Tools\UnityEngine.UnityWebRequestModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.AudioModule">
+      <HintPath>..\libs-Tools\UnityEngine.AudioModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UnityWebRequestAudioModule">
+      <HintPath>..\libs-Tools\UnityEngine.UnityWebRequestAudioModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="Unity.TextMeshPro">

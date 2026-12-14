@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- MenuPackTest (2026-12-13): the offline test of the menu pack's rules (Menu/MenuPackFile.cs, compiled in as it is): where a pack is
+       found, what it refuses, the .cfg reader. No game: the Unity references only name types. Prints one PASS/FAIL line per check.
+         heavy.ps1 4G vikingos-menupack-test dotnet run - -project tools/menupack-test/MenuPackTest.csproj -c Release -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>false</ImplicitUsings>
+    <L>$(MSBuildProjectDirectory)/../../../libs-Tools/</L>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Menu/MenuPackFile.cs" Link="MenuPackFile.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="Newtonsoft.Json"><HintPath>$(L)Newtonsoft.Json.dll</HintPath></Reference>
+    <Reference Include="netstandard"><HintPath>$(L)netstandard.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(L)UnityEngine.CoreModule.dll</HintPath></Reference>
+    <Reference Include="UnityEngine.ImageConversionModule"><HintPath>$(L)UnityEngine.ImageConversionModule.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>

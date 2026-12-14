@@ -12,7 +12,7 @@ Sections that say **not yet built** are the plan for 0.13.0 and change until the
 | Your API, hosted by VikingOS | a journal rune and a pinned-quests widget for a quest mod | [2](#2-the-quest-mods-journal-and-pinned-quests-hosted-by-vikingos) |
 | Layout presets | shipping a screen layout a server or player can load | [3](#3-layout-presets-and-the-two-example-layouts) |
 | `VikingRunes`, `VikingWidgets` | a rune of your own; a HUD widget of your own | [4](#4-vikingrunes-and-vikingwidgets-a-rune-stone-and-a-hud-widget-of-your-own) |
-| The main-menu API | your own card on the main menu | [5](#5-the-main-menu-api-not-yet-built) |
+| Menu packs | a server's own title, background, music, loading screen and splash cards (files only) | [5](#5-menu-packs-a-servers-own-look-for-the-start-screens) |
 
 ---
 
@@ -278,7 +278,64 @@ absent) it checks the one "not installed" line. Not checked by a test: the missi
 registration before VikingOS's settings load, and BepInEx loading the two plugins in the other order (the rig cannot choose the
 order; registering late makes it not matter, by design).
 
-## 5. The main-menu API (not yet built)
+## 5. Menu packs: a server's own look for the start screens
 
-Planned for 0.13.0: your own card on the main menu, with a preloader patcher shipped inside the package. This section is written
-when it is built and checked.
+A **menu pack** gives Valheim's start screens a modded server's own look. It is **files only**: one folder with a `vikingos-menu.json`
+and the pictures and music it names. **No pack code ever runs**, and nothing is downloaded. A piece that is missing or wrong falls
+back to Valheim's own for that one piece, with one line in the log; a pack that cannot be read at all leaves Valheim's menu as it is.
+
+**Where VikingOS looks**, in this order; the first found is used:
+
+1. `BepInEx/config/VikingOS/MenuPack/vikingos-menu.json` (a server owner's or a player's own; an update never touches it);
+2. `BepInEx/plugins/**/vikingos-menu.json` (a modpack's own package), the first by path if there are several (the others are named
+   in the log).
+
+**The file:**
+
+```json
+{
+  "apiVersion": 1,
+  "name": "Example: Modded Server",
+  "titleImage": "title.png",
+  "titleText": "Example: Modded Server",
+  "background": "background.jpg",
+  "loadingScreen": "loading.jpg",
+  "music": "menu.ogg",
+  "hideButtons": ["credits", "cinematics", "boardgame", "merch", "changelog", "log"],
+  "splashCards": ["card.jpg"]
+}
+```
+
+| Field | What it does | Rules |
+|:--|:--|:--|
+| `apiVersion` | must be `1` | any other number: the whole pack is ignored |
+| `name` | the pack's name, in the log | at most 60 characters |
+| `titleImage` | a picture where Valheim's logo was (at most 800 x 300 canvas units, at its own shape) | `.png` or `.jpg` |
+| `titleText` | words in the menu's own font, when there is no `titleImage` | at most 60 characters; no rich-text tags |
+| `background` | a picture behind the main menu (only the main menu: the character and world screens keep Valheim's 3D scene) | fills the screen at its own shape; another screen shape crops its edges, never squashes |
+| `loadingScreen` | the picture of the loading screen (a world loading, a respawn), of the menu's overlay as a world starts, and behind the progress bar on the start-up splash | Valheim's blue tint is dropped |
+| `music` | the main menu's music, played by Valheim's own music player (its fade, mixer and Music volume) | `.ogg` (Ogg Vorbis) only, at most 20 MB |
+| `hideButtons` | Valheim's buttons to hide, by name from the list above | **Start Game, Settings and Quit can never be hidden**: a player always keeps a way in, to the settings, and out |
+| `splashCards` | up to 4 cards on the start-up splash, each 2 s, before Valheim's own logos | `.png` or `.jpg`, shown whole on black |
+
+Every file name is a **name in the pack's own folder**: no folders, no `..`. A picture is at most 8 MB.
+
+**The start-up splash** runs before any plugin loads, so VikingOS's package carries a small **preloader patcher**,
+`patchers/VikingOS.Splash.dll`. It adds one call at the end of Valheim's `SceneLoader.Awake` and changes nothing else; if it cannot,
+it logs why and Valheim's splash runs as always. It shows VikingOS's own card, "A Thorium Wubarrk Production", then the pack's cards,
+then Valheim's own logos (never replaced). A click or a key skips a card. Server owners using AzuAntiCheat: patchers are checked apart
+from plugins, so allow `VikingOS.Splash.dll` there as you do any patcher.
+
+**The player's two settings**, in `9 - Main Menu`: **Use Menu Pack** (on; off gives Valheim's own menu and splash) and **Studio Card
+On Start** (on; off skips VikingOS's own card). Both are the player's own and read when the game starts.
+
+**The example.** The package carries one in `plugins/MenuPack-Example`. Its file is named `vikingos-menu.example.json`, so it is never
+used by itself: copy the folder to `BepInEx/config/VikingOS/MenuPack/` and rename the file to try it.
+
+**Not in ApiVersion 1:** a join button (held for 0.14.0, with VikingOS's own way of joining a server), a 3D scene behind the menu,
+an intro film.
+
+**Checked** by the client test's phase MM, with `run-autotest.ps1 -MenuPack` and a test pack made of plain generated files
+(`tools/vos-autotest/make_test_pack.py`): the pack found; the title, the background, the hidden buttons and the music on the menu;
+Start Game and Quit kept when the pack asks to hide `start`; both loading screens; and, from the log and the splash's own pictures,
+the patcher's call, both cards, the loading picture behind the progress bar and the release of Valheim's start-up.

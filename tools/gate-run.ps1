@@ -84,10 +84,13 @@ else {
     if ($drift.Count -gt 0) { Finish "step 1a line endings" }
 }
 Step 1 "build, Release" "4G" "vikingos-build" @("dotnet", "build", "BarrkUI.csproj", "-c", "Release", "-nologo", "-v", "q", "-warnaserror")
+Step 1 "build the boot-splash patcher, Release" "4G" "vikingos-splash-build" @("dotnet", "build", "Splash\VikingOS.Splash.csproj", "-c", "Release", "-nologo", "-v", "q")
 Step 2 "reference check, client" "4G" "vikingos-refcheck" @("dotnet", "run", "--project", "$LT\refcheck", "-c", "Release", "--", $Dll, "--refs", $SteamCl, "--refs", $LT)
+Step 2 "reference check, the patcher against the client" "4G" "vikingos-refcheck" @("dotnet", "run", "--project", "$LT\refcheck", "-c", "Release", "--", "$Mod\Splash\bin\VikingOS.Splash.dll", "--refs", $SteamCl, "--refs", $LT)
 Step 2 "reference check, dedicated server" "4G" "vikingos-refcheck" @("dotnet", "run", "--project", "$LT\refcheck", "-c", "Release", "--", $Dll, "--refs", $SteamSv, "--refs", $LT)
 Step 3 "offline: the translation checker" "4G" "vikingos-translations" @("python", "-I", "tools\check_translations.py")
 Step 3 "offline: the SlotMap test" "4G" "vikingos-slotmap-test" @("dotnet", "run", "--project", "tools\slotmap-test\SlotMapTest.csproj", "-c", "Release")
+Step 3 "offline: the menu pack's rules" "4G" "vikingos-menupack-test" @("dotnet", "run", "--project", "tools\menupack-test\MenuPackTest.csproj", "-c", "Release")
 
 # 4. stage: a copy, then the copy's hash must be the build's
 if ($Dry) { Write-Output "[plan] step 4 stage the DLL and PDB into HexiumDist\plugins and compare hashes (no gate job: a copy)" }
@@ -97,6 +100,15 @@ else {
     $a = (Get-FileHash $Dll).Hash; $b = (Get-FileHash "$Mod\HexiumDist\plugins\VikingOS.dll").Hash
     Note 4 "stage the DLL and PDB" $(if ($a -eq $b) { "PASS" } else { "FAIL" }) "DLL sha256 $a (staged $($b.Substring(0,12)))"
     if ($a -ne $b) { Finish "step 4 stage" }
+    # the boot-splash patcher ships in the package's patchers\ (installed to BepInEx\patchers\Wubarrk-VikingOS), and the example menu
+    # pack in plugins\MenuPack-Example (inactive: its file is vikingos-menu.example.json)
+    $Splash = "$Mod\Splash\bin\VikingOS.Splash.dll"
+    New-Item -ItemType Directory -Force "$Mod\HexiumDist\patchers", "$Mod\HexiumDist\plugins\MenuPack-Example" | Out-Null
+    Copy-Item $Splash "$Mod\HexiumDist\patchers\" -Force
+    Copy-Item "$Mod\Menu\ExamplePack\*" "$Mod\HexiumDist\plugins\MenuPack-Example\" -Force
+    $c = (Get-FileHash $Splash).Hash; $d = (Get-FileHash "$Mod\HexiumDist\patchers\VikingOS.Splash.dll").Hash
+    Note 4 "stage the patcher and the example pack" $(if ($c -eq $d) { "PASS" } else { "FAIL" }) "VikingOS.Splash.dll sha256 $c"
+    if ($c -ne $d) { Finish "step 4 stage the patcher" }
 }
 
 Step 5 "build the driver" "4G" "vikingos-driver-build" @("dotnet", "build", "tools\vos-autotest\VOSAutoTest.csproj", "-c", "Release", "-nologo", "-v", "q")
@@ -116,6 +128,7 @@ $script:notRun += "step 7 the quest mod in game: journal rune and pinned widget 
 if ($WithScreen) {
     Step 8 "client autotest (takes the screen)" "6G" "vikingos-client" (@($PS) + $PSArgs + @("tools\vos-autotest\run-autotest.ps1"))
     Step 9 "two-player test (takes the screen)" "12G" "vikingos-mp" (@($PS) + $PSArgs + @("tools\vos-autotest\run-mp.ps1"))
+    Step "8c" "client with the TEST menu pack: phase MM and the boot splash (takes the screen)" "6G" "vikingos-client-menupack" (@($PS) + $PSArgs + @("tools\vos-autotest\run-autotest.ps1", "-MenuPack", "-Only", "MM"))
     if ($Baseline) { Step "8b" "client WITHOUT VikingOS: the hitch baseline (takes the screen)" "6G" "vikingos-baseline" (@($PS) + $PSArgs + @("tools\vos-autotest\run-autotest.ps1", "-Baseline")) }
 } else {
     $script:notRun += "step 8 client autotest (needs -WithScreen and the owner's go)"

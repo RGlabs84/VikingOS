@@ -20,7 +20,7 @@
 #
 # Exit: 0 PASS, 1 FAIL, 2 setup error (nothing run), 3 not safe to start, 4 NOT ASSESSED (did not finish, or checks skipped).
 # -QuestDll <path>: the quest mod's DLL as its own chain passed it (copied into plugins\QuestMod, never built against), for phase QA.
-param([int]$Timeout = 1500, [switch]$Keep, [switch]$Dry, [switch]$Baseline, [string]$Only = "", [string]$QuestDll = "", [int]$Width = 1920, [int]$Height = 1080, [switch]$QuestTestQuests, [switch]$ApiTest)
+param([int]$Timeout = 1500, [switch]$Keep, [switch]$Dry, [switch]$Baseline, [string]$Only = "", [string]$QuestDll = "", [int]$Width = 1920, [int]$Height = 1080, [switch]$QuestTestQuests, [switch]$ApiTest, [switch]$MenuPack)
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\..\stop-game.ps1"
 
@@ -53,6 +53,12 @@ foreach ($f in @($BepZip, $Json, "$SteamClient\valheim.exe", $DriverDll, $ModDll
 if ($QuestDll -and -not (Test-Path $QuestDll)) { Write-Output "missing $QuestDll (-QuestDll)"; exit 2 }
 # -ApiTest: the separate test plugin that uses VikingRunes/VikingWidgets as a stranger's mod would (tools\vos-apitest; never packed).
 $ApiTestDll = "$Here\..\vos-apitest\bin\VOSApiTest.dll"
+# VikingOS.Splash.dll, the boot-splash patcher that ships in the package (patchers\): installed whenever it is built, as a player gets it.
+$SplashDll = "$Mod\Splash\bin\VikingOS.Splash.dll"
+# -MenuPack: the TEST menu pack (tools\vos-autotest\menu-pack-test, made by make_test_pack.py) in the run's config, for phase MM and the splash.
+$TestPack = "$Here\menu-pack-test"
+if ($MenuPack -and -not (Test-Path "$TestPack\vikingos-menu.json")) { Write-Output "missing $TestPack (-MenuPack: run make_test_pack.py first)"; exit 2 }
+if ($MenuPack -and -not (Test-Path $SplashDll)) { Write-Output "missing $SplashDll (-MenuPack: build Splash\VikingOS.Splash.csproj first)"; exit 2 }
 if ($ApiTest -and -not (Test-Path $ApiTestDll)) { Write-Output "missing $ApiTestDll (-ApiTest: build tools\vos-apitest first)"; exit 2 }
 # The window is 1920 x 1080 (Autotester Standard v2.2); -Width/-Height give another, for a check at a second resolution (the demo layouts).
 if ($Width -lt 1280 -or $Width -gt 3840 -or $Height -lt 720 -or $Height -gt 2160) { Write-Output "-Width $Width -Height $Height is outside 1280x720 to 3840x2160"; exit 2 }
@@ -94,6 +100,18 @@ else { Copy-Item $ModDll "$ClientGame\BepInEx\plugins\Wubarrk-VikingOS\" -Force 
 # -QuestDll never carries a stale copy.
 if (Test-Path "$ClientGame\BepInEx\plugins\QuestMod") { Remove-Item "$ClientGame\BepInEx\plugins\QuestMod" -Recurse -Force }
 if (Test-Path "$ClientGame\BepInEx\plugins\VOSApiTest") { Remove-Item "$ClientGame\BepInEx\plugins\VOSApiTest" -Recurse -Force }
+if (Test-Path "$ClientGame\BepInEx\patchers\Wubarrk-VikingOS") { Remove-Item "$ClientGame\BepInEx\patchers\Wubarrk-VikingOS" -Recurse -Force }
+if (Test-Path "$ClientGame\BepInEx\config\VikingOS\MenuPack") { Remove-Item "$ClientGame\BepInEx\config\VikingOS\MenuPack" -Recurse -Force }
+if (-not $Baseline -and (Test-Path $SplashDll)) {
+    New-Item -ItemType Directory -Force "$ClientGame\BepInEx\patchers\Wubarrk-VikingOS" | Out-Null
+    Copy-Item $SplashDll "$ClientGame\BepInEx\patchers\Wubarrk-VikingOS\" -Force
+    Log "the boot-splash patcher: $SplashDll, sha256 $((Get-FileHash $SplashDll).Hash)"
+}
+if ($MenuPack) {
+    New-Item -ItemType Directory -Force "$ClientGame\BepInEx\config\VikingOS\MenuPack" | Out-Null
+    Copy-Item "$TestPack\*" "$ClientGame\BepInEx\config\VikingOS\MenuPack\" -Force
+    Log "the TEST menu pack is in the run's config (-MenuPack)"
+}
 if ($ApiTest) {
     # Installed even with -Baseline (VikingOS absent): then it must do nothing and log once.
     New-Item -ItemType Directory -Force "$ClientGame\BepInEx\plugins\VOSApiTest" | Out-Null
@@ -144,7 +162,7 @@ Log "safety baseline: $($realBefore.Count) real game-data file(s) hashed in $($R
 
 # ---- the run --------------------------------------------------------------------------------------------------------------------------------------
 $client = $null; $finished = $false
-$envNames = "SteamAppId", "VOS_AUTOTEST_OUT", "VOS_AUTOTEST_TIMEOUT", "VOS_EXPECT_VERSION", "VOS_AUTOTEST_SAVEDIR", "VOS_AUTOTEST_TRANSLATIONS", "VOS_HITCH_BASELINE", "VOS_ONLY", "VOS_QUEST_TESTQUESTS"
+$envNames = "SteamAppId", "VOS_AUTOTEST_OUT", "VOS_AUTOTEST_TIMEOUT", "VOS_EXPECT_VERSION", "VOS_AUTOTEST_SAVEDIR", "VOS_AUTOTEST_TRANSLATIONS", "VOS_HITCH_BASELINE", "VOS_ONLY", "VOS_QUEST_TESTQUESTS", "VOS_MENU_PACK", "VOS_SPLASH_SHOTS"
 try {
     $env:SteamAppId = "892970"
     $env:VOS_AUTOTEST_OUT = $Run
@@ -153,6 +171,7 @@ try {
     $env:VOS_AUTOTEST_SAVEDIR = "$Run\saves"
     $env:VOS_AUTOTEST_TRANSLATIONS = "$Mod\Translations"
     if ($Baseline) { $env:VOS_HITCH_BASELINE = "1" }
+    if ($MenuPack) { $env:VOS_MENU_PACK = "1"; $env:VOS_SPLASH_SHOTS = "$Run\img" }
     if ($QuestTestQuests) { $env:VOS_QUEST_TESTQUESTS = "1"; Log "the quest mod's test quests are switched on for the whole run (-QuestTestQuests)" }
     if ($Only) { $env:VOS_ONLY = $Only; Log "ONLY phases $Only (a short run: the other phases are not run, and the verdict is NOT ASSESSED for them)" }
     $cliArgs = @("--doorstop-enabled", "true", "--doorstop-target-assembly", "`"$ClientGame\BepInEx\core\BepInEx.Preloader.dll`"",
@@ -220,6 +239,18 @@ finally {
 # ---- report ---------------------------------------------------------------------------------------------------------------------------------------
 $errs = @(Select-String -Path "$Run\LogOutput.log" -Pattern "\[(Error|Fatal)|Exception" -ErrorAction SilentlyContinue | Where-Object { $_.Line -notmatch "RESULT" } | ForEach-Object { $_.Line })
 if (-not $Keep) { Remove-Item "$Run\saves" -Recurse -Force -ErrorAction SilentlyContinue }
+
+# The boot splash (it runs before any plugin, so the rig reads the log and the splash's own pictures)
+if (-not $Baseline -and (Test-Path $SplashDll)) {
+    $lo = Get-Content "$Run\LogOutput.log" -Raw -ErrorAction SilentlyContinue
+    Check "R-splash-patched" "the boot-splash patcher adds its call to SceneLoader.Awake" ($lo -match 'SceneLoader\.Awake calls VikingOS\.Splash') "see [VikingOS.Splash] lines"
+    Check "R-splash-released" "the splash cards release Valheim's own start-up (SceneLoader released, the menu reached)" ($lo -match 'SceneLoader released at') "see [VikingOS.Splash] lines"
+    if ($MenuPack) {
+        Check "R-splash-cards" "VikingOS's studio card, then the pack's card, each photographed at full strength" ((Test-Path "$Run\img\splash-card-1.png") -and (Test-Path "$Run\img\splash-card-2.png")) "splash-card-1.png / -2.png in img"
+        Check "R-splash-loading" "the pack's loading picture behind Valheim's progress bar" (($lo -match "the pack's loading picture") -and (Test-Path "$Run\img\splash-loading.png")) "splash-loading.png in img"
+        Check "R-pack-refused" "the pack's request to hide Start Game is refused with a log line" ($lo -match 'hideButtons "start" is not one VikingOS hides') ""
+    }
+}
 
 # -ApiTest with -Baseline: VikingOS is absent, so the test plugin must have done nothing and said so, once.
 if ($ApiTest -and $Baseline) {

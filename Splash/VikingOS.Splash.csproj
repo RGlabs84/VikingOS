@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- VikingOS.Splash (0.13.0): VikingOS's BepInEx PRELOADER PATCHER, shipped inside the VikingOS package as patchers/VikingOS.Splash.dll
+       (the owner's answer "Inside the VikingOS package", 2026-12-13). Valheim's boot splash (SceneLoader: two studio logos, then the game
+       logo with the progress bar) runs before BepInEx starts any plugin, so only a patcher reaches it: it adds ONE call at the end of
+       SceneLoader.Awake. The menu pack's reader (../Menu/MenuPackFile.cs) is compiled in, so the splash and the menu read the same pack.
+       Its own sources are excluded from VikingOS.dll (BarrkUI.csproj: Compile Remove Splash).
+         heavy.ps1 4G vikingos-splash-build dotnet build Splash/VikingOS.Splash.csproj -c Release
+       Output: Splash/bin/VikingOS.Splash.dll; the chain's step 4 stages it into HexiumDist/patchers. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <AssemblyName>VikingOS.Splash</AssemblyName>
+    <RootNamespace>VikingOS.Splash</RootNamespace>
+    <Version>0.13.0</Version>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>false</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <DebugType>portable</DebugType>
+    <OutputPath>bin/</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <L>$(MSBuildProjectDirectory)/../../libs-Tools/</L>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Menu/MenuPackFile.cs" Link="MenuPackFile.cs" />
+    <EmbeddedResource Include="Art/thorium-wubarrk-production.jpg" LogicalName="thorium-wubarrk-production.jpg" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="BepInEx"><HintPath>$(L)BepInEx.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Mono.Cecil"><HintPath>$(L)Mono.Cecil.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Newtonsoft.Json"><HintPath>$(L)Newtonsoft.Json.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="netstandard"><HintPath>$(L)netstandard.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine"><HintPath>$(L)UnityEngine.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(L)UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.UI"><HintPath>$(L)UnityEngine.UI.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.UIModule"><HintPath>$(L)UnityEngine.UIModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.ImageConversionModule"><HintPath>$(L)UnityEngine.ImageConversionModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.InputLegacyModule"><HintPath>$(L)UnityEngine.InputLegacyModule.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

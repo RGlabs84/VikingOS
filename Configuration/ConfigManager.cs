@@ -260,6 +260,8 @@ namespace BarrkUI.Configuration
         public static ConfigEntry<int> wonderlandOffered;
         public static ConfigEntry<int> wonderlandExtracted;
         public static ConfigEntry<bool> exampleLayouts;
+        internal static ConfigEntry<bool> menuPackUse;     // 9 - Main Menu (0.13.0): the player's own; the patcher reads them from the .cfg text
+        internal static ConfigEntry<bool> studioCardOnStart;
         public static ConfigEntry<int> exampleModdedServerExtracted;
         public static ConfigEntry<int> exampleSplitViewExtracted;
 
@@ -614,6 +616,11 @@ namespace BarrkUI.Configuration
             exampleLayouts = BindLocal(config, "7 - Layout", "Example Layouts", false,
                 "Adds two example screens to the F10 preset row: \"Example: Modded Server\" (the bars and status effects by the minimap on the right) and \"Example: Split View\" (the bars on the left, the status effects under the minimap). Switching this on only lists them; a layout changes when you load one. The examples place the whole HUD (pieces they do not mention go back to their default spots); your colours, text sizes, chat settings and which widgets are switched on stay as they are.");
             exampleLayouts.SettingChanged += (_, __) => { if (exampleLayouts.Value) Layout.ShippedLayout.ExtractDemos(); };
+
+            menuPackUse = BindLocal(config, MenuPack.MenuPackFile.Section, MenuPack.MenuPackFile.KeyUse, true,
+                "Shows a server's menu pack, when one is installed: its title, background, music and loading-screen picture, the Valheim buttons it hides, and its cards on the start-up splash. A pack is files only (BepInEx/config/VikingOS/MenuPack, or a modpack's vikingos-menu.json); no pack code ever runs. Off: Valheim's own menu and splash. Read when the game starts.");
+            studioCardOnStart = BindLocal(config, MenuPack.MenuPackFile.Section, MenuPack.MenuPackFile.KeyCard, true,
+                "Shows the card \"A Thorium Wubarrk Production\" for two seconds before Valheim's own start-up logos: VikingOS's example of a splash card (a menu pack can add its own). Off: straight to Valheim's logos. Read when the game starts.");
 
             layoutEditorKey = BindLocal(config, "7 - Layout", "Edit Mode Key",
                 Legacy("11 - Layout", "Edit Mode Key", new KeyboardShortcut(KeyCode.F10)),

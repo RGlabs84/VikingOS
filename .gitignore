@@ -42,3 +42,7 @@ __pycache__/
 
 # The quest mod's DLL copied in for the joint rows (phase J): another team's build, never committed here.
 tools/vos-autotest/joint/
+
+# 0.13.0: the boot-splash patcher and the example menu pack are STAGED copies (the chain's step 4), never committed there
+HexiumDist/patchers/*.dll
+HexiumDist/plugins/MenuPack-Example/

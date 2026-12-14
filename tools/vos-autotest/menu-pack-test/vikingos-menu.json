@@ -1,0 +1,17 @@
+{
+  "apiVersion": 1,
+  "name": "VOS test pack",
+  "titleImage": "title.png",
+  "background": "background.jpg",
+  "loadingScreen": "loading.jpg",
+  "music": "music.ogg",
+  "hideButtons": [
+    "credits",
+    "merch",
+    "changelog",
+    "start"
+  ],
+  "splashCards": [
+    "card.jpg"
+  ]
+}

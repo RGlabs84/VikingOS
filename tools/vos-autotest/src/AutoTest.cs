@@ -182,6 +182,7 @@ namespace VOSAutoTest
             ("Y", "the hidden shout: no floating text, no map pin, the server's rule, the outbox line", PhaseY),
             ("Y2", "the hidden shout from the receiver's side, vanilla map code, item and GIF shares", PhaseY2),
             ("O", "personal chat colours: Say, Shout, Whisper, Guild, Group", PhaseO),
+            ("MM", "the menu pack: title, background, hidden buttons, music, loading screens (the splash: the rig)", PhaseMM),
             ("HK", "VikingRunes and VikingWidgets called by reflection as another mod calls them: rules, the row, the HUD, presets, faults", PhaseHK),
             ("QA", "the quest mod's API hosted by VikingOS: the journal rune, the pinned quests in the widget, a preset, the claim", PhaseQA),
             ("E", "the example layout's three takes for the review page, each saved as a preset", PhaseE),
@@ -216,6 +217,7 @@ namespace VOSAutoTest
             if (saveRefusal != null) { phase = "safety"; Result("FAIL", "saves redirected to the run folder", saveRefusal + ": nothing run"); yield return Quit("safety refusal"); yield break; }
             Log($"saves go to {savePath}");
 
+            yield return MenuLook();   // the main menu as a player sees it, before the world (reported by phase MM)
             yield return RunPhase("A", "boot", PhaseA);
             if (!string.IsNullOrEmpty(MpTarget))
             {
