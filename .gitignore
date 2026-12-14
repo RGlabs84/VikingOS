@@ -45,4 +45,5 @@ tools/vos-autotest/joint/
 
 # 0.13.0: the boot-splash patcher and the example menu pack are STAGED copies (the chain's step 4), never committed there
 HexiumDist/patchers/*.dll
+HexiumDist/patchers/*.pdb
 HexiumDist/plugins/MenuPack-Example/

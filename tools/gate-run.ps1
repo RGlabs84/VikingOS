@@ -105,7 +105,7 @@ else {
     # pack in plugins\MenuPack-Example (inactive: its file is vikingos-menu.example.json)
     $Splash = "$Mod\Splash\bin\VikingOS.Splash.dll"
     New-Item -ItemType Directory -Force "$Mod\HexiumDist\patchers", "$Mod\HexiumDist\plugins\MenuPack-Example" | Out-Null
-    Copy-Item $Splash "$Mod\HexiumDist\patchers\" -Force
+    Copy-Item $Splash, ($Splash -replace '\.dll$', '.pdb') "$Mod\HexiumDist\patchers\" -Force   # with its PDB (the fold packs and checks both)
     Copy-Item "$Mod\Menu\ExamplePack\*" "$Mod\HexiumDist\plugins\MenuPack-Example\" -Force
     $c = (Get-FileHash $Splash).Hash; $d = (Get-FileHash "$Mod\HexiumDist\patchers\VikingOS.Splash.dll").Hash
     Note 4 "stage the patcher and the example pack" $(if ($c -eq $d) { "PASS" } else { "FAIL" }) "VikingOS.Splash.dll sha256 $c"

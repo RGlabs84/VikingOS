@@ -17,6 +17,9 @@ both, the only time anything would be hexium only is RCs and alpha's beta's"
 
 LAYOUT
     HexiumDist/manifest.json, {README,CHANGELOG,LICENSE}.md, icon.png, plugins/VikingOS.dll + VikingOS.pdb  -> the zip
+    since 0.13.0 also: patchers/VikingOS.Splash.dll + .pdb (the boot-splash patcher; a mod manager installs "patchers" into
+    BepInEx/patchers) and plugins/MenuPack-Example/* (the example menu pack, switched off until its file is renamed). The chain's
+    step 4 stages both; this fold checks each staged file against its build or its source before packing it.
 
 USAGE
     python3 fold-packages.py                     build the zip if it does not exist yet, verify it
@@ -57,7 +60,13 @@ from pdb_match import check as pdb_check  # noqa: E402
 
 # Studio rule (owner, 2026-11-20): every package ships the PDB that matches its DLL (checked with libs-Tools/pdb_match.py:
 # the same GUID in both, and no home-folder path in either).
-ENTRIES = ["manifest.json", "README.md", "CHANGELOG.md", "LICENSE.md", "icon.png", "plugins/VikingOS.dll", "plugins/VikingOS.pdb"]
+ENTRIES = ["manifest.json", "README.md", "CHANGELOG.md", "LICENSE.md", "icon.png", "plugins/VikingOS.dll", "plugins/VikingOS.pdb",
+           # 0.13.0: the boot-splash patcher and the example menu pack (the README's NEW IN and the CHANGELOG name both)
+           "patchers/VikingOS.Splash.dll", "patchers/VikingOS.Splash.pdb",
+           "plugins/MenuPack-Example/README.md", "plugins/MenuPack-Example/raven-iron-games.jpg",
+           "plugins/MenuPack-Example/scene.json", "plugins/MenuPack-Example/vikingos-menu.example.json"]
+BUILT_PATCHER = os.path.join(ROOT, "Splash", "bin", "VikingOS.Splash.dll")
+EXAMPLE_SOURCE = os.path.join(ROOT, "Menu", "ExamplePack")
 NAME = "VikingOS"
 MAX_DESCRIPTION = 250   # Thunderstore's limit
 PRE_RELEASE = r"-(alpha|beta|rc)\.[1-9][0-9]*"
@@ -109,6 +118,24 @@ def validate():
     if os.path.isfile(staged) and os.path.isfile(BUILT_DLL):
         need(md5(read(staged)) == md5(read(BUILT_DLL)),
              "HexiumDist/plugins/VikingOS.dll is not the DLL in bin/Release/net48 (stale staging copy)")
+
+    # The patcher: the staged copy is the build, and its PDB matches it with no home path (the same rule as the plugin's).
+    patcher = os.path.join(HEX, "patchers", "VikingOS.Splash.dll")
+    patcher_pdb = os.path.join(HEX, "patchers", "VikingOS.Splash.pdb")
+    if os.path.isfile(patcher) and os.path.isfile(patcher_pdb):
+        ok, msg = pdb_check(patcher, patcher_pdb)
+        need(ok, "patcher PDB: " + msg)
+        if ok:
+            notes.append(msg)
+    if os.path.isfile(patcher) and os.path.isfile(BUILT_PATCHER):
+        need(md5(read(patcher)) == md5(read(BUILT_PATCHER)),
+             "HexiumDist/patchers/VikingOS.Splash.dll is not the patcher in Splash/bin (stale staging copy)")
+    # The example pack: each staged file is its source in Menu/ExamplePack.
+    for name in [e for e in ENTRIES if e.startswith("plugins/MenuPack-Example/")]:
+        src = os.path.join(EXAMPLE_SOURCE, name.split("/")[-1])
+        dst = os.path.join(HEX, name)
+        if os.path.isfile(src) and os.path.isfile(dst):
+            need(read(src) == read(dst), f"HexiumDist/{name} differs from Menu/ExamplePack (stale staging copy)")
 
     m = manifest(os.path.join(HEX, "manifest.json"))
     v = m.get("version_number") or ""
@@ -165,6 +192,9 @@ def describe(path):
     with zipfile.ZipFile(path) as zf:
         print(f"    zip sha256 {hashlib.sha256(read(path)).hexdigest()}")
         print(f"    inner DLL sha256 {hashlib.sha256(zf.read('plugins/VikingOS.dll')).hexdigest()}")
+        if "patchers/VikingOS.Splash.dll" in zf.namelist():
+            print(f"    inner patcher sha256 {hashlib.sha256(zf.read('patchers/VikingOS.Splash.dll')).hexdigest()}")
+        print(f"    entries {len(zf.namelist())}: {', '.join(zf.namelist())}")
         stamps = sorted({'%04d-%02d-%02d %02d:%02d:%02d' % i.date_time for i in zf.infolist()})
         print(f"    entry stamp {', '.join(stamps)} (local build time, every entry)")
     print(f"    manifest: name={m['name']}  version={m['version_number']}  dependencies={', '.join(m['dependencies'])}")

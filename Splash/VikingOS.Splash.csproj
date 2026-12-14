@@ -15,7 +15,13 @@
     <Nullable>disable</Nullable>
     <ImplicitUsings>false</ImplicitUsings>
     <Deterministic>true</Deterministic>
+    <!-- No builder's home path in the DLL or the PDB (the studio rule; libs-Tools/pdb_match.py). The repository folder is mapped, not
+         only this project's: ../Menu's files are compiled in. Added 2026-12-14 at the fold: the 0.13.0 patcher carried the home path. -->
+    <PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/..'))=VikingOS,$(NuGetPackageRoot)=nuget/</PathMap>
     <DebugType>portable</DebugType>
+    <!-- No SourceLink, as in BarrkUI.csproj: it writes the local repository path and the git commit into the PDB. -->
+    <EnableSourceLink>false</EnableSourceLink>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
     <OutputPath>bin/</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
