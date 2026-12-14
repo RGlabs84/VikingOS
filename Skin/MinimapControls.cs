@@ -52,7 +52,6 @@ namespace BarrkUI.Skin
 
         // Made once (0.13.0, D3.6: GUI.Button with a string, two a frame, 131 bytes a call in the client rig's phase AL).
         private static readonly GUIContent PlusLabel = new GUIContent("+"), MinusLabel = new GUIContent("-");
-        private static GUIStyle _plain, _plainSource;
 
         public static void OnGUI()
         {
@@ -147,10 +146,8 @@ namespace BarrkUI.Skin
                 btnStyle = GiltFrameTheme.Button;
                 if (btnStyle == null) return;
             }
-            // A copy with rich text off: with it on, every button drawn allocated (0.13.0, D3.6; phase AL: 32.8 bytes a button).
-            if (!ReferenceEquals(_plainSource, btnStyle)) { _plainSource = btnStyle; _plain = new GUIStyle(btnStyle) { richText = false }; }
-            if (GUI.Button(btnInRect, PlusLabel, _plain)) ZoomIn();
-            if (GUI.Button(btnOutRect, MinusLabel, _plain)) ZoomOut();
+            if (GUI.Button(btnInRect, PlusLabel, btnStyle)) ZoomIn();
+            if (GUI.Button(btnOutRect, MinusLabel, btnStyle)) ZoomOut();
         }
     }
 }

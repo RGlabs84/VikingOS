@@ -216,11 +216,14 @@ namespace BarrkUI.UI
         // widget per OnGUI pass). CalcSize reads it at once and keeps nothing.
         private static readonly GUIContent _measure = new GUIContent();
 
-        // Unity 6's IMGUI allocates on every text call (measured in the client rig, run 20261213-235933: GUIStyle.CalcSize 41-49 bytes a
-        // call, GUI.Label with a string 98, GUI.Label with a GUIContent 49, GUI.DrawTexture 0). So a size is measured once per style and
-        // text and kept (0.13.0, D3.6), and every label is drawn through ONE reused GUIContent rather than a string.
+        // Unity 6's GUIContent.text setter makes a new string (the text + a zero-width space) whenever the text CHANGES, and GUI.Label with
+        // a string goes through GUIContent.Temp, which does it on every call (decompile of UnityEngine.IMGUIModule: GUIContent.text,
+        // textWithWhitespace, Temp). So a size is measured once per style and text and kept, and every line is drawn through a GUIContent of
+        // its OWN, whose text is set only when the line changes (0.13.0, D3.6: one GUIContent shared by every line changed text six times a
+        // frame for the clock alone; phase AL, run 20261214-050852: HudWidgets.Label 47.9 bytes a call, GUI.Label with a fixed GUIContent 0).
         private static readonly Dictionary<(GUIStyle style, string text), Vector2> _measured = new Dictionary<(GUIStyle, string), Vector2>();
-        private static readonly GUIContent _label = new GUIContent();
+        private static readonly GUIContent _label = new GUIContent();          // only for the shadow's redraw, which happens on a change
+        private static readonly GUIContent[] _cardinalContent = new GUIContent[8];
 
         private static Vector2 Measure(GUIStyle style, string text)
         {
@@ -233,10 +236,13 @@ namespace BarrkUI.UI
             return size;
         }
 
-        private static void Label(Rect r, string text, GUIStyle style)
+        private static void Label(Rect r, string text, GUIStyle style) => Label(_label, r, text, style);
+
+        // The setter compares first: the same text sets nothing and makes nothing.
+        private static void Label(GUIContent content, Rect r, string text, GUIStyle style)
         {
-            _label.text = text;
-            GUI.Label(r, _label, style);
+            content.text = text;
+            GUI.Label(r, content, style);
         }
 
         // The day counter and the day fraction mapped onto a 24h clock face.
@@ -327,9 +333,9 @@ namespace BarrkUI.UI
             // The shadow pass is drawn from the PLAIN string: DrawShadowed recolours the style, and a
             // <color=red> tag overrides that, so shadowing the rich string would put a red shadow under
             // the red number.
-            bool red = over && Mathf.Sin(Time.time * 10f) > 0f;
+            string text = over && Mathf.Sin(Time.time * 10f) > 0f ? _weightRed : plain;
             var readout = new Rect(x + l.x + gutter, y, r.width - pad - (x + l.x + gutter - r.x), rowH);
-            Shadowed(SlotWeightValue, readout, plain, value, red ? _weightRed : plain, red ? RichValue(value) : null);
+            Shadowed(SlotWeightValue, readout, plain, value, text);
 
             y += rowH + Px(3f, scale);
 
@@ -546,7 +552,7 @@ namespace BarrkUI.UI
                         // North is the one you look for, so it is the one that is lit.
                         Color prev = key.normal.textColor;
                         key.normal.textColor = idx == 0 ? GiltFrameTheme.GoldBright : GiltFrameTheme.Parchment;
-                        Label(at, label, key);
+                        Label(_cardinalContent[idx] ?? (_cardinalContent[idx] = new GUIContent()), at, label, key);
                         key.normal.textColor = prev;
                     }
                     else
@@ -732,6 +738,7 @@ namespace BarrkUI.UI
             public RenderTexture Texture;
             public string Text;
             public GUIStyle Style;
+            public readonly GUIContent Content = new GUIContent();   // the line as drawn, its own (see Label)
             public int W, H;           // the texture's size
             public int LineW, LineH;   // the line's box when it was drawn
         }
@@ -742,7 +749,7 @@ namespace BarrkUI.UI
 
         // `shadowText` is what casts the shadow, `text` what is drawn (they differ only for the weight's blinking red number: its
         // shadow is the plain number, because a <color> tag would colour the shadow too).
-        private static void Shadowed(int slot, Rect r, string shadowText, GUIStyle style, string text = null, GUIStyle drawStyle = null)
+        private static void Shadowed(int slot, Rect r, string shadowText, GUIStyle style, string text = null)
         {
             if (style == null || string.IsNullOrEmpty(shadowText)) return;
             text = text ?? shadowText;
@@ -757,17 +764,8 @@ namespace BarrkUI.UI
                     GUI.color = prev;
                 }
             }
-            Label(r, text, drawStyle ?? style);
-        }
-
-        // The weight's value style with rich text on, for its <color=red> number only (drawn while the readout blinks red).
-        private static GUIStyle _rich, _richSource;
-        private static GUIStyle RichValue(GUIStyle source)
-        {
-            if (_rich != null && ReferenceEquals(_richSource, source)) return _rich;
-            _richSource = source;
-            _rich = new GUIStyle(source) { richText = true };
-            return _rich;
+            ShadowSlot slot0 = _shadowSlots[slot] ?? (_shadowSlots[slot] = new ShadowSlot());
+            Label(slot0.Content, r, text, style);
         }
 
         // The shadow of one line, in black, in its slot's texture. Drawn into the texture at (0.5, 0.5) + the line's own fraction of a
@@ -857,11 +855,6 @@ namespace BarrkUI.UI
             {
                 fontSize = Mathf.Max(8, Mathf.RoundToInt(source.fontSize * scale)),
                 wordWrap = false,
-
-                // Rich text off (0.13.0, D3.6): with it on, Unity's IMGUI allocated on every label it drew, plain text or not (the client
-                // rig's phase AL, run 20261214-050425: 45-49 bytes a GUI.Label with the theme's styles, every frame, for every line). No
-                // widget line carries markup; the weight's blinking red number draws with a rich copy of its own (RichValue).
-                richText = false,
 
                 // Overflow rather than Clip: the box is measured to fit, so this only ever matters when a
                 // value changes width between the measure and the draw - and a character spilling a pixel
