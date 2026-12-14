@@ -4,7 +4,7 @@
 - **Waived by the owner (2026-12-14, "this needs to stop, we just tested it"):** the full client autotest, the other two-player phases, clean install and old saves on this build; D13.5 and D13.6 are not assessed.
 - **Next step:** both servers and both packs to 0.13.1 together (the handshake is exact); at the next screen run, phase SJ (fixed, not rerun).
 - **Blocked on:** nothing.
-- **Open questions for the owner:** FastLink out of both packs? (asked, unanswered). Old home paths and an email address in HANDOFF.md are public on GitHub: scrub?
+- **Open questions for the owner:** FastLink out of both packs? (asked, unanswered). HANDOFF.md's home paths and address are taken out (da56231; history keeps them). Still public: home paths in deploy-admin.sh and two tools/*-BRIEF.md files, and the commit author address.
 <!-- /CHECKPOINT -->
 
 ## The owner's decisions recorded here (2026-12-13)
