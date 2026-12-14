@@ -1,5 +1,30 @@
 # HANDOFF — VikingOS
 
+
+## 2026-12-14 (newest, read this first): 0.13.0 PUBLISHED on all three (owner: "skip and publish", the upgrade test skipped)
+
+- **Zip:** `HexiumDist/VikingOS-v0.13.0.zip`, 6,782,730 bytes, sha256 `a2b5a1ee8cff2f7b5f3baf89b3a914af88e22c89819bd8116757f71ed4d211f7`, 13 entries:
+  the plugin DLL `4ee7e570fdc86d50a548bbdebde08b109d778ddfc9606c13b4ac8d25aa1ad13c` (the one every 0.13.0 test ran on), its PDB, the
+  boot-splash patcher `patchers/VikingOS.Splash.dll` `c5540fbec6056ee06ae4e285323e6e507a7f0a4b52edc8cf21fac668674fe84a` with its PDB, and the
+  example menu pack `plugins/MenuPack-Example/` (4 files). Description: the owner's pick C (227 characters).
+- **Tests:** step 8 run 20261214-054403 (522 pass, 0 fail of 525, skips covered), Run A run 20261214-060729 (69 pass, 0 fail of 70, quest
+  mod 0.1.0, -ApiTest, the example scene), step 6 smoke 13 of 13; carried by the retest rule: step 9 (52 of 52, 7dd29e9c), 8c (34 of 34,
+  bb858421), 8d's Backpacks checks (fc75bcbb). Design check: 62 pass, 0 broken, 0 missing, 1 not assessed (D3.1, by the owner's decision)
+  of 63. The upgrade test (0.12.0 -> 0.13.0, no screen) was NOT run: the owner said skip.
+- **The patcher was rebuilt at the fold** to take this machine's home path out of its DLL and PDB (PathMap over the repository, SourceLink
+  off). No screen run saw c5540fbe itself; its IL equals the tested 92aa0291's but for two static data blobs' file offsets (8 of 5,273 lines).
+- **P1** master fast-forwarded c429730 -> 8872181 (95 commits, by ref, no checkout touched), annotated tag `v0.13.0` on 8872181, both pushed.
+  **P2** shots live PASS 10 of 10. **P3** manifest validator success (README validator 500, as always). **P4** Thunderstore SUBMITTED
+  `Wubarrk-VikingOS-0.13.0`, Hexium SUBMITTED (upload id 2221), the same zip. **P5** GitHub release `v0.13.0` "VikingOS 0.13.0 - shout unseen,
+  your server's menu", the zip the only asset. **P6** served back: Thunderstore 13 of 13 identical (the whole zip), GitHub 13 of 13 (the
+  whole zip), Hexium 12 of 13 (`manifest.json` rewritten, expected); DLL 4ee7e570 in all three. **P7** Thunderstore lists 0.13.0 (latest,
+  version endpoint 200); Hexium's catalogue did NOT list it right after the submit (its CDN serves it; the known lag): check again.
+  **P8** (Discord) not done, not asked.
+- **Shipped as is, not fixable in this version:** the CHANGELOG in the zip heads its section `## [0.13.0] — unreleased` (the heading was
+  not dated before the fold). The GitHub release's notes are the section without the heading. Date it in the next version.
+- **Left for the owner:** the main checkout `BarrkUI` is still on feat/hidden-shout-chat-colours with uncommitted copies of rig files the
+  branch carries; master now holds the release. Clearing that checkout and removing the worktrees (BarrkUI-wt, BarrkUI-hooks, BarrkUI-v0120,
+  BarrkUI-before) is STATUS's procedure, on his word. The next version's to-do list is in STATUS.md.
 ## 2026-12-11 (newest, read this first): 0.12.0 built and played in the rig; NOT committed, NOT folded, NOT published
 
 - **Branch** `feat/wings-slot-hide-helm-preview` (off `fix/hall-dialogs-chat-arrow-slots`), nothing committed. Version 0.12.0 (`BarrkUI.csproj`, `Plugin.cs`, `HexiumDist/manifest.json`).

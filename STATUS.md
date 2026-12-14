@@ -1,11 +1,11 @@
 <!-- CHECKPOINT -->
-- **Updated:** 2026-12-14 06:4x (W3; lead session "Dude in charge").
-- **Where:** code in `..\BarrkUI-hooks` (feat/hooks-wt), runs from `..\BarrkUI-wt` (feat/hidden-shout-wt, fast-forwarded from it). The release DLL is 4ee7e570fdc86d50a548bbdebde08b109d778ddfc9606c13b4ac8d25aa1ad13c (mod code at 5fc1a749c081684289c6c49a68d913af97631d2d), patcher 92aa0291c97fe86e6db5a62918e13a95ad4ce776f71f68789ae1829bc0b3a26c, both staged in BarrkUI-wt\HexiumDist.
-- **Current task:** 0.13.0 is tested; the owner's screen budget is spent (step 8 20261214-054403: 522 pass of 525, skips covered; Run A 20261214-060729: 69 pass of 70, skip covered; step 6 smoke 13 of 13; step 9 and 8c/8d carried). Design check 0c0986add29a62658fd32fc6141578cf510ecb14: 61 pass, 1 broken (D3.4), 0 missing, 1 not assessed (D3.1) of 63.
-- **Next step:** read the owner's verdicts on the README shots page (slug 8aa667a6-dac8-48d7-a1f6-1463c7a80e6c, collection picks) with db_list; commit the picked shots, README.src.md, shots.json and HexiumDist/README.md (now uncommitted in BarrkUI-hooks), redo what was sent back. Then D3.4 and D3.1 as the owner decides (both are with the lead).
-- **Blocked on:** the owner's verdicts (shots page). D3.4 reworded and D3.1 kept NOT ASSESSED by his decisions of 2026-12-14.
-- **FAST-FORWARD PROCEDURE (only on the owner's word):** as before: in `BarrkUI` drop the uncommitted rig copies, `git merge --ff-only refs/heads/feat/hidden-shout-wt`, rewrite every text file CRLF, check `git ls-files --eol`, then remove the worktrees.
-- **Open questions for the owner:** none in chat; the shots page is with him.
+- **Updated:** 2026-12-14 (W3; lead session "Dude in charge").
+- **Where:** 0.13.0 is PUBLISHED on Thunderstore, Hexium and GitHub (tag v0.13.0 = master 8872181645c60f106cf7b974c7a6be2f79dbe8f7; zip sha256 a2b5a1ee8cff2f7b5f3baf89b3a914af88e22c89819bd8116757f71ed4d211f7). HANDOFF's newest entry has every step.
+- **Current task:** none open for 0.13.0 but one check: Hexium's catalogue listing 0.13.0 (it lagged right after the submit; its CDN serves the zip).
+- **Next step:** read `https://valheim.hexium.gg/api/v1/package/` for Wubarrk/VikingOS 0.13.0. Then the next version: its to-do list is below.
+- **Blocked on:** nothing.
+- **FAST-FORWARD / CLEAN-UP (only on the owner's word):** the main checkout `BarrkUI` is on feat/hidden-shout-chat-colours with uncommitted copies of rig files the branch carries: drop them, check out master, rewrite every text file CRLF, check `git ls-files --eol`; then remove the worktrees BarrkUI-wt, BarrkUI-hooks, BarrkUI-v0120 and BarrkUI-before.
+- **Open questions for the owner:** none in chat.
 <!-- /CHECKPOINT -->
 
 ## The owner's decisions recorded here (2026-12-13)
@@ -29,6 +29,9 @@
   the collections the accepted IMGUI cost brings (5 against 1). Phase I could mark the frames a collection fell in and subtract them.
 - **2026-12-14, the owner ("Not assessed, to-do", D3.1):** the next version's first screen run turns VikingOS's Debug Logging on for a
   phase and checks that a VikingOS frame over 8 ms writes its "slow VikingOS frame" line with the per-section breakdown.
+- **2026-12-14 (found at the publish):** date the CHANGELOG's version heading before the fold: 0.13.0 shipped `## [0.13.0] — unreleased`.
+- **2026-12-14 (the owner said skip it for 0.13.0):** the no-screen upgrade test (`tools/upgrade-test.ps1`, the published zip -> the new one,
+  BepInEx's cache kept) has never run for VikingOS: run it before the next release.
 - **0.14.0, the owner's q08 (2026-12-13):** the menu pack's join button with a built-in server list (above, "Main-menu API q08").
 
 
