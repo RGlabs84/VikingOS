@@ -112,12 +112,19 @@ namespace BarrkUI.UI
                 }
             }
 
+            DrawWindow(_asking);
+        }
+
+        // Its own method, so DrawPrompt holds no closure: the lambdas below capture `asking`, and C# makes their closure when the scope
+        // that declares it is entered, which in DrawPrompt was its first line, on every frame of play where it returns at once (0.13.0,
+        // D3.6: 31.9 bytes a call in the client rig's phase AL, run 20261214-053210, while each of the early return's steps read 0).
+        private static void DrawWindow(ShippedLayout asking)
+        {
             ConfigManager.ApplyTheme();
 
             // Opened here rather than from Update: its size is measured with the theme's styles.
             if (!Window.IsOpen) Window.Open();
 
-            ShippedLayout asking = _asking;
             bool answered = _result != null;
 
             // Close is "Not now" while the question stands (it comes back next visit) and "Done" once the answer has been read.

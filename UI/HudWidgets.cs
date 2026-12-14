@@ -239,8 +239,12 @@ namespace BarrkUI.UI
         private static void Label(Rect r, string text, GUIStyle style) => Label(_label, r, text, style);
 
         // The setter compares first: the same text sets nothing and makes nothing.
+        // Every line drawn, counted for the client rig's phase AL (what Unity's IMGUI costs per line is subtracted from a widget's bytes).
+        internal static int LabelCalls { get; private set; }
+
         private static void Label(GUIContent content, Rect r, string text, GUIStyle style)
         {
+            LabelCalls++;
             content.text = text;
             GUI.Label(r, content, style);
         }
