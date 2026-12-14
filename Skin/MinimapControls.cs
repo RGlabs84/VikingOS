@@ -50,6 +50,9 @@ namespace BarrkUI.Skin
             _smallTarget = null;
         }
 
+        // Made once (0.13.0, D3.6: GUI.Button with a string, two a frame, 131 bytes a call in the client rig's phase AL).
+        private static readonly GUIContent PlusLabel = new GUIContent("+"), MinusLabel = new GUIContent("-");
+
         public static void OnGUI()
         {
             // Only once the player is in the world. The small minimap is already up while the world loads, before the gilt theme's styles
@@ -143,8 +146,8 @@ namespace BarrkUI.Skin
                 btnStyle = GiltFrameTheme.Button;
                 if (btnStyle == null) return;
             }
-            if (GUI.Button(btnInRect, "+", btnStyle)) ZoomIn();
-            if (GUI.Button(btnOutRect, "-", btnStyle)) ZoomOut();
+            if (GUI.Button(btnInRect, PlusLabel, btnStyle)) ZoomIn();
+            if (GUI.Button(btnOutRect, MinusLabel, btnStyle)) ZoomOut();
         }
     }
 }

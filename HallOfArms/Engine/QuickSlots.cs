@@ -29,11 +29,20 @@ namespace BarrkUI.HallOfArms
             }
         }
 
+        // The cell keys, made once (0.13.0, D3.6: "quick" + (index + 1) on every call, three calls a frame from the pouch bar, about 240
+        // bytes a frame in the client rig's phase AL).
+        private static string[] _keys = new string[0];
+        internal static string KeyOf(int index)
+        {
+            if (index >= _keys.Length) { var grown = new string[index + 4]; Array.Copy(_keys, grown, _keys.Length); _keys = grown; }
+            return _keys[index] ?? (_keys[index] = "quick" + (index + 1));
+        }
+
         public static ItemDrop.ItemData ItemIn(int index)
         {
             Player p = ArmsEngine.CurrentPlayer;
             ArmsEngine.Box box = ArmsEngine.PlayerBox;
-            if (p == null || box == null || !box.Cells.TryGet("quick" + (index + 1), out int cell)) return null;
+            if (p == null || box == null || index < 0 || !box.Cells.TryGet(KeyOf(index), out int cell)) return null;
             Vector2i pos = box.PosOf(cell);
             return p.GetInventory().GetItemAt(pos.x, pos.y);
         }

@@ -34,6 +34,7 @@ namespace BarrkUI.UI
         }
 
         private static readonly List<Entry> _all = new List<Entry>();
+        private static readonly List<Entry> _tickScratch = new List<Entry>();
         private static int _opened;
         private static int _escFrame = -10;
         private static float _wheel;
@@ -138,8 +139,13 @@ namespace BarrkUI.UI
                 catch (Exception) { }
 
                 Entry newest = null;
-                foreach (Entry e in _all.ToArray())
+                // A copy, because closing a window can register or remove one; one reused list, filled by index, not ToArray (0.13.0,
+                // D3.6: a new array every frame, 98 bytes a call in the client rig's phase AL).
+                _tickScratch.Clear();
+                for (int i = 0; i < _all.Count; i++) _tickScratch.Add(_all[i]);
+                for (int i = 0; i < _tickScratch.Count; i++)
                 {
+                    Entry e = _tickScratch[i];
                     bool open = Open(e);
                     if (open && !e.WasOpen && e.OpenedAt == 0) e.OpenedAt = ++_opened;   // opened without telling us
                     if (open && (menu || (map && !e.WithMap) || (inventory && !e.WithInventory)))

@@ -52,7 +52,9 @@ namespace BarrkUI.HallOfArms
         // Touching the class registers the four slots. Called from ArmsEngine.Apply, VikingSlots.RegisterSlot and the self-test.
         public static void EnsureRegistered() { }
 
-        public static string KeyOf(int index) => "arrows" + (index + 1);
+        // Made once per index (0.13.0, D3.6: a new string on every call; GetAmmoItem's postfix asks for each slot every time).
+        private static readonly string[] _keys = new string[Max];
+        public static string KeyOf(int index) => index >= 0 && index < Max ? (_keys[index] ?? (_keys[index] = "arrows" + (index + 1))) : "arrows" + (index + 1);
 
         // How many arrow slots exist right now.
         public static int Count

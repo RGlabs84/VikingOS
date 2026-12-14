@@ -169,6 +169,18 @@ namespace BarrkUI.ChatOverhaul
 
         // ---- per-frame state tracking (call from Update) --------------------------------------------------
 
+        // Out of Tick, so Tick holds no closure: one capturing its locals was made at the top of its scope on EVERY call, drag or not
+        // (0.13.0, D3.6: 28.7 bytes a call in the client rig's phase AL).
+        private static void TraceReleased(bool visible, bool overZone, Vector2 releasedAt)
+        {
+            if (!Diagnostics.Enabled) return;
+            Diagnostics.Trace(() =>
+                $"drag released without sharing - invBox={_invShareKnown}, panelVisible={visible}, " +
+                $"item={(_lastDraggedItem != null ? "yes" : "null")}, overDropZone={overZone} " +
+                $"(mouse {releasedAt.x:F0},{releasedAt.y:F0} vs share box {_invDropZone.x:F0},{_invDropZone.y:F0} " +
+                $"{_invDropZone.width:F0}x{_invDropZone.height:F0}).");
+        }
+
         public static void Tick()
         {
             try
@@ -224,11 +236,7 @@ namespace BarrkUI.ChatOverhaul
                 }
                 else
                 {
-                    Diagnostics.Trace(() =>
-                        $"drag released without sharing - invBox={_invShareKnown}, panelVisible={visible}, " +
-                        $"item={(_lastDraggedItem != null ? "yes" : "null")}, overDropZone={overZone} " +
-                        $"(mouse {releasedAt.x:F0},{releasedAt.y:F0} vs share box {_invDropZone.x:F0},{_invDropZone.y:F0} " +
-                        $"{_invDropZone.width:F0}x{_invDropZone.height:F0}).");
+                    TraceReleased(visible, overZone, releasedAt);
                 }
 
                 _lastDraggedItem = null;

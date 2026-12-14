@@ -69,8 +69,9 @@ namespace BarrkUI.Layout
 
         public static void BeginWidgetRects()
         {
+            // By index, not AddRange: .NET Framework's List.InsertRange copies through a new temporary array (0.13.0, D3.6).
             _widgets.Clear();
-            _widgets.AddRange(_widgetsBuilding);
+            for (int i = 0; i < _widgetsBuilding.Count; i++) _widgets.Add(_widgetsBuilding[i]);
             _widgetsBuilding.Clear();
         }
 
