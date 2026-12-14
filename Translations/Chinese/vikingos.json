@@ -93,6 +93,8 @@
   "vos_ui_close": "关闭",
   "vos_ui_close_tip": "关闭此窗口。按 Esc 效果相同。",
   "vos_ui_footer": "Esc 关闭 · 拖动任意空白处可移动",
+  "vos_start_join": "加入 $1",
+  "vos_start_other": "其他世界",
   "vos_hall_slot_helm": "头盔",
   "vos_hall_slot_chest": "胸甲",
   "vos_hall_slot_legs": "腿甲",

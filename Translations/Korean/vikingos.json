@@ -93,6 +93,8 @@
   "vos_ui_close": "닫기",
   "vos_ui_close_tip": "이 창을 닫습니다. Esc로도 닫을 수 있습니다.",
   "vos_ui_footer": "Esc로 닫기 · 빈 곳을 드래그하여 이동",
+  "vos_start_join": "$1 참가",
+  "vos_start_other": "다른 월드",
   "vos_hall_slot_helm": "투구",
   "vos_hall_slot_chest": "가슴",
   "vos_hall_slot_legs": "다리",

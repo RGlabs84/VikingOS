@@ -2,7 +2,8 @@
 // existing) files"). The server comes from Azumatt FastLink's own file, read as it is (FastLinkFile.cs); FastLink need not be installed
 // and nothing of it is called. The join is Valheim's own, the path an invite takes: character screen, then JoinServer. The file's password
 // is put where Valheim looks for one only for the moment that server asks, so it never reaches another server, and it is never logged.
-// With no file, or nothing to join in it, Start is exactly Valheim's; so is Start with Shift held.
+// With no file, nothing to join in it or more than one server, Start is exactly Valheim's. While it joins, it reads "Join <server>" and
+// an "Other Worlds" button under it is Valheim's own Start (StartButtons.cs).
 // The hooks are on the click itself and on the join, never on the menu's SetupGui, which another mod's failure can cut short.
 // Client-only: nothing here changes the world; the server still decides who gets in (its password, its version and mod checks).
 using System;
@@ -10,7 +11,6 @@ using System.Collections.Generic;
 using System.IO;
 using BarrkUI.Configuration;
 using HarmonyLib;
-using UnityEngine;
 
 namespace BarrkUI.MenuPack
 {
@@ -20,7 +20,8 @@ namespace BarrkUI.MenuPack
         private static ServerJoinData _pendingData;
         private static FastLinkServer _armed;         // the same, once Valheim is joining exactly that server
         private static string _sentTo = "";           // the server the file's password was just sent to
-        private static readonly HashSet<string> Refused = new HashSet<string>();   // servers that rejected the file's password
+        private static bool _vanilla;                 // Other Worlds was pressed: Valheim's own Start, once
+        private static readonly HashSet<string> Refused = new HashSet<string>();   // server and password that server rejected (memory only)
 
         private static void Log(string s) => Plugin.Log.LogInfo("[start join] " + s);
         private static void Warn(string s) => Plugin.Log.LogWarning("[start join] " + s);
@@ -32,7 +33,22 @@ namespace BarrkUI.MenuPack
         {
             if (ConfigManager.startJoins != null && !ConfigManager.startJoins.Value) return null;
             List<FastLinkServer> servers = Read();
-            return servers.Count == 1 ? servers[0] : null;   // more than one: not decided which (the owner's choice), so Valheim's own
+            return servers.Count == 1 ? servers[0] : null;   // more than one: Valheim's own Start (the owner's answer, 2026-12-14)
+        }
+
+        // what Start's words depend on: the setting and the file as it is now
+        internal static string Signature()
+        {
+            var file = new FileInfo(ServersPath);
+            return (ConfigManager.startJoins == null || ConfigManager.startJoins.Value) + "|" + (file.Exists ? file.LastWriteTimeUtc.Ticks + "|" + file.Length : "no file");
+        }
+
+        // Other Worlds: what Valheim's Start Game does
+        internal static void OtherWorlds(FejdStartup fs)
+        {
+            _vanilla = true;
+            try { fs.OnStartGame(); }
+            finally { _vanilla = false; }
         }
 
         // the file's joinable servers, read fresh each time so an edit counts at once
@@ -56,8 +72,8 @@ namespace BarrkUI.MenuPack
         {
             try
             {
-                // Shift: Valheim's own Start. A join already asked for (an invite, +connect) keeps its place.
-                if (ZInput.GetKey(KeyCode.LeftShift) || ZInput.GetKey(KeyCode.RightShift) || fs.m_queuedJoinServer.IsValid) return false;
+                // A join already asked for (an invite, +connect) keeps its place.
+                if (_vanilla || fs.m_queuedJoinServer.IsValid) return false;
                 FastLinkServer server = Target();
                 if (server == null) return false;
                 var data = new ServerJoinData(new ServerJoinDataDedicated(server.Address.Trim(), (ushort)server.Port));
@@ -102,7 +118,8 @@ namespace BarrkUI.MenuPack
             _sentTo = "";
         }
 
-        private static string Key(FastLinkServer s) => s.Address.Trim().ToLowerInvariant() + ":" + s.Port;
+        // the server and the password together: once the file is corrected, the new one is sent
+        private static string Key(FastLinkServer s) => s.Address.Trim().ToLowerInvariant() + ":" + s.Port + "\n" + s.Password;
 
         [HarmonyPatch(typeof(FejdStartup), "OnStartGame")]
         internal static class StartPatch
@@ -149,16 +166,18 @@ namespace BarrkUI.MenuPack
             private static void Postfix() => Forget();
         }
 
-        // the menu is back: a wrong password in the file is not sent again, so the next try gets Valheim's own password box. On SetupGui
-        // and as a finalizer, so another mod's error on the start screen cannot skip it (StartScreenGuard.cs).
+        // the menu is (back) up: a wrong password in the file is not sent again, so the next try gets Valheim's own password box; and the
+        // buttons are made. On SetupGui and as a finalizer, so another mod's error on the start screen cannot skip it (StartScreenGuard.cs).
         [HarmonyPatch(typeof(FejdStartup), "SetupGui")]
         internal static class MenuPatch
         {
-            private static void Finalizer()
+            private static void Finalizer(FejdStartup __instance)
             {
                 if (ZNet.GetConnectionStatus() == ZNet.ConnectionStatus.ErrorPassword && _sentTo.Length > 0 && Refused.Add(_sentTo))
                     Warn("the server refused the password in the servers file: Valheim asks for it next time");
                 Forget();
+                try { if (__instance != null) StartButtons.On(__instance); }
+                catch (Exception e) { Warn("the main menu's buttons: " + e.Message); }
             }
         }
     }

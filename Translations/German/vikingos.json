@@ -93,6 +93,8 @@
   "vos_ui_close": "Schließen",
   "vos_ui_close_tip": "Dieses Fenster schließen. Esc tut dasselbe.",
   "vos_ui_footer": "Esc schließt · an einer leeren Stelle ziehen zum Verschieben",
+  "vos_start_join": "$1 beitreten",
+  "vos_start_other": "Andere Welten",
   "vos_hall_slot_helm": "Helm",
   "vos_hall_slot_chest": "Brust",
   "vos_hall_slot_legs": "Beine",

@@ -92,6 +92,14 @@ Step 3 "offline: the translation checker" "4G" "vikingos-translations" @("python
 Step 3 "offline: every patch class is applied" "4G" "vikingos-patch-list" @("python", "-I", "tools\check_patch_list.py")
 Step 3 "offline: the SlotMap test" "4G" "vikingos-slotmap-test" @("dotnet", "run", "--project", "tools\slotmap-test\SlotMapTest.csproj", "-c", "Release")
 Step 3 "offline: the menu pack's rules" "4G" "vikingos-menupack-test" @("dotnet", "run", "--project", "tools\menupack-test\MenuPackTest.csproj", "-c", "Release")
+# 0.13.1, the Start button: its reader of FastLink's servers file and the start-screen guard. Held against a FastLink.dll (for the example
+# servers FastLink writes) and the server packs' files when this machine has them; without them that part is NOT ASSESSED by name.
+$FastLink = "$env:APPDATA\com.kesomannen.gale\valheim\profiles\New Dawn - EndUser\BepInEx\plugins\Azumatt-FastLink\FastLink.dll"
+$ServerFiles = @("$LT\..\NewDawn-Modpack\fastlink-servers.yml", "$LT\..\BloodFury-Modpack\fastlink-servers.yml") | Where-Object { Test-Path $_ }
+$FastLinkArgs = @(@($FastLink) + $ServerFiles | Where-Object { Test-Path $_ })
+$FastLinkFull = (Test-Path $FastLink) -and ($ServerFiles.Count -gt 0)
+Step 3 "offline: the Start button's reader and guard" "4G" "vikingos-fastlink-test" (@("dotnet", "run", "--project", "tools\fastlink-test\FastLinkTest.csproj", "-c", "Release", "--") + $FastLinkArgs) $(if ($FastLinkFull) { @(0) } else { @(0, 4) })
+if (-not $FastLinkFull) { $script:notRun += "step 3 the Start button's reader against FastLink.dll and the server packs' files (not on this machine)" }
 
 # 4. stage: a copy, then the copy's hash must be the build's
 if ($Dry) { Write-Output "[plan] step 4 stage the DLL and PDB into HexiumDist\plugins and compare hashes (no gate job: a copy)" }

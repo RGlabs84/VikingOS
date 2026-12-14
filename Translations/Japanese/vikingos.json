@@ -93,6 +93,8 @@
   "vos_ui_close": "閉じる",
   "vos_ui_close_tip": "このウィンドウを閉じます。Esc キーでも閉じます。",
   "vos_ui_footer": "Esc で閉じる · 空いている部分をドラッグして移動",
+  "vos_start_join": "$1 に参加",
+  "vos_start_other": "ほかのワールド",
   "vos_hall_slot_helm": "ヘルメット",
   "vos_hall_slot_chest": "胴",
   "vos_hall_slot_legs": "脚",

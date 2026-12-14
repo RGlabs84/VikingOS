@@ -1,12 +1,12 @@
 <!-- CHECKPOINT -->
 - **Updated:** 2026-12-14 (side session "FastLink start button").
-- **Where:** 0.13.0 is PUBLISHED (tag v0.13.0, zip a2b5a1ee...). 0.13.1 is being built on branch `claude/fastlink-start-button-36888c`: not published, not merged, not seen in game.
-- **Current task:** the Start button joins your server. The owner: "Take over Start" (VikingOS joins itself, FastLink not needed) and "support fastlink \"style\" (ie existing) files".
-- **Built:** Menu/FastLinkFile.cs (reads Azumatt.FastLink_servers.yml as it is), Menu/StartJoin.cs (own join, file password only for that server, character, Shift = Valheim's Start), setting "Start Joins Your Server". Acts only when the file holds exactly ONE real server.
-- **Checked:** build 0 warnings; reader and start-screen guard 43 of 43; refcheck client and server OK; translations, SlotMap, menu pack, patch list pass. NOT run: server smoke, client autotest (no phase yet), nothing seen in game.
-- **Lock-up (2026-12-14):** FastLink 1.5.3 crashes on a BLANK `password:` line; that ended Valheim's Start and threw every frame (menu-pack rig runs, which copied the blank template). Menu/StartScreenGuard.cs ends that error. Asked the owner: FastLink out of both packs?
-- **Blocked on:** the owner's four answers, https://claude.ai/artifact/5kL9tteiteCbKe9CuRwXj1 (collection picks; 0 of 4 when written).
-- **Next step:** read the answers; build the multi-server rule, the way to single player, the label (9L), the autotest phase, CHANGELOG; then the full chain (tools/gate-run.ps1).
+- **Where:** 0.13.0 is PUBLISHED (tag v0.13.0). 0.13.1 is on branch `claude/fastlink-start-button-36888c`: not published, not merged, not seen in game.
+- **Built to the owner's four answers** (review page, 2026-12-14): acts whenever FastLink's file holds ONE real server (setting to turn it off); several servers = Valheim's; "Other Worlds" button under it; label "Join <server name>". No Shift escape (not chosen).
+- **Join:** VikingOS itself (FastLink not needed): Menu/FastLinkFile.cs, StartJoin.cs, StartButtons.cs; password only to that server.
+- **Lock-up:** FastLink 1.5.3 crashes on a BLANK `password:` line, which ended Valheim's Start; Menu/StartScreenGuard.cs ends that error. Asked the owner: FastLink out of both packs?
+- **Tests written, NOT RUN (screen):** `run-mp.ps1 -JoinOnly` really joins a password server through Start from a mock file, FastLink not installed; client phase SJ for the menu.
+- **Blocked on:** the owner's go for a screen run.
+- **Next step:** read the offline chain's verdict (evidence/chain-*), then on a go: heavy.ps1 12G vikingos-mp ... tools/vos-autotest/run-mp.ps1 -JoinOnly.
 <!-- /CHECKPOINT -->
 
 ## The owner's decisions recorded here (2026-12-13)

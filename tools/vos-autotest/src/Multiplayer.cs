@@ -16,8 +16,10 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using BarrkUI;
 using BarrkUI.HallOfArms;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace VOSAutoTest
 {
@@ -120,6 +122,71 @@ namespace VOSAutoTest
             return m.Success ? int.Parse(m.Groups[1].Value, IC) : int.MinValue;
         }
 
+        // 0.13.1: the join goes through the Start button, from a MOCK FastLink servers file the driver writes into the test copy's config,
+        // with FastLink NOT installed: a wrong password (refused, not sent twice, Valheim's own box), then the right one (into the world).
+        static string MockServers(string host, int port, string password) =>
+            "# Azumatt's FastLink -- a mock written by VikingOS's test\n" +
+            "<color=#FFB347>VOS Test Server</color>:\n" +
+            $"  address: {host}\n  port: {port}\n  password: {password}\n" +
+            "  description: VikingOS test server.\n  joindelay: 30s\n";
+
+        // Start, then the run's own test character on the character screen (never one of the player's real ones), then its Start
+        static IEnumerator ClickStartAndPick(PlayerProfile own, Action<bool> went)
+        {
+            went(false);
+            yield return WaitFor(() => FejdStartup.instance != null && FejdStartup.instance.m_mainMenu.activeInHierarchy && ZNet.instance == null, 120f);
+            if (!waitOk) { Result("FAIL", "join through the Start button", "the main menu did not come back within 120 s"); yield break; }
+            FejdStartup fs = FejdStartup.instance;
+            yield return Sec(3f);
+            if (fs.m_connectionFailedPanel != null) fs.m_connectionFailedPanel.SetActive(false);
+            SelectOwnCharacter(fs);
+            yield return Sec(1.5f);
+            Button start = StartButton(fs);
+            if (start == null || fs.m_eulaWindow.IsWindowActive()) { Result("FAIL", "join through the Start button", start == null ? "no Start button" : "the EULA window is up"); yield break; }
+            Check(Words(start) == VosText.L("vos_start_join", BarrkUI.MenuPack.FastLinkFile.Label("<color=#FFB347>VOS Test Server</color>")),
+                "Start reads \"Join <server name>\" from the mock file", "\"" + Words(start) + "\"");
+            start.onClick.Invoke();
+            yield return Sec(2f);
+            if (!fs.m_characterSelectScreen.activeInHierarchy) { Result("FAIL", "join through the Start button", "no character screen after the click"); yield break; }
+            fs.SetSelectedProfile(own.GetFilename());
+            fs.UpdateCharacterList();
+            yield return Sec(1f);
+            bool ours = fs.m_profiles != null && fs.m_profileIndex >= 0 && fs.m_profileIndex < fs.m_profiles.Count && fs.m_profiles[fs.m_profileIndex].GetFilename() == own.GetFilename();
+            if (!ours) { Result("FAIL", "join through the Start button", "the run's own test character is not the one selected: not started"); fs.OnSelelectCharacterBack(); yield break; }
+            fs.OnCharacterStart();
+            went(true);
+        }
+
+        // true: the client is joining through Start with the right password; false leaves the direct join below (the other phases go on)
+        static IEnumerator JoinByStart(string host, int port, string password, Action<bool> asked)
+        {
+            asked(false);
+            string file = BarrkUI.MenuPack.StartJoin.ServersPath;
+            bool fastLink = BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey("Azumatt.FastLink");
+            Check(!fastLink, "FastLink is not installed in this client", fastLink ? "it is in the chainloader" : "");
+            if (File.Exists(file)) { Result("SKIP", "join through the Start button", "NOT ASSESSED: a servers file is already in the test copy"); yield break; }
+            var own = EnsureCharacter();
+            bool went = false;
+
+            File.WriteAllText(file, MockServers(host, port, "wrong-" + password));
+            yield return ClickStartAndPick(own, w => went = w);
+            if (!went) yield break;
+            yield return WaitFor(() => ZNet.GetConnectionStatus() == ZNet.ConnectionStatus.ErrorPassword, 180f);
+            Check(waitOk, "a wrong password in the file is sent, and the server refuses it", $"status {ZNet.GetConnectionStatus()}");
+            if (!waitOk) yield break;
+
+            yield return ClickStartAndPick(own, w => went = w);
+            if (!went) yield break;
+            yield return WaitFor(() => ZNet.instance != null && ZNet.instance.InPasswordDialog(), 180f);
+            Check(waitOk, "the refused password is not sent again: Valheim asks for it in its own box", $"status {ZNet.GetConnectionStatus()}");
+            if (waitOk && Game.instance != null) Game.instance.Logout(true, true);
+            if (!waitOk) yield break;
+
+            File.WriteAllText(file, MockServers(host, port, password));   // corrected in the file: sent again
+            yield return ClickStartAndPick(own, w => went = w);
+            asked(went);
+        }
+
         IEnumerator MpJoin()
         {
             var profile = EnsureCharacter();
@@ -127,16 +194,38 @@ namespace VOSAutoTest
             string target = MpTarget;
             int c = target.LastIndexOf(':');
             string pw = Environment.GetEnvironmentVariable("VOS_MP_PASSWORD") ?? "";
-            typeof(FejdStartup).GetProperty("ServerPassword", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)
-                .GetSetMethod(true).Invoke(null, new object[] { pw });
-            ZNet.m_onlineBackend = OnlineBackendType.Steamworks;
-            ZNet.SetServer(false, false, false, "", pw, null);
-            ZNet.SetServerHost(target.Substring(0, c), int.Parse(target.Substring(c + 1), IC), OnlineBackendType.Steamworks);
-            FejdStartup.instance.LoadMainScene();
+            string host = target.Substring(0, c);
+            int port = int.Parse(target.Substring(c + 1), IC);
+            bool byStart = false;
+            yield return JoinByStart(host, port, pw, asked => byStart = asked);
+            if (!byStart)
+            {
+                typeof(FejdStartup).GetProperty("ServerPassword", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)
+                    .GetSetMethod(true).Invoke(null, new object[] { pw });
+                ZNet.m_onlineBackend = OnlineBackendType.Steamworks;
+                ZNet.SetServer(false, false, false, "", pw, null);
+                ZNet.SetServerHost(host, port, OnlineBackendType.Steamworks);
+                FejdStartup.instance.LoadMainScene();
+            }
             float t0 = Time.realtimeSinceStartup;
-            yield return WaitFor(() => Player.m_localPlayer != null && ZoneSystem.instance != null && ZoneSystem.instance.IsActiveAreaLoaded() && !Player.m_localPlayer.IsTeleporting(), 600f);
+            bool boxed = false;
+            yield return WaitFor(() =>
+            {
+                if (ZNet.instance != null && ZNet.instance.InPasswordDialog()) boxed = true;
+                return boxed || (Player.m_localPlayer != null && ZoneSystem.instance != null && ZoneSystem.instance.IsActiveAreaLoaded() && !Player.m_localPlayer.IsTeleporting());
+            }, 600f);
+            if (boxed)
+            {
+                if (byStart) Result("FAIL", "join through the Start button", "the server asked for a password in Valheim's box: the file's was not sent");
+                ZNet.instance.OnPasswordEntered(pw);
+                yield return WaitFor(() => Player.m_localPlayer != null && ZoneSystem.instance != null && ZoneSystem.instance.IsActiveAreaLoaded() && !Player.m_localPlayer.IsTeleporting(), 600f);
+            }
             if (!waitOk) { Result("FAIL", "join", $"not in the server's world within 600 s (status {ZNet.GetConnectionStatus()})"); yield break; }
+            if (byStart && !boxed) Result("PASS", "join through the Start button: the mock file's server and password, into the world", $"after {Time.realtimeSinceStartup - t0:0} s");
             Result("PASS", $"join: the client is accepted by the server (VikingOS {BarrkUI.Plugin.PluginVersion})", $"in the server's world after {Time.realtimeSinceStartup - t0:0} s");
+            if (byStart) Check(FejdStartup.ServerPassword == null || FejdStartup.ServerPassword != pw, "the file's password does not stay behind after the join", "");
+            string own = BarrkUI.MenuPack.StartJoin.ServersPath;
+            if (byStart && File.Exists(own)) File.Delete(own);
             ZRoutedRpc.instance.Register<string>("VosMP_Reply", (sender, r) => mpReply = r);
             yield return Sec(6f);
             Player.m_localPlayer.SetGodMode(true);
@@ -156,6 +245,7 @@ namespace VOSAutoTest
         IEnumerator MpClientMain()
         {
             var table = MultiplayerPhases();
+            if (Environment.GetEnvironmentVariable("VOS_MP_JOINONLY") == "1") table.Clear();   // run-mp.ps1 -JoinOnly: A and J, the join through Start
             WriteExpected(new[] { "A", "J" }.Concat(table.Select(x => x.Id)));
             yield return RunPhase("J", "join the dedicated server", MpJoin);
             if (!inWorld) yield break;

@@ -93,6 +93,8 @@
   "vos_ui_close": "Zamknij",
   "vos_ui_close_tip": "Zamknij to okno. Esc robi to samo.",
   "vos_ui_footer": "Esc zamyka · przeciągnij za dowolną pustą część, aby przesunąć",
+  "vos_start_join": "Dołącz do $1",
+  "vos_start_other": "Inne światy",
   "vos_hall_slot_helm": "Hełm",
   "vos_hall_slot_chest": "Napierśnik",
   "vos_hall_slot_legs": "Nogawice",

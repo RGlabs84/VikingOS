@@ -149,6 +149,11 @@ internal static class Program
         List<FastLinkServer> broken = FastLinkFile.Usable(new[] { S("", "203.0.113.7", 2456), S("No address", "", 2456), S("Bad port", "203.0.113.7", 0), S("Good", "play.example.net", 2456) });
         Check(broken.Count == 1 && broken[0].Name == "Good", "no name, no address or a port that is not one: left out", Names(broken));
         Check(FastLinkFile.PlainName("<color=#FFB347>Wubarrks <b>New</b> Dawn</color>") == "Wubarrks New Dawn", "a name's tags are left out of the log");
+        string coloured = "<color=#FFB347>Wubarrks <b>New</b> <i>Dawn</i></color>";
+        Check(FastLinkFile.Label(coloured) == coloured, "the button keeps the name's colour, bold and italic");
+        Check(FastLinkFile.Label("<size=300>Big</size><br><sprite=1>\nTwo") == "Big Two", "the button drops other tags and line breaks", FastLinkFile.Label("<size=300>Big</size><br><sprite=1>\nTwo"));
+        string cut = FastLinkFile.Label("<color=red>" + new string('a', 90) + "</color>");
+        Check(cut.Length == 40 && cut.EndsWith("\u2026"), "a very long name is cut on the button", cut.Length + " characters");
     }
 
     private static void Hand()

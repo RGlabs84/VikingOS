@@ -636,7 +636,7 @@ namespace BarrkUI.Configuration
             studioCardOnStart = BindLocal(config, MenuPack.MenuPackFile.Section, MenuPack.MenuPackFile.KeyCard, true,
                 "Shows the card \"A Thorium Wubarrk Production\" for two seconds before Valheim's own start-up logos: VikingOS's example of a splash card (a menu pack can add its own). Off: straight to Valheim's logos. Read when the game starts.");
             startJoins = BindLocal(config, MenuPack.MenuPackFile.Section, "Start Joins Your Server", true,
-                "When Azumatt FastLink's server file (BepInEx/config/Azumatt.FastLink_servers.yml) holds one server, the main menu's Start button joins it, with the file's password and character. FastLink itself is not needed. Hold Shift while you click for Valheim's own Start. With no file, or only FastLink's example servers, Start is Valheim's own.");
+                "When Azumatt FastLink's server file (BepInEx/config/Azumatt.FastLink_servers.yml) holds one server, the main menu's Start button reads \"Join <server name>\" and joins it, with the file's password and character, and an \"Other Worlds\" button under it does what Valheim's Start Game does. FastLink itself is not needed. With no file, more than one server in it, or only FastLink's example servers, Start is Valheim's own.");
             menuSceneCap = BindLocal(config, MenuPack.MenuPackFile.Section, MenuPack.MenuPackFile.KeyCap, 10000,
                 "The most build pieces a menu pack's scene may place behind the menu; past it the rest are left out, with one log line. A big scene makes the menu slower to appear. Read when the menu loads.");
 

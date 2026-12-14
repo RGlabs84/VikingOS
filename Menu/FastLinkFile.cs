@@ -41,6 +41,17 @@ namespace BarrkUI.MenuPack
             return list;
         }
 
+        // a server's name as the Start button shows it: the file's colours, bold and italic stay; other tags and line breaks go; a very
+        // long name is cut
+        internal static string Label(string name)
+        {
+            string s = System.Text.RegularExpressions.Regex.Replace(name ?? "", "[\\r\\n\\t]+", " ");
+            s = System.Text.RegularExpressions.Regex.Replace(s, "<(?!/?(color|b|i)(=[^<>]*)?>)[^<>]*>", "",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase).Trim();
+            string plain = PlainName(s).Trim();
+            return plain.Length > 40 ? plain.Substring(0, 39).TrimEnd() + "\u2026" : s;
+        }
+
         // a server's name without its rich-text tags (for a log line)
         internal static string PlainName(string name) => System.Text.RegularExpressions.Regex.Replace(name, "<[^<>]*>", "");
 

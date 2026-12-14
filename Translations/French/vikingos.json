@@ -93,6 +93,8 @@
   "vos_ui_close": "Fermer",
   "vos_ui_close_tip": "Fermer cette fenêtre. Esc fait la même chose.",
   "vos_ui_footer": "Esc ferme · faites glisser par une zone vide pour déplacer",
+  "vos_start_join": "Rejoindre $1",
+  "vos_start_other": "Autres mondes",
   "vos_hall_slot_helm": "Casque",
   "vos_hall_slot_chest": "Torse",
   "vos_hall_slot_legs": "Jambes",

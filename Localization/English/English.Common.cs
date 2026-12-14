@@ -10,6 +10,10 @@ namespace BarrkUI
             { "vos_ui_close", "Close" },
             { "vos_ui_close_tip", "Close this window. Esc does the same." },
             { "vos_ui_footer", "Esc closes · drag by any empty part to move" },
+
+            // the main menu while Start joins your server (Menu/StartButtons.cs); $1 is the server's name from its file
+            { "vos_start_join", "Join $1" },
+            { "vos_start_other", "Other Worlds" },
         };
     }
 }

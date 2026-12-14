@@ -183,6 +183,7 @@ namespace VOSAutoTest
             ("Y2", "the hidden shout from the receiver's side, vanilla map code, item and GIF shares", PhaseY2),
             ("O", "personal chat colours: Say, Shout, Whisper, Guild, Group", PhaseO),
             ("MM", "the menu pack: title, background, hidden buttons, music, loading screens (the splash: the rig)", PhaseMM),
+            ("SJ", "the Start button joins your server: its words, Other Worlds, the join asked for, and Valheim's own menu back", PhaseSJ),
             ("NC", "the nearby-chests bag: what the server lists, the grid, take, put back, refusals, the off switch, the button, no hitch", PhaseNC),
             ("HK", "VikingRunes and VikingWidgets called by reflection as another mod calls them: rules, the row, the HUD, presets, faults", PhaseHK),
             ("QA", "the quest mod's API hosted by VikingOS: the journal rune, the pinned quests in the widget, a preset, the claim", PhaseQA),
@@ -220,6 +221,7 @@ namespace VOSAutoTest
             Log($"saves go to {savePath}");
 
             yield return MenuLook();   // the main menu as a player sees it, before the world (reported by phase MM)
+            if (string.IsNullOrEmpty(MpTarget)) yield return StartLook();   // the Start button, on the main menu (reported by phase SJ)
             yield return RunPhase("A", "boot", PhaseA);
             if (!string.IsNullOrEmpty(MpTarget))
             {

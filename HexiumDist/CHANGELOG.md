@@ -1,5 +1,18 @@
 # Changelog — VikingOS
 
+## [0.13.1] — unreleased
+
+### ✨ Added
+- **Start joins your server.** If Azumatt FastLink's server file (*BepInEx/config/Azumatt.FastLink_servers.yml*) holds one server, the main menu's Start button reads **Join** and the server's name, and joins it. The file's password is sent only to that server, and a `character` named in the file starts at once. VikingOS does this itself, so FastLink does not have to be installed, and the file is read as it is. A new **Other Worlds** button under it does what Valheim's Start Game does.
+- With no file, more than one server in it, or only FastLink's example servers, the main menu is Valheim's own. **Start Joins Your Server** in the config turns it off.
+- FastLink's join queue (`joindelay`) and its mod warnings are not part of this.
+
+### 🐛 Fixed
+- **FastLink's start-screen error no longer breaks the menu.** FastLink 1.5.3 crashes on a blank `password:` line, which left Valheim's start screen half set up: an error on every frame, a very slow menu, and no menu pack or scene. VikingOS now stops that one error, and the rest of the start screen loads.
+
+### ⚠️ Versions
+- A 0.13.0 client cannot join a 0.13.1 server. Update the server and its players together.
+
 ## [0.13.0] — unreleased
 
 ### ✨ Added

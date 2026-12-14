@@ -8,11 +8,14 @@
 # What it cannot show, said by name: two real clients at once, a second human's eyes, the Wings slot (the server has no Wings mod),
 # the chat Lock and the Preview layout (both client-only).
 #
+# 0.13.1: the client joins through the main menu's Start button, from a MOCK FastLink servers file, with FastLink NOT installed: a wrong
+# password (refused, not sent twice), then the right one, into the world. -JoinOnly runs just that (phases A and J), then quits.
+#
 # ALWAYS through the gate, from the mod folder (a server AND a client: one heavy job, takes the screen: only on the owner's go):
 #   powershell -NoProfile -ExecutionPolicy Bypass -File $env:USERPROFILE\valheim-testbed\heavy.ps1 12G vikingos-mp powershell -NoProfile -ExecutionPolicy Bypass -File tools\vos-autotest\run-mp.ps1
 # Needs: Steam running, both Valheim installs, both builds (BarrkUI.csproj -> bin\Release\net48\VikingOS.dll, tools\vos-autotest\VOSAutoTest.csproj).
 # Results: %USERPROFILE%\valheim-testbed\autotest-vikingos-mp\runs\<stamp>\ . Exit 0 PASS, 1 FAIL, 2 setup error, 3 not safe to start, 4 NOT ASSESSED.
-param([switch]$Keep, [switch]$Dry)
+param([switch]$Keep, [switch]$Dry, [switch]$JoinOnly)
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\..\stop-game.ps1"
 
@@ -99,7 +102,7 @@ Log "safety baseline: $($realBefore.Count) real game-data file(s) hashed; regist
 $script:server = $null
 $script:client = $null
 $script:couldNotRun = $null
-$MpVars = "SteamAppId", "VOS_AUTOTEST_OUT", "VOS_AUTOTEST_TIMEOUT", "VOS_AUTOTEST_SAVEDIR", "VOS_MP_ROLE", "VOS_MP_TARGET", "VOS_MP_PASSWORD", "VOS_EXPECT_VERSION"
+$MpVars = "SteamAppId", "VOS_AUTOTEST_OUT", "VOS_AUTOTEST_TIMEOUT", "VOS_AUTOTEST_SAVEDIR", "VOS_MP_ROLE", "VOS_MP_TARGET", "VOS_MP_PASSWORD", "VOS_EXPECT_VERSION", "VOS_MP_JOINONLY"
 function Clear-MpEnv { foreach ($v in $MpVars) { Remove-Item "Env:\$v" -ErrorAction SilentlyContinue } }
 
 function Start-Server {
@@ -142,6 +145,7 @@ function Run-Client {
     Clear-MpEnv
     $env:SteamAppId = "892970"; $env:VOS_AUTOTEST_OUT = $O; $env:VOS_AUTOTEST_TIMEOUT = "900"; $env:VOS_AUTOTEST_SAVEDIR = "$W\client-saves"
     $env:VOS_MP_TARGET = "127.0.0.1:$Port"; $env:VOS_MP_PASSWORD = $Password; $env:VOS_EXPECT_VERSION = $Version
+    if ($JoinOnly) { $env:VOS_MP_JOINONLY = "1" }
     $script:client = Start-Process "$ClientGame\valheim.exe" -WorkingDirectory $ClientGame -PassThru -ArgumentList @(
         "--doorstop-enabled", "true", "--doorstop-target-assembly", "`"$ClientGame\BepInEx\core\BepInEx.Preloader.dll`"",
         "-screen-fullscreen", "0", "-screen-width", "1920", "-screen-height", "1080", "-logFile", "`"$O\Player.log`"")
@@ -228,15 +232,22 @@ if (Test-Path "$W\client-1\phases-expected.txt") {
 $rows += "[rig] $(if ($leftRunning -eq 0) { 'PASS' } else { 'FAIL' })  no Valheim process from this rig's own game folders is left running when the run ends ($leftRunning left)"
 $rows += "[rig] $(if ($regOk) { 'PASS' } else { 'FAIL' })  the game's registry settings ($RegKey) are exactly as before"
 $rows += "[rig] $(if ($realDiff.Count -eq 0) { 'PASS' } else { 'FAIL' })  the real game data ($($realBefore.Count) file(s)) is byte-identical before and after$(if ($realDiff.Count) { ': SAFETY VIOLATION ' + (($realDiff | Select-Object -First 3) -join ' | ') })"
+function Has($file, $text) { (Test-Path $file) -and (Select-String -Path $file -SimpleMatch $text -Quiet) }
+# the join through Start: it happened, with FastLink not installed, and no password of the run is in any of the client's logs
+$fl = @(Get-ChildItem "$ClientGame\BepInEx" -Recurse -Filter "FastLink*.dll" -ErrorAction SilentlyContinue).Count
+$clientLogs = @("$W\client-1\LogOutput.log", "$W\client-1\Player.log", "$W\client-1\driver.log", "$W\client-1\results.txt", "$W\client-1\results.tsv") | Where-Object { Test-Path $_ }
+$leaked = @($clientLogs | Where-Object { Select-String -Path $_ -SimpleMatch $Password -Quiet }).Count
+$rows += "[rig] $(if ($fl -eq 0) { 'PASS' } else { 'FAIL' })  no FastLink DLL in the client's BepInEx ($fl found)"
+$rows += "[rig] $(if ($clientLogs.Count -ge 3 -and $leaked -eq 0) { 'PASS' } else { 'FAIL' })  the server's password is in none of the client's logs ($leaked of $($clientLogs.Count) files hold it)"
+$rows += "[rig] $(if (Has "$W\client-1\results.txt" "join through the Start button: the mock file's server and password, into the world") { 'PASS' } else { 'FAIL' })  the client joined through the Start button"
 $rows | Set-Content $Res -Encoding utf8
 $nPass = @($rows | Where-Object { $_ -match '\] PASS' }).Count
 $nFail = @($rows | Where-Object { $_ -match '\] FAIL' }).Count
 $why = ""
-function Has($file, $text) { (Test-Path $file) -and (Select-String -Path $file -SimpleMatch $text -Quiet) }
 if (-not $ranToEnd) { $why = "the run stopped early (see rig.log)" }
 elseif (-not (Has "$W\server-out\results.txt" "server up")) { $why = "the server role never reported it was up" }
 elseif (-not (Has "$W\client-1\results.txt" "join: the client is accepted")) { $why = "the client never joined" }
-elseif (-not (Has "$W\client-1\results.txt" "a second click shows the helmet to the second party again")) { $why = "the client never reached its last check" }
+elseif (-not $JoinOnly -and -not (Has "$W\client-1\results.txt" "a second click shows the helmet to the second party again")) { $why = "the client never reached its last check" }
 $nErr = 0
 foreach ($f in @(Get-ChildItem "$W\client-1\LogOutput.log", "$W\server-out\LogOutput.log" -ErrorAction SilentlyContinue)) {
     $hits = @(Select-String -Path $f.FullName -Pattern '\[(Error|Fatal)|Exception' | Where-Object { $_.Line -notmatch 'RESULT' -and $_.Line -match '(?i)vikingos|barrkui|hall of arms' })
@@ -248,7 +259,7 @@ $v = if ($nFail -gt 0 -or $nErr -gt 0) { "FAIL" } elseif ($why) { "NOT ASSESSED"
 Write-Output ""
 Write-Output "==== VERDICT: $v  ($nPass pass, $nFail fail of $($nPass + $nFail) checks; $nErr VikingOS error lines across the client and server logs)"
 if ($why) { Write-Output "     not assessed because: $why" }
-Write-Output "     not covered: two real clients at once, a second human's eyes, the Wings slot, the chat Lock, the Preview layout"
+Write-Output "     not covered: two real clients at once, a second human's eyes, the Wings slot, the chat Lock, the Preview layout$(if ($JoinOnly) { '; and, with -JoinOnly, every other two-player phase' })"
 Write-Output "all output: $W"
 Add-Content $Res "VERDICT: $v" -Encoding utf8
 if (-not $Keep) { Remove-Item "$W\client-saves" -Recurse -Force -ErrorAction SilentlyContinue }

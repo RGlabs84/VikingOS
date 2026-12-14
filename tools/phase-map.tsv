@@ -20,7 +20,9 @@ Configuration/*	FULL	smoke,mp	settings and ServerSync: everything
 Localization/*	L	smoke	words (the smoke counts the tokens)
 Translations/*	L	smoke	words
 Presets/*	ED	-	the two example layouts
-Menu/*	MM	-	the menu pack (the splash checks run with -MenuPack)
+Menu/*	MM,SJ	-	the menu pack and the start screen (the splash checks run with -MenuPack)
+Menu/Start*	SJ,MM	mp	the Start button and the join it starts (the two-player test joins through it)
+Menu/FastLinkFile.cs	SJ	mp	the servers file's reader
 Splash/*	FULL	-	the boot-splash patcher rewrites assembly_valheim: everything
 Chests/*	NC,AL	mp	the nearby-chests bag (the server judges: the two-player test when it has a case)
 Api/VikingRunes.cs	HK	-	the rune hook
@@ -64,5 +66,6 @@ tools/vos-autotest/*	-	-	the driver: the phases it changes are the ones named in
 tools/slotmap-test/*	-	-	the offline SlotMap test (runs every time)
 tools/check_patch_list.py	-	-	the offline patch-list check (runs every time)
 tools/menupack-test/*	-	-	the offline menu pack test (runs every time)
+tools/fastlink-test/*	-	-	the offline test of the Start button's reader and the start-screen guard (runs every time)
 tools/questapi-shape/*	-	-	the offline shape check (runs every time)
 tools/*	-	-	other rig scripts

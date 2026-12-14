@@ -93,6 +93,8 @@
   "vos_ui_close": "Fechar",
   "vos_ui_close_tip": "Fechar esta janela. Esc faz o mesmo.",
   "vos_ui_footer": "Esc fecha · arraste por qualquer parte vazia para mover",
+  "vos_start_join": "Entrar em $1",
+  "vos_start_other": "Outros mundos",
   "vos_hall_slot_helm": "Capacete",
   "vos_hall_slot_chest": "Torso",
   "vos_hall_slot_legs": "Calças",

@@ -128,6 +128,8 @@
   "vos_ui_close": "Close",
   "vos_ui_close_tip": "Close this window. Esc does the same.",
   "vos_ui_footer": "Esc closes · drag by any empty part to move",
+  "vos_start_join": "Join $1",
+  "vos_start_other": "Other Worlds",
   "vos_hall_slot_helm": "Helm",
   "vos_hall_slot_chest": "Chest",
   "vos_hall_slot_legs": "Legs",

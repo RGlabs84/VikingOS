@@ -93,6 +93,8 @@
   "vos_ui_close": "Закрыть",
   "vos_ui_close_tip": "Закрыть это окно. Esc делает то же самое.",
   "vos_ui_footer": "Esc закрывает · перетаскивайте за любую пустую часть",
+  "vos_start_join": "Присоединиться: $1",
+  "vos_start_other": "Другие миры",
   "vos_hall_slot_helm": "Шлем",
   "vos_hall_slot_chest": "Нагрудник",
   "vos_hall_slot_legs": "Поножи",

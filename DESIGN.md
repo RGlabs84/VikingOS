@@ -103,3 +103,12 @@ are checked in `DESIGN-CHECK.tsv` (the `design-check` skill).
 1. The HUD's text shadow is the cached one (B), the owner's pick; today's shadow (A) is gone and there is no setting.
 2. A line that changes (the clock's tick, the compass's bearing) redraws its shadow without any frame losing the HUD's text or its
    shadow, and without making a new texture (the owner, 2026-12-13: "there is also a flicker every second the clock ticks").
+
+## 13. The Start button joins your server (0.13.1, the owner's answers on the Start-button page, 2026-12-14)
+
+1. With one server in FastLink's servers file, Start reads "Join <server name>" and joins it; FastLink need not be installed.
+2. The file is read as FastLink reads it; FastLink's example servers are never joined.
+3. The file's password goes only to that server, is not kept afterwards and is never logged; a refused one is not sent again until the file changes.
+4. An "Other Worlds" button under Start does what Valheim's Start Game does.
+5. With no file, more than one server in it, or the setting off, the menu is exactly Valheim's.
+6. FastLink's error on the start screen does not stop the rest of it.
