@@ -4,7 +4,7 @@
 # 🛡️ VikingOS
 
 ![ᚢ VIKINGOS · REBUILD VALHEIM'S INTERFACE](https://img.shields.io/badge/VIKINGOS-REBUILD_VALHEIM%27S_INTERFACE-c9a227?style=for-the-badge&labelColor=1b1b1b&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0xIC0xIDEyIDE2Ij48cGF0aCBkPSJNMiAxM1YxTDggNVYxMyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZTFjYjg4IiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BPC9zdmc%2B)
-![VERSION · 0.12.0](https://img.shields.io/badge/VERSION-0.12.0-8b1e1e?style=for-the-badge&labelColor=1b1b1b)
+![VERSION · 0.13.0](https://img.shields.io/badge/VERSION-0.13.0-8b1e1e?style=for-the-badge&labelColor=1b1b1b)
 ![CLIENT-SIDE · SERVER OPTIONAL](https://img.shields.io/badge/CLIENT--SIDE-SERVER_OPTIONAL-1f4e79?style=for-the-badge&labelColor=1b1b1b)
 
 | ⌨️ **F10** | 😀 **1,913** | 🎒 **5** | 🧭 **Pins** |
@@ -19,45 +19,49 @@ Health, stamina, the hotbar, the minimap, the crafting list — and the hundred 
 
 Then it keeps going: **your gear in slots of its own**, beside your bag or round a living portrait of your Viking, **a chat that behaves like a modern one**, **trades that cannot vanish halfway**, and a **compass, clock and weight meter** across the top of the screen. All of it drawn in code — no textures, and the metal is a colour picker.
 
-![The VikingOS inventory in game: gear slots and a live figure of the Viking beside the bag](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.12.0/screenshots/01-hero-preview.jpg)
+![The VikingOS inventory in game: gear slots and a live figure of the Viking beside the bag](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.13.0/screenshots/01-hero-preview.jpg)
 
 *The default look: your bag, your gear in slots of its own, and your Viking beside them.*
 
 ---
 
-![ᛞ NEW IN 0.12.0 · YOUR VIKING · YOUR WINGS](https://img.shields.io/badge/NEW_IN_0.12.0-YOUR_VIKING_%C2%B7_YOUR_WINGS-8b1e1e?style=for-the-badge&labelColor=1b1b1b&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0xIC0xIDEyIDE2Ij48cGF0aCBkPSJNMSAyVjEyTDkgMlYxMkwxIDIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2JmODM4MyIgc3Ryb2tlLXdpZHRoPSIyLjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg%3D%3D)
+![ᛞ NEW IN 0.13.0 · SHOUT UNSEEN · YOUR SERVER'S MENU](https://img.shields.io/badge/NEW_IN_0.13.0-SHOUT_UNSEEN_%C2%B7_YOUR_SERVER%27S_MENU-8b1e1e?style=for-the-badge&labelColor=1b1b1b&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0xIC0xIDEyIDE2Ij48cGF0aCBkPSJNMSAyVjEyTDkgMlYxMkwxIDIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2JmODM4MyIgc3Ryb2tlLXdpZHRoPSIyLjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg%3D%3D)
 
-**Your Viking stands beside your bag, your wings have a slot of their own, one click hides your helmet, and your guild or group chat can be held open.**
+**Shout without giving away where you stand, colour the chat your way, take from the chests around you without opening them, and give your server start screens of its own.**
 
-🧍 **Preview.** The new default `Arrangement`: the slim panel on your bag, with your live figure beside the slots. Drag to turn them, drop gear on them to wear it. The rune stones stay; the big HALL OF ARMS title is gone from every arrangement.
+📣 **Shout without a map pin.** A *Hide Pin* button beside *Shout* on the chat bar (`Hide My Position When Shouting`). Your shouts still reach everyone's chat, but no Shout pin lands on their map and no floating text marks where you stand, for players without VikingOS too. It hides what a shout gives away: a player who shares their position on the map is still shown by that. The server decides with `Allow Hidden Shouts` (on unless its owner turns it off); off, the button greys out and the server puts the real position back on every shout.
 
-![The Hall of Arms panel: slot cells in columns, rune stones below and the Viking figure at the right](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.12.0/screenshots/02-preview-figure.png)
+![The chat window's button bar: Shout, Hide Pin, Emoji, GIF and Whisper](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.13.0/screenshots/02-hide-pin.jpg)
 
-*Preview: the slots on your bag's edge, the rune stones beneath, and your figure beside them.*
+*The Hide Pin button beside Shout on the chat bar.*
 
-🪽 **A Wings slot.** With **Wings of the Valkyrie** installed, your wings leave the Cape slot for one of their own, so a cape and wings no longer fight over one cell.
+🎨 **Your own chat colours.** One per channel: `Say Colour`, `Shout Colour`, `Whisper Colour`, and `Guild Colour` and `Group Colour` with **Guilds** and **Groups** installed. They show on your screen only, in the chat log and above a speaker's head. Each starts unset, which keeps today's colours.
 
-![The slot panel with a pair of green wings in their own cell and a blue cape worn in the Cape cell](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.12.0/screenshots/03-wings-slot.png)
+![The chat log with Say, Shout and Whisper lines each in its own colour, and guild and group lines](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.13.0/screenshots/03-chat-colours.jpg)
 
-*Wings in a slot of their own, with a cape worn in the Cape slot.*
+*Each channel in a colour of your own.*
 
-👁 **Hide your helmet.** A small eye on the Helm slot. One click hides it, another brings it back. The armour stays, and everyone sees it the same way.
+🧰 **The nearby-chests bag.** A *Nearby chests* button under your bag opens one searchable bag of every stack in the chests around you, grouped by kind, with the total of each. Click a stack to take it, drop one from your bag to put it back. The server decides which chests you may use: within its `Range` (20 m unless changed, 40 at most), by Valheim's own privacy and ward rules, and never a chest someone else has open. Off with `Nearby Chests` on the server.
 
-![The slot panel with the Helm slot's eye marked as hidden and the figure bare headed](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.12.0/screenshots/04-helmet-eye.png)
+![The Nearby Chests window beside the bag: a search box, stacks grouped by kind with their totals, and a Close button](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.13.0/screenshots/04-nearby-chests.jpg)
 
-*The helmet hidden with one click: the figure is bare headed, the helmet is still worn.*
+*Every stack in the chests around you, in one window beside your bag.*
 
-🔒 **Guild and Group chat lock.** With **Guilds** or **Groups** installed, one small *Lock* button ends the chat bar. Click it and what you type goes to your guild, click again for your group, again for normal chat. It is the mods' own `/g` and `/p` lock, so the two always agree. Without them there is no button.
+🏰 **Menu packs: your server's own start screens.** A server can give the main menu its own title, background, music and loading pictures, and stand a 3D scene of its own behind the menu and the character select: Valheim's pieces from a list (saved in game with `vikingos_menuscene save`, or a PlanBuild blueprint) and an asset bundle for models of its own. A pack is files only; no pack code ever runs. An example ships in *plugins/MenuPack-Example*, switched off until you rename its file (its README says how). Off with `Use Menu Pack`.
 
-![The right end of the chat button bar with Whisper, Reply, Trade and a small Lock button](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.12.0/screenshots/05-chat-lock.png)
+![The main menu with the example menu pack: its own title, and a campsite scene behind the buttons](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.13.0/screenshots/05-menu-pack.jpg)
 
-*The Lock button at the end of the chat bar, dimmed here because this player is in no guild or group.*
+*The example pack: the server's own title and a 3D scene behind the menu.*
 
-🔹 **Two things move once.** Every profile moves to *Preview* the first time 0.12.0 starts, and the **clock and compass** move to the bottom right corner, side by side, out of the way of the slots. Put either back where you like and it stays: it is not done twice.
+🎬 **A start-up card.** "A Thorium Wubarrk Production" for two seconds before Valheim's own logos, as an example of the splash cards a pack can add. A click skips it; `Studio Card On Start` turns it off.
 
-🔹 **Wings and a cape:** whether both can be worn at once is still up to the server's `WingsSlot` setting in Wings of the Valkyrie.
+![A start-up card reading A Thorium Wubarrk Production](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.13.0/screenshots/06-studio-card.jpg)
 
-🔹 **Versions must match.** A server on 0.11.4 will not accept a client on 0.12.0. Update the server and its players together.
+*The start-up card, shown before Valheim's own logos.*
+
+🔹 **A small patcher comes with it.** The start-up card and a pack's splash cards need *patchers/VikingOS.Splash.dll*, which VikingOS's package now carries; it changes nothing else in the game.
+
+🔹 **Versions must match.** A server on 0.12 and a player on 0.13.0 cannot play together, either way round. Update the server and its players together.
 
 ---
 
@@ -102,11 +106,13 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 
 **The menu is a window like any other.** Drag it by any empty part; its roll-up button (edit mode stays on) is on its bottom row.
 
-![The VikingOS edit menu open on the right of the game screen with its preset row and element list](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.12.0/screenshots/06-f10-menu.jpg)
+![The VikingOS edit menu open on the right of the game screen with its preset row and element list](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.13.0/screenshots/07-f10-menu.jpg)
 
 *The F10 menu, a window like any other: drag it by any empty part.*
 
 **Saved screens** are complete screens, not patches — panels, widgets, metal colour, text sizes — so two presets always give two results, and your current layout is copied aside before every load. They are ordinary files in `config/VikingOS/presets/`.
+
+**Two example screens ship with VikingOS**, off until you switch on `Example Layouts`: then *Example: Modded Server* (the bars and status effects by the minimap on the right) and *Example: Split View* (the bars on the left, the status effects under the minimap) appear in the preset row. Switching it on changes nothing on screen; loading one does, like any preset. The examples place the whole HUD (pieces they do not mention go back to their default spots); your colours, text sizes, chat settings and which widgets are switched on stay as they are. They keep their proportions at other screen sizes, because the game scales the whole HUD with the screen.
 
 > ⚠️ Moving another mod's interface can make that mod snap back, redraw in the wrong place or stop answering clicks. That is two things arranging one object, not a bug in either. Right-click puts it back; deleting your layout file undoes everything.
 
@@ -129,7 +135,7 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 | **Press P** | opens the Hall of Arms on its own (`Hall of Arms Key`); a Close button or **Esc** shuts it, and so does opening the map |
 | **Alt+Z · Alt+X · Alt+C** | uses the three pouch slots — a mead, food, a torch |
 
-![The Hall of Arms opened on its own in a window over the game, with its slots, runes and figure](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.12.0/screenshots/07-hall-window.png)
+![The Hall of Arms opened on its own in a window over the game, with its slots, runes and figure](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.13.0/screenshots/08-hall-window.jpg)
 
 *Press P and the Hall of Arms opens on its own, with a Close button.*
 
@@ -182,7 +188,7 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 | 🪟 **A real window** | drag its gold frame, resize its corner, scale it with the wheel |
 | 📜 **A daily log** | everything said, in a plain text file |
 
-![The chat window with its button bar and the emoji picker open above it](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.12.0/screenshots/08-chat-pickers.jpg)
+![The chat window with its button bar and the emoji picker open above it](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.13.0/screenshots/09-chat-pickers.jpg)
 
 *The chat window with its emoji picker open: a picker and autocomplete, in one frame.*
 
@@ -214,7 +220,7 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 | 🎒 **Share an item** | drop it on the **Share Item** box — the party hovers its name for the full stat card, in their own language |
 | ⇄ **Trade** | the **Trade** button or `/trade` — two columns, both confirm, any change tears up both confirmations |
 
-![The trade window with two empty offer columns and a Confirm button and a Cancel button](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.12.0/screenshots/09-trade-window.png)
+![The trade window with two empty offer columns and a Confirm button and a Cancel button](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.13.0/screenshots/10-trade-window.jpg)
 
 *The trade window: you offer on one side, your partner on the other, and both confirm.*
 
@@ -273,7 +279,7 @@ The pouch and the quiver are Hall of Arms bars, and they drag straight with the 
 | 🎛️ **Features without the look** | one switch (`Gold Theme`) turns the painting off and keeps everything else |
 | 🪟 **Windows that agree** | the trade window, the F10 menu, the Hall of Arms on **P** and the chat with its pickers all work alike: drag by any empty part, they remember where you put them and stay on screen, the middle scrolls on a short screen (the wheel no longer zooms the camera while one is open), and a Close button or **Esc** closes one window per press |
 
-**Art update:** in a world running VALtimaOnline, the panels, the minimap, VikingOS's windows and the Hall of Arms can wear that world's leather-and-brass art. **Fatty** and **TortalPortal** share VikingOS's frame — give them the same metal colour and they read as one family.
+**Fatty** and **TortalPortal** share VikingOS's frame — give them the same metal colour and they read as one family.
 
 ---
 
@@ -302,7 +308,7 @@ The pouch and the quiver are Hall of Arms bars, and they drag straight with the 
 | Chat | `GIF Content Filter` | **High** |  |
 
 <details>
-<summary>📜 <b>The whole ledger</b> — 79 settings: 6 the server's, 73 yours (window positions, which are saved by dragging, are left out)</summary>
+<summary>📜 <b>The whole ledger</b> — 86 settings: 9 the server's, 77 yours (window positions, which are saved by dragging, are left out)</summary>
 
 🔒 **The server's**
 
@@ -311,8 +317,11 @@ The pouch and the quiver are Hall of Arms bars, and they drag straight with the 
 | Chat | `Enable VikingOS Chat` | **on** |  |
 | Chat | `Share Emotes` | **on** |  |
 | Chat | `Always Shout` | **off** |  |
+| Chat | `Allow Hidden Shouts` | **on** |  |
 | Chat | `Allow Shared GIFs` | **on** |  |
 | Chat | `GIF Content Filter` | **High** |  |
+| Nearby Chests | `Nearby Chests` | **on** |  |
+| Nearby Chests | `Range` | **20** |  |
 | General | `Lock Configuration` | **on** |  |
 
 🖥️ **Yours alone**
@@ -323,7 +332,6 @@ The pouch and the quiver are Hall of Arms bars, and they drag straight with the 
 | Theme | `Theme Inventory Panels` | **on** |  |
 | Theme | `Ornate Frames` | **on** |  |
 | Theme | `Frame Style` | **Gilt** |  |
-| Theme | `UO Art Skin Mode` | **Auto** |  |
 | Theme Colours | `Metal Colour` | **a colour (see the config)** |  |
 | Theme Colours | `Derive Metal Tones` | **on** |  |
 | Theme Colours | `Metal Shadow` | **a colour (see the config)** |  |
@@ -341,6 +349,12 @@ The pouch and the quiver are Hall of Arms bars, and they drag straight with the 
 | Text Sizes | `List Row Size` | **0** |  |
 | Text Sizes | `Footer Size` | **0** |  |
 | Text Sizes | `Input Field Size` | **0** |  |
+| Chat | `Hide My Position When Shouting` | **off** |  |
+| Chat | `Say Colour` | **a colour (see the config)** |  |
+| Chat | `Shout Colour` | **a colour (see the config)** |  |
+| Chat | `Whisper Colour` | **a colour (see the config)** |  |
+| Chat | `Guild Colour` | **a colour (see the config)** |  |
+| Chat | `Group Colour` | **a colour (see the config)** |  |
 | Chat | `Embedded Emoji Library` | **on** |  |
 | Chat | `Complete Typed Emoji` | **on** |  |
 | Chat | `Chat Transcript` | **on** |  |
@@ -364,6 +378,7 @@ The pouch and the quiver are Hall of Arms bars, and they drag straight with the 
 | HUD Widgets | `Compass Pin Range` | **0 m** | 0 to 10000 |
 | HUD Widgets | `Compass Pin Limit` | **24** | 1 to 100 |
 | HUD Widgets | `Compass Pin Size` | **1** | 0.4 to 2 |
+| Layout | `Example Layouts` | **off** |  |
 | Layout | `Edit Mode Key` | **F10** |  |
 | Layout | `Element Depth` | **2** | 1 to 5 |
 | Layout | `Scale And Rotate In Place` | **on** |  |
@@ -373,8 +388,6 @@ The pouch and the quiver are Hall of Arms bars, and they drag straight with the 
 | Layout | `Grab Whole Sections` | **on** |  |
 | Layout | `Keep Text Upright When Rotated` | **on** |  |
 | Compatibility | `Disable KG Chat` | **on** |  |
-| Compatibility | `VALtima Quest Windows` | **on** |  |
-| Compatibility | `Quest Journal Key` | **J** |  |
 | Hall of Arms | `Slots` | **Auto** |  |
 | Hall of Arms | `Wishbone and Demister Slots` | **on** |  |
 | Hall of Arms | `Arrow Slots` | **2** | 0 to 4 |
@@ -406,7 +419,7 @@ The pouch and the quiver are Hall of Arms bars, and they drag straight with the 
 | **F10** | edit mode | `vikingos_debug` | what works, what does not, and why — paste it with a bug report |
 | **P** | Hall of Arms | `vikingos_layout` | your changes; `edit` / `reset` |
 | **Alt+Z / X / C** | pouch slots | `vikingos_slots_unpack` | empty the Hall of Arms into your bag |
-| **J** | quest journal (VALtimaOnline) | `vikingos_gifcheck` | test GIF search end to end |
+| | | `vikingos_gifcheck` | test GIF search end to end |
 | **Enter** | chat: `/gif` `/w` `/r` `/trade` | `vikingos_emotereload` | admins: new server emotes, no restart |
 
 <details>
@@ -472,7 +485,6 @@ Type `vikingos_slots_unpack` in the console (F5) — everything in the Hall of A
 | ⛔ **HUDCompass** | **Do not run both.** Keep it? Switch the VikingOS compass off (`Compass`). |
 | **AzuExtendedPlayerInventory** | Choose one for your gear. With AzuEPI, Hall of Arms steps aside and dresses AzuEPI's panel; without it, your gear moves into Hall of Arms. |
 | **Jewelcrafting · Backpacks · BowsBeforeHoes** | Get Hall of Arms slots; each still equips its own items. |
-| **VALtimaOnline** | Its own quest screens and pinned quests (**J**) are drawn in VikingOS's frame. |
 | **Hygge · MarsarahTweaks** | No conflicts — what they move becomes VikingOS's baseline. |
 | **Fatty · TortalPortal** | Share the frame. |
 
@@ -501,14 +513,14 @@ All safe to leave alone. **Configuration Manager** (`F1`) in game, or `BepInEx/c
 
 | Section | Settings |
 |---|---|
-| **2 – Theme** | `Gold Theme` · `Theme Inventory Panels` · `Ornate Frames` · `Frame Style` · `UO Art Skin Mode` |
+| **2 – Theme** | `Gold Theme` · `Theme Inventory Panels` · `Ornate Frames` · `Frame Style` |
 | **3 – Theme Colours** | `Metal Colour` · `Derive Metal Tones` · `Metal Shadow` · `Metal Highlight` · `Panel Colour` · `Panel Opacity` · `Text Colour` · `Muted Text Colour` |
 | **4 – Text Sizes** | `Text Scale` · `All Text Size` · `Window Title Size` · `Sub-Title Size` · `Small Label Size` · `Button Text Size` · `List Row Size` · `Footer Size` · `Input Field Size` |
 | **5 – Chat** | `Embedded Emoji Library` · `Chat Transcript` · `Chat Button Bar` · `Chat Text Size` · `Emote Size` · `Zoom Emotes On Hover` · `Complete Typed Emoji` · `GIF Search API Key` · `Show Shared GIFs` · `Auto-Show Shared GIFs` |
 | **6 – HUD Widgets** | `Clock` · `Weight Meter` · `Compass` · `Compass Map Pins` · `Compass Players` · `Compass Pin Names` · `Compass Pin Range` · `Compass Pin Limit` · `Compass Pin Size` · `Quest Tracker` · `Quest Tracker Opacity` |
-| **7 – Layout** | `Edit Mode Key` · `Element Depth` · `Scale And Rotate In Place` · `Re-Flow Grids On Resize` · `Snap While Dragging` · `Snap Distance` · `Grab Whole Sections` · `Keep Text Upright When Rotated` |
+| **7 – Layout** | `Edit Mode Key` · `Element Depth` · `Scale And Rotate In Place` · `Re-Flow Grids On Resize` · `Snap While Dragging` · `Example Layouts` · `Snap Distance` · `Grab Whole Sections` · `Keep Text Upright When Rotated` |
 | **8 – Window Positions** | set by dragging; `Default Arrangement Applied` = 0 lays the default screen out again; `Clock And Compass Corner Applied` remembers the one-time move of the clock and compass to the bottom right corner |
-| **9 – Compatibility** | `Disable KG Chat` · `VALtima Quest Windows` · `Quest Journal Key` |
+| **9 – Compatibility** | `Disable KG Chat` |
 | **10 – Hall of Arms** | `Slots` · `Wishbone and Demister Slots` · `Arrow Slots` · `Quick Slot 1/2/3 Key` · `Show Panel` · `Arrangement` · `Preview Arrangement Applied` · `Look` · `Panel Scale` · `Drag Glow` · `Empty Slot Outlines` · `Dress On Drop` · `Hall of Arms Key` |
 | **99 – Debug** | `Debug Logging` · `Debug Overlay` |
 

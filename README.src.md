@@ -34,13 +34,23 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 
 📣 **Shout without a map pin.** A *Hide Pin* button beside *Shout* on the chat bar ({{key Hide My Position When Shouting}}). Your shouts still reach everyone's chat, but no Shout pin lands on their map and no floating text marks where you stand, for players without VikingOS too. It hides what a shout gives away: a player who shares their position on the map is still shown by that. The server decides with {{key Allow Hidden Shouts}} (on unless its owner turns it off); off, the button greys out and the server puts the real position back on every shout.
 
+{{shot screenshots/02-hide-pin.jpg | The chat window's button bar: Shout, Hide Pin, Emoji, GIF and Whisper | The Hide Pin button beside Shout on the chat bar.}}
+
 🎨 **Your own chat colours.** One per channel: {{key Say Colour}}, {{key Shout Colour}}, {{key Whisper Colour}}, and {{key Guild Colour}} and {{key Group Colour}} with **Guilds** and **Groups** installed. They show on your screen only, in the chat log and above a speaker's head. Each starts unset, which keeps today's colours.
+
+{{shot screenshots/03-chat-colours.jpg | The chat log with Say, Shout and Whisper lines each in its own colour, and guild and group lines | Each channel in a colour of your own.}}
 
 🧰 **The nearby-chests bag.** A *Nearby chests* button under your bag opens one searchable bag of every stack in the chests around you, grouped by kind, with the total of each. Click a stack to take it, drop one from your bag to put it back. The server decides which chests you may use: within its {{key Range}} (20 m unless changed, 40 at most), by Valheim's own privacy and ward rules, and never a chest someone else has open. Off with {{key Nearby Chests}} on the server.
 
+{{shot screenshots/04-nearby-chests.jpg | The Nearby Chests window beside the bag: a search box, stacks grouped by kind with their totals, and a Close button | Every stack in the chests around you, in one window beside your bag.}}
+
 🏰 **Menu packs: your server's own start screens.** A server can give the main menu its own title, background, music and loading pictures, and stand a 3D scene of its own behind the menu and the character select: Valheim's pieces from a list (saved in game with `vikingos_menuscene save`, or a PlanBuild blueprint) and an asset bundle for models of its own. A pack is files only; no pack code ever runs. An example ships in *plugins/MenuPack-Example*, switched off until you rename its file (its README says how). Off with {{key Use Menu Pack}}.
 
+{{shot screenshots/05-menu-pack.jpg | The main menu with the example menu pack: its own title, and a campsite scene behind the buttons | The example pack: the server's own title and a 3D scene behind the menu.}}
+
 🎬 **A start-up card.** "A Thorium Wubarrk Production" for two seconds before Valheim's own logos, as an example of the splash cards a pack can add. A click skips it; {{key Studio Card On Start}} turns it off.
+
+{{shot screenshots/06-studio-card.jpg | A start-up card reading A Thorium Wubarrk Production | The start-up card, shown before Valheim's own logos.}}
 
 🔹 **A small patcher comes with it.** The start-up card and a pack's splash cards need *patchers/VikingOS.Splash.dll*, which VikingOS's package now carries; it changes nothing else in the game.
 
@@ -89,7 +99,7 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 
 **The menu is a window like any other.** Drag it by any empty part; its roll-up button (edit mode stays on) is on its bottom row.
 
-{{shot screenshots/06-f10-menu.jpg | The VikingOS edit menu open on the right of the game screen with its preset row and element list | The F10 menu, a window like any other: drag it by any empty part.}}
+{{shot screenshots/07-f10-menu.jpg | The VikingOS edit menu open on the right of the game screen with its preset row and element list | The F10 menu, a window like any other: drag it by any empty part.}}
 
 **Saved screens** are complete screens, not patches — panels, widgets, metal colour, text sizes — so two presets always give two results, and your current layout is copied aside before every load. They are ordinary files in `config/VikingOS/presets/`.
 
@@ -116,7 +126,7 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 | **Press P** | opens the Hall of Arms on its own ({{key Hall of Arms Key}}); a Close button or **Esc** shuts it, and so does opening the map |
 | **Alt+Z · Alt+X · Alt+C** | uses the three pouch slots — a mead, food, a torch |
 
-{{shot screenshots/07-hall-window.png | The Hall of Arms opened on its own in a window over the game, with its slots, runes and figure | Press P and the Hall of Arms opens on its own, with a Close button.}}
+{{shot screenshots/08-hall-window.jpg | The Hall of Arms opened on its own in a window over the game, with its slots, runes and figure | Press P and the Hall of Arms opens on its own, with a Close button.}}
 
 | On the panel | |
 |---|---|
@@ -167,7 +177,7 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 | 🪟 **A real window** | drag its gold frame, resize its corner, scale it with the wheel |
 | 📜 **A daily log** | everything said, in a plain text file |
 
-{{shot screenshots/08-chat-pickers.jpg | The chat window with its button bar and the emoji picker open above it | The chat window with its emoji picker open: a picker and autocomplete, in one frame.}}
+{{shot screenshots/09-chat-pickers.jpg | The chat window with its button bar and the emoji picker open above it | The chat window with its emoji picker open: a picker and autocomplete, in one frame.}}
 
 <details>
 <summary>📖 <b>Read the saga</b> — emoji, GIFs, server emotes and the window</summary>
@@ -197,7 +207,7 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 | 🎒 **Share an item** | drop it on the **Share Item** box — the party hovers its name for the full stat card, in their own language |
 | ⇄ **Trade** | the **Trade** button or `/trade` — two columns, both confirm, any change tears up both confirmations |
 
-{{shot screenshots/09-trade-window.png | The trade window with two empty offer columns and a Confirm button and a Cancel button | The trade window: you offer on one side, your partner on the other, and both confirm.}}
+{{shot screenshots/10-trade-window.jpg | The trade window with two empty offer columns and a Confirm button and a Cancel button | The trade window: you offer on one side, your partner on the other, and both confirm.}}
 
 <details>
 <summary>📖 <b>Read the saga</b> — why a trade here cannot lose your gear</summary>
