@@ -361,6 +361,11 @@ namespace VOSAutoTest
             p.SetGodMode(true);
             p.SetGhostMode(true);
             inWorld = true;
+            // D3.7, measured on the session's first opening whichever phase makes it (the owner's last runs, 2026-12-14: one session holds
+            // everything, so phase I can no longer count on opening the bag first). The profiler runs from here; see PhasesHitch.Update.
+            BarrkUI.FrameProfiler.ForceOn = true;
+            BarrkUI.FrameProfiler.Reset();
+            coldArmed = true;
         }
 
         // ------------------------------------------------------------------------------------------ screenshots

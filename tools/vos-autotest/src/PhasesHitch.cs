@@ -32,11 +32,28 @@ namespace VOSAutoTest
         // phase I runs first; in a full run earlier phases have opened it, and run 20261213-220942 measured a warm 11.45 ms that way).
         static int inventoryOpenings;
         static bool inventoryWasVisible;
+
+        // The session's first opening, whichever phase opens the bag: the profiler is on from world entry (AutoTest.EnterWorld); for the
+        // first few frames after the bag first shows, the highest of VikingOS's per-frame totals (FrameProfiler.LastMs: the last finished
+        // frame, so the opening frame lands within two frames) is kept, with the profiler's worst breakdown since world entry.
+        static bool coldArmed, coldDone;
+        static int coldFramesLeft, coldFrame;
+        static double coldMax, coldWorst;
+        static string coldPhase = "", coldBreakdown = "";
         void Update()
         {
             bool v = InventoryGui.IsVisible();
-            if (v && !inventoryWasVisible) inventoryOpenings++;
+            if (v && !inventoryWasVisible)
+            {
+                if (inventoryOpenings == 0 && coldArmed) { coldFramesLeft = 6; coldFrame = Time.frameCount; coldPhase = phase; coldMax = 0; }
+                inventoryOpenings++;
+            }
             inventoryWasVisible = v;
+            if (coldFramesLeft > 0)
+            {
+                coldMax = Math.Max(coldMax, BarrkUI.FrameProfiler.LastMs);
+                if (--coldFramesLeft == 0) { coldDone = true; coldWorst = BarrkUI.FrameProfiler.WorstMs; coldBreakdown = BarrkUI.FrameProfiler.WorstBreakdown; }
+            }
         }
         static readonly List<FrameRow> frames = new List<FrameRow>();
         static bool recordingFrames;
@@ -82,6 +99,9 @@ namespace VOSAutoTest
             Result("INFO", "that opening was the session's first",
                 (openingsBefore == 0 ? "yes" : $"NO: {openingsBefore} earlier opening(s) this session, so it was measured warm")
                 + $"; the figure's texture: {sizeBefore} before, {figure.TextureSize} after, {figure.TexturesMade - texBefore} made at the opening ({texBefore} before it, the prewarm's); renders {rendersBefore} before, {figure.Renders - rendersBefore} at the opening; bytes counted {BarrkUI.FrameProfiler.ByteSource ?? "not yet"}");
+            Check(coldDone && coldMax > 0 && coldMax < 16.0, "D3.7 the session's first opening, whichever phase opened the bag: VikingOS's share under 16 ms",
+                coldDone ? string.Format(IC, "{0:0.00} ms (frame {1}, opened in phase {2}); the profiler's worst VikingOS frame since world entry {3:0.00} ms: {4}",
+                    coldMax, coldFrame, coldPhase, coldWorst, coldBreakdown) : "not measured: the bag was not opened after world entry with the profiler on");
             Result("INFO", "the figure's first renders, in order", figure.FirstRenders.Count > 0 ? string.Join("; ", figure.FirstRenders) : "none");
             BarrkUI.FrameProfiler.Reset();
 
