@@ -134,8 +134,8 @@ namespace VOSAutoTest
         static IEnumerator ClickStartAndPick(PlayerProfile own, Action<bool> went)
         {
             went(false);
-            yield return WaitFor(() => FejdStartup.instance != null && FejdStartup.instance.m_mainMenu.activeInHierarchy && ZNet.instance == null, 120f);
-            if (!waitOk) { Result("FAIL", "join through the Start button", "the main menu did not come back within 120 s"); yield break; }
+            yield return WaitFor(() => FejdStartup.instance != null && FejdStartup.instance.m_mainMenu.activeInHierarchy && ZNet.instance == null, 300f);
+            if (!waitOk) { Result("FAIL", "join through the Start button", "the main menu was not there within 300 s"); yield break; }
             FejdStartup fs = FejdStartup.instance;
             yield return Sec(3f);
             if (fs.m_connectionFailedPanel != null) fs.m_connectionFailedPanel.SetActive(false);

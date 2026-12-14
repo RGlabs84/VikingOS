@@ -52,7 +52,7 @@ namespace VOSAutoTest
         {
             startLooked = true;
             FejdStartup fs = FejdStartup.instance;
-            yield return WaitFor(() => fs.m_mainMenu.activeInHierarchy, 60f);
+            yield return WaitFor(() => fs.m_mainMenu.activeInHierarchy, 300f);   // Valheim's intro film may play first
             string file = StartJoin.ServersPath;
             Button start = fs.m_menuList != null ? StartButton(fs) : null;
             if (!waitOk || start == null) { StartSaw(false, "SJ0 the main menu and its Start Game button", waitOk ? "no button with the click OnStartGame" : "the main menu never showed"); yield break; }
