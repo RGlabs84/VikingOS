@@ -327,9 +327,9 @@ namespace BarrkUI.UI
             // The shadow pass is drawn from the PLAIN string: DrawShadowed recolours the style, and a
             // <color=red> tag overrides that, so shadowing the rich string would put a red shadow under
             // the red number.
-            string text = over && Mathf.Sin(Time.time * 10f) > 0f ? _weightRed : plain;
+            bool red = over && Mathf.Sin(Time.time * 10f) > 0f;
             var readout = new Rect(x + l.x + gutter, y, r.width - pad - (x + l.x + gutter - r.x), rowH);
-            Shadowed(SlotWeightValue, readout, plain, value, text);
+            Shadowed(SlotWeightValue, readout, plain, value, red ? _weightRed : plain, red ? RichValue(value) : null);
 
             y += rowH + Px(3f, scale);
 
@@ -742,7 +742,7 @@ namespace BarrkUI.UI
 
         // `shadowText` is what casts the shadow, `text` what is drawn (they differ only for the weight's blinking red number: its
         // shadow is the plain number, because a <color> tag would colour the shadow too).
-        private static void Shadowed(int slot, Rect r, string shadowText, GUIStyle style, string text = null)
+        private static void Shadowed(int slot, Rect r, string shadowText, GUIStyle style, string text = null, GUIStyle drawStyle = null)
         {
             if (style == null || string.IsNullOrEmpty(shadowText)) return;
             text = text ?? shadowText;
@@ -757,7 +757,17 @@ namespace BarrkUI.UI
                     GUI.color = prev;
                 }
             }
-            Label(r, text, style);
+            Label(r, text, drawStyle ?? style);
+        }
+
+        // The weight's value style with rich text on, for its <color=red> number only (drawn while the readout blinks red).
+        private static GUIStyle _rich, _richSource;
+        private static GUIStyle RichValue(GUIStyle source)
+        {
+            if (_rich != null && ReferenceEquals(_richSource, source)) return _rich;
+            _richSource = source;
+            _rich = new GUIStyle(source) { richText = true };
+            return _rich;
         }
 
         // The shadow of one line, in black, in its slot's texture. Drawn into the texture at (0.5, 0.5) + the line's own fraction of a
@@ -847,6 +857,11 @@ namespace BarrkUI.UI
             {
                 fontSize = Mathf.Max(8, Mathf.RoundToInt(source.fontSize * scale)),
                 wordWrap = false,
+
+                // Rich text off (0.13.0, D3.6): with it on, Unity's IMGUI allocated on every label it drew, plain text or not (the client
+                // rig's phase AL, run 20261214-050425: 45-49 bytes a GUI.Label with the theme's styles, every frame, for every line). No
+                // widget line carries markup; the weight's blinking red number draws with a rich copy of its own (RichValue).
+                richText = false,
 
                 // Overflow rather than Clip: the box is measured to fit, so this only ever matters when a
                 // value changes width between the measure and the draw - and a character spilling a pixel
