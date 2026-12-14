@@ -694,8 +694,12 @@ namespace BarrkUI.UI
         // owner: "there is also a flicker every second the clock ticks"). The first version made a new texture per new line and switched
         // the render target back with `RenderTexture.active = before`: during OnGUI that is null, and null is NOT where the game's
         // interface is being drawn, so every IMGUI draw after a rebuild was lost for that frame (the rest of the clock, the weight, the
-        // compass; phase SH's SH3: 7 flicker frames of 656, all 7 on a rebuild frame, run 20261213-230330). Now the real target is saved
-        // (Graphics.activeColorBuffer / activeDepthBuffer) and put back with Graphics.SetRenderTarget, and a tick makes nothing new.
+        // compass; phase SH's SH3: 7 flicker frames of 656, all 7 on a rebuild frame, run 20261213-230330). Putting the real target back
+        // (Graphics.activeColorBuffer / activeDepthBuffer, Graphics.SetRenderTarget) was not enough: 10 flicker frames of 666, run
+        // 20261213-231707, in-place redraws too. The viewport is the other thing a target switch sets (to the texture's size), and
+        // nothing sets it back for the rest of the GUI pass, so it is put back by hand to the screen's. Each texture has room to spare
+        // (32 px steps wide, 8 high) and is made again only when its line outgrows it, so a digit that changes the column's width by a
+        // pixel makes nothing new (SH4: 21 made over 14 ticks before).
         internal static int ShadowBuilds { get; private set; }     // textures made
         internal static int ShadowRenders { get; private set; }    // lines drawn into a texture (a made one or an existing one)
         internal static RenderTexture LastShadowTexture { get; private set; }
@@ -707,7 +711,8 @@ namespace BarrkUI.UI
             public RenderTexture Texture;
             public string Text;
             public GUIStyle Style;
-            public int W, H;
+            public int W, H;           // the texture's size
+            public int LineW, LineH;   // the line's box when it was drawn
         }
 
         private static readonly ShadowSlot[] _shadowSlots = new ShadowSlot[SlotCount];
@@ -739,19 +744,22 @@ namespace BarrkUI.UI
         // made again only when the line's box changes size; a new line of the same size is drawn into the texture it has.
         private static RenderTexture ShadowOf(int slot, string text, GUIStyle style, Rect r)
         {
-            int w = Mathf.CeilToInt(r.width) + 2, h = Mathf.CeilToInt(r.height) + 2;
+            int needW = Mathf.CeilToInt(r.width) + 2, needH = Mathf.CeilToInt(r.height) + 2;
             ShadowSlot s = _shadowSlots[slot] ?? (_shadowSlots[slot] = new ShadowSlot());
             bool live = s.Texture != null && s.Texture.IsCreated();
-            if (live && s.W == w && s.H == h && ReferenceEquals(s.Style, style) && string.Equals(s.Text, text, StringComparison.Ordinal)) return s.Texture;
+            bool fits = live && s.W >= needW && s.H >= needH;
+            if (fits && s.LineW == needW && s.LineH == needH && ReferenceEquals(s.Style, style) && string.Equals(s.Text, text, StringComparison.Ordinal)) return s.Texture;
 
-            if (!live || s.W != w || s.H != h)
+            if (!fits)
             {
                 if (s.Texture != null) { s.Texture.Release(); UnityEngine.Object.Destroy(s.Texture); }
-                s.Texture = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32) { name = "VikingOS widget shadow", filterMode = FilterMode.Point };
+                int w0 = (needW + 31) / 32 * 32, h0 = (needH + 7) / 8 * 8;
+                s.Texture = new RenderTexture(w0, h0, 0, RenderTextureFormat.ARGB32) { name = "VikingOS widget shadow", filterMode = FilterMode.Point };
                 s.Texture.Create();
-                s.W = w; s.H = h;
+                s.W = w0; s.H = h0;
                 ShadowBuilds++;
             }
+            int w = s.W, h = s.H;
 
             // The target the interface is being drawn into, saved as buffers: RenderTexture.active reads null here, and putting back null
             // would send every later draw of this frame somewhere that is never shown.
@@ -775,10 +783,10 @@ namespace BarrkUI.UI
             {
                 style.normal.textColor = colour;
                 GUI.matrix = matrix;
-                if (before != null) RenderTexture.active = before;
-                else Graphics.SetRenderTarget(colourBefore, depthBefore);
+                if (before != null) { RenderTexture.active = before; GL.Viewport(new Rect(0f, 0f, before.width, before.height)); }
+                else { Graphics.SetRenderTarget(colourBefore, depthBefore); GL.Viewport(new Rect(0f, 0f, Screen.width, Screen.height)); }
             }
-            s.Text = text; s.Style = style;
+            s.Text = text; s.Style = style; s.LineW = needW; s.LineH = needH;
             ShadowRenders++;
             LastShadowTexture = s.Texture;
             return s.Texture;
