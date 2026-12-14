@@ -108,9 +108,26 @@ namespace VOSAutoTest
             while (!MenuSceneHost.Done && Time.realtimeSinceStartup < until) yield return null;
             Saw(MenuSceneHost.Done && MenuSceneHost.Placed == 24 && MenuSceneHost.Missing == 0, "EX2 every one of the example scene's 24 pieces is placed",
                 $"placed {MenuSceneHost.Placed}, not placed {MenuSceneHost.Missing} ({string.Join(", ", MenuSceneHost.MissingNames.ToArray())}); hidden: {string.Join(", ", MenuSceneHost.HiddenProps.Distinct().Take(12).ToArray())}");
+            FejdStartup fs = FejdStartup.instance;
+            // today's default menu for comparison: the scene off, Valheim's own props and camera back, one picture, then the scene again
+            if (MenuSceneHost.Root != null)
+            {
+                Vector3 at = fs.m_cameraMarkerMain.position; Quaternion rot = fs.m_cameraMarkerMain.rotation;
+                MenuSceneHost.Root.SetActive(false);
+                foreach (Renderer r in MenuSceneHost.HiddenRenderers) if (r != null) r.enabled = true;
+                foreach (Behaviour b in MenuSceneHost.HiddenBehaviours) if (b != null) b.enabled = true;
+                fs.m_cameraMarkerMain.SetPositionAndRotation(MenuSceneHost.ValheimCameraAt, MenuSceneHost.ValheimCameraRot);
+                fs.m_mainCamera.transform.SetPositionAndRotation(MenuSceneHost.ValheimCameraAt, MenuSceneHost.ValheimCameraRot);
+                yield return new WaitForSecondsRealtime(2f);
+                yield return Shot("EX0-default-main-menu");
+                foreach (Renderer r in MenuSceneHost.HiddenRenderers) if (r != null) r.enabled = false;
+                foreach (Behaviour b in MenuSceneHost.HiddenBehaviours) if (b != null) b.enabled = false;
+                MenuSceneHost.Root.SetActive(true);
+                fs.m_cameraMarkerMain.SetPositionAndRotation(at, rot);
+                fs.m_mainCamera.transform.SetPositionAndRotation(at, rot);
+            }
             yield return new WaitForSecondsRealtime(3f);
             yield return Shot("EX1-example-main-menu");
-            FejdStartup fs = FejdStartup.instance;
             fs.OnStartGame();   // Valheim's own character select, at the scene's character spot
             yield return new WaitForSecondsRealtime(4f);
             yield return Shot("EX2-example-character-select");

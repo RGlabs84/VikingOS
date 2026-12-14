@@ -117,7 +117,13 @@ static class MenuPackTest
                 "VikingOS's own scene.json, as the save command writes it, reads back the same (position, rotation, scale, lit)");
             Check(s.Camera != null && s.Camera.LookAt != null && s.Camera.Position[2] == -10f && s.CharacterPoint == null, "its camera spot reads back; a spot not saved stays unset");
             s = MenuSceneFile.Read(Path.Combine(sc, "c.json"), 1, L);
-            Check(s.Pieces.Count == 1 && log.Any(x => x.Contains("over the cap of 1")), "past the piece cap the rest are left out, with a log line");
+            Check(s.Pieces.Count == 1 && log.Any(x => x.Contains("over the cap of 1") && x.Contains("1 left out unread")) && s.OverCap == 1, "past the piece cap the rest are left out unread (counted, never parsed), with a log line");
+            var big = new System.Text.StringBuilder("#Pieces\n");
+            for (int i = 0; i < 50000; i++) big.Append("woodwall;Building;").Append(i % 100).Append(";0;0;0;0;0;1;\n");
+            File.WriteAllText(Path.Combine(sc, "big.blueprint"), big.ToString());
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            s = MenuSceneFile.Read(Path.Combine(sc, "big.blueprint"), 10000, L);
+            Check(s.Pieces.Count == 10000 && s.OverCap == 40000, "a 50,000-piece blueprint: 10,000 parsed, 40,000 counted and left out", $"{s.Pieces.Count} parsed, {s.OverCap} left out, {clock.ElapsedMilliseconds} ms");
             File.WriteAllText(Path.Combine(sc, "d.json"), "{\"apiVersion\":2,\"pieces\":[]}");
             log.Clear();
             Check(MenuSceneFile.Read(Path.Combine(sc, "d.json"), 10000, L) == null && log.Any(x => x.Contains("apiVersion 2")), "a scene.json of another apiVersion: no scene, with a log line");

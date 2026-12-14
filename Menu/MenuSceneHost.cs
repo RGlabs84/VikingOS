@@ -35,7 +35,12 @@ namespace BarrkUI.MenuPack
 
         // what was done, for the log and the client test's phase MS
         internal static GameObject Root;
-        internal static int Placed, Missing, Stripped;
+        internal static int Placed, Missing, Stripped, MissingScripts;
+        // for the client test's comparison picture of Valheim's own menu: what was hidden, and where Valheim's camera stood
+        internal static readonly List<Behaviour> HiddenBehaviours = new List<Behaviour>();
+        internal static readonly List<Renderer> HiddenRenderers = new List<Renderer>();
+        internal static Vector3 ValheimCameraAt;
+        internal static Quaternion ValheimCameraRot;
         internal static bool BundlePlaced, Done, CameraMoved, CharacterMoved;
         internal static readonly List<string> MissingNames = new List<string>(), HiddenProps = new List<string>();
         internal static Bounds SceneBounds;
@@ -112,6 +117,7 @@ namespace BarrkUI.MenuPack
                 HideValheimProps(fs, SceneBounds);
                 Markers(fs, p, scene, bundleRoot, yaw, origin);
                 Done = true;
+                if (MissingScripts > 0) Log($"{MissingScripts} component(s) name a script this game does not have (left inert: a missing script never runs)");
                 Log($"built in {Time.realtimeSinceStartup - began:0.00} s: {Placed} piece(s), bundle {(BundlePlaced ? "yes" : "no")}, {Stripped} script(s) removed, " +
                     $"bounds centre {SceneBounds.center} size {SceneBounds.size}; Valheim's props hidden: {(HiddenProps.Count > 0 ? string.Join(", ", HiddenProps.Distinct().ToArray()) : "none")}");
             }
@@ -181,6 +187,9 @@ namespace BarrkUI.MenuPack
             foreach (Collider c in go.GetComponentsInChildren<Collider>(true)) c.enabled = false;
             foreach (Camera c in go.GetComponentsInChildren<Camera>(true)) UnityEngine.Object.DestroyImmediate(c);
             foreach (AudioListener l in go.GetComponentsInChildren<AudioListener>(true)) UnityEngine.Object.DestroyImmediate(l);
+            // a component whose script is missing (a bundle naming a type the game does not have) is a null MonoBehaviour: Unity never runs
+            // it, it holds no code; it is left as it is, counted, and named in one log line for the whole scene
+            foreach (MonoBehaviour mb in go.GetComponentsInChildren<MonoBehaviour>(true)) if (mb == null) MissingScripts++;
             for (int pass = 0; pass < 3; pass++)   // a script another one requires goes on a later pass
             {
                 bool left = false;
@@ -238,12 +247,13 @@ namespace BarrkUI.MenuPack
                     if (r.bounds.size.x > 80f || r.bounds.size.z > 80f || Ground(r.transform)) continue;
                     if (!near.Intersects(r.bounds)) continue;
                     r.enabled = false;
+                    HiddenRenderers.Add(r);
                     HiddenProps.Add(top.name + "/" + r.name);
                 }
                 foreach (Light l in top.GetComponentsInChildren<Light>())
-                    if (l.type != LightType.Directional && near.Contains(l.transform.position) && !l.transform.IsChildOf(Root.transform)) { l.enabled = false; HiddenProps.Add(top.name + "/" + l.name + " (light)"); }
+                    if (l.type != LightType.Directional && near.Contains(l.transform.position) && !l.transform.IsChildOf(Root.transform)) { l.enabled = false; HiddenBehaviours.Add(l); HiddenProps.Add(top.name + "/" + l.name + " (light)"); }
                 foreach (AudioSource a in top.GetComponentsInChildren<AudioSource>())
-                    if (near.Contains(a.transform.position) && !a.transform.IsChildOf(Root.transform)) a.enabled = false;
+                    if (near.Contains(a.transform.position) && !a.transform.IsChildOf(Root.transform)) { a.enabled = false; HiddenBehaviours.Add(a); }
             }
         }
 
@@ -260,6 +270,8 @@ namespace BarrkUI.MenuPack
         // the camera spots: the pack's own, else the bundle's marker objects, else the scene file's, else a view of the whole scene
         private static void Markers(FejdStartup fs, MenuPackFile p, MenuSceneFile scene, GameObject bundle, Quaternion yaw, Vector3 origin)
         {
+            ValheimCameraAt = fs.m_cameraMarkerMain.position;
+            ValheimCameraRot = fs.m_cameraMarkerMain.rotation;
             Transform Marker(string name) => bundle != null ? bundle.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name) : null;
             bool main = Spot(fs.m_cameraMarkerMain, p.Camera ?? scene?.Camera, Marker(MarkerCamera), yaw, origin);
             if (!main)

@@ -71,6 +71,7 @@ namespace BarrkUI.MenuPack
         internal SceneSpot Camera, CharacterCamera, CharacterPoint;
         internal readonly List<ScenePiece> Pieces = new List<ScenePiece>();
         internal int Skipped;        // lines or entries that could not be read
+        internal int OverCap;        // pieces past the cap: counted, never parsed or placed
 
         internal static MenuSceneFile Read(string path, int cap, Action<string> log)
         {
@@ -78,23 +79,22 @@ namespace BarrkUI.MenuPack
             MenuSceneFile s;
             try
             {
-                if (ext == ".json") s = ReadJson(path, log);
-                else if (ext == ".blueprint" || ext == ".vbuild") s = ReadPlanBuild(File.ReadAllLines(path), ext == ".vbuild", log);
+                // the cap is applied WHILE reading: a piece past it is counted and never parsed, so a huge file cannot stall the menu (the
+                // file itself is at most 32 MB, MenuPackFile.MaxScene)
+                if (ext == ".json") s = ReadJson(path, cap, log);
+                else if (ext == ".blueprint" || ext == ".vbuild") s = ReadPlanBuild(File.ReadLines(path), ext == ".vbuild", cap, log);
                 else { log($"menu scene: {Path.GetFileName(path)} is not .json, .blueprint or .vbuild: no scene"); return null; }
             }
             catch (Exception e) { log($"menu scene: {Path.GetFileName(path)} could not be read ({e.Message}): no scene"); return null; }
             if (s == null) return null;
-            if (s.Pieces.Count > cap)
-            {
-                log($"menu scene: {s.Pieces.Count} pieces, over the cap of {cap} (9 - Main Menu / Menu Scene Piece Cap): the first {cap} are placed");
-                s.Pieces.RemoveRange(cap, s.Pieces.Count - cap);
-            }
+            if (s.OverCap > 0)
+                log($"menu scene: {s.Pieces.Count + s.OverCap} pieces, over the cap of {cap} (9 - Main Menu / Menu Scene Piece Cap): the first {cap} are placed, {s.OverCap} left out unread");
             log($"menu scene \"{s.Name}\" ({s.Kind}): {s.Pieces.Count} piece(s){(s.Skipped > 0 ? $", {s.Skipped} line(s) not readable and left out" : "")}; " +
                 $"camera {(s.Camera != null ? "set" : "not set")}, character camera {(s.CharacterCamera != null ? "set" : "Valheim's")}, character spot {(s.CharacterPoint != null ? "set" : "Valheim's")}");
             return s;
         }
 
-        private static MenuSceneFile ReadJson(string path, Action<string> log)
+        private static MenuSceneFile ReadJson(string path, int cap, Action<string> log)
         {
             JObject j = JObject.Parse(File.ReadAllText(path));
             int version = (int?)j["apiVersion"] ?? 0;
@@ -106,6 +106,7 @@ namespace BarrkUI.MenuPack
             if (j["pieces"] is JArray pieces)
                 foreach (JToken t in pieces)
                 {
+                    if (s.Pieces.Count >= cap) { s.OverCap++; continue; }
                     if (!(t is JObject o)) { s.Skipped++; continue; }
                     string prefab = PrefabName((string)o["prefab"]);
                     float[] p = SceneSpot.Floats(o["position"], 3);
@@ -119,7 +120,7 @@ namespace BarrkUI.MenuPack
             return s;
         }
 
-        internal static MenuSceneFile ReadPlanBuild(string[] lines, bool vbuild, Action<string> log)
+        internal static MenuSceneFile ReadPlanBuild(IEnumerable<string> lines, bool vbuild, int cap, Action<string> log)
         {
             var s = new MenuSceneFile { Kind = vbuild ? "vbuild" : "blueprint" };
             bool pieces = true;
@@ -132,6 +133,7 @@ namespace BarrkUI.MenuPack
                 if (line == "#Pieces") { pieces = true; continue; }
                 if (line.StartsWith("#")) { pieces = false; continue; }
                 if (!pieces) continue;
+                if (s.Pieces.Count >= cap) { s.OverCap++; continue; }
                 string[] f = line.Replace(',', '.').Split(vbuild ? ' ' : ';');
                 try
                 {
