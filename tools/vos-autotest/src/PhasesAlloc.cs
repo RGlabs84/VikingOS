@@ -138,16 +138,34 @@ namespace VOSAutoTest
                 var s = HudWidgets._shadowSlots[0];
                 if (s != null && s.Texture != null) HudWidgets.ShadowOf(0, s.Text, s.Style, new Rect(0f, 0f, s.LineW - 2, s.LineH - 2));
             }));
+            allocSub.Add(("GUI.Label(GUIContent) Unity's default skin label", () => GUI.Label(cr, gc, GUI.skin.label)));
+            allocSub.Add(("prompt: ShippedLayoutPrompt.DrawPrompt", () => ShippedLayoutPrompt.DrawPrompt()));
+            allocSub.Add(("prompt: FejdStartup.instance == null", () => { bool b = FejdStartup.instance == null; }));
+            allocSub.Add(("prompt: its skip set cleared", () => ShippedLayoutPrompt._skipThisVisit.Clear()));
+            allocSub.Add(("prompt: its window closed", () => ShippedLayoutPrompt.Window.Close()));
             var plus = new GUIContent("+");
             allocSub.Add(("GUI.Button(string) gilt style", () => GUI.Button(cr, "+", SharedUI.GiltFrameTheme.Button)));
             allocSub.Add(("GUI.Button(GUIContent) gilt style", () => GUI.Button(cr, plus, SharedUI.GiltFrameTheme.Button)));
             var buttonOff = new GUIStyle(SharedUI.GiltFrameTheme.Button) { richText = false };
             allocSub.Add(("GUI.Button(GUIContent) gilt style, rich text off", () => GUI.Button(cr, plus, buttonOff)));
 
+            // the layout pass's steps, from the coroutine (INFO, not part of AL1)
+            var updateSub = new List<(string, Action)>
+            {
+                ("layout: EnsureDiscovered", () => BarrkUI.Layout.LayoutEngine.EnsureDiscovered()),
+                ("layout: ShippedLayout.ApplyDeferred", () => BarrkUI.Layout.ShippedLayout.ApplyDeferred()),
+                ("layout: Capture, every entry", () => { var es = BarrkUI.Layout.LayoutEngine._entries; for (int i = 0; i < es.Count; i++) BarrkUI.Layout.LayoutEngine.Capture(es[i]); }),
+                ("layout: LayoutUpright.BeginFrame", () => BarrkUI.Layout.LayoutUpright.BeginFrame()),
+                ("layout: ApplyOne, every entry", () => { var es = BarrkUI.Layout.LayoutEngine._entries; for (int i = 0; i < es.Count; i++) BarrkUI.Layout.LayoutEngine.ApplyOne(es[i]); }),
+                ("layout: LayoutReflow.ApplyAll", () => BarrkUI.Layout.LayoutReflow.ApplyAll()),
+            };
+            var updateSubRows = new Dictionary<string, double>();
+
             var rows = new Dictionary<string, double>();
             for (int round = 0; round < 2; round++)
             {
                 foreach (var (name, call) in update) { rows[name] = MeasureCalls(() => Safe(call)); yield return null; }
+                foreach (var (name, call) in updateSub) { updateSubRows[name] = MeasureCalls(() => Safe(call)); yield return null; }
                 allocGuiResult.Clear(); allocSubResult.Clear(); allocGuiWanted = true;
                 float until = Time.realtimeSinceStartup + 3f;
                 while (allocGuiWanted && Time.realtimeSinceStartup < until) yield return null;
@@ -164,7 +182,7 @@ namespace VOSAutoTest
             Result("INFO", $"AL bytes a call, the inventory shut ({AllocCalls} calls each, the highest of {AllocRepeats} repeats, the second round)",
                 allocating.Count == 0 ? "every entry point under 1 byte a call" : string.Join("; ", allocating.Select(Line)));
             Result("INFO", "AL the pieces a widget is made of, bytes a call (not part of AL1)",
-                string.Join("; ", allocSubResult.OrderByDescending(kv => double.IsNaN(kv.Value) ? 1e9 : kv.Value).Select(kv => double.IsNaN(kv.Value) ? kv.Key + " not measured" : string.Format(IC, "{0} {1:0.0}", kv.Key, kv.Value))));
+                string.Join("; ", allocSubResult.Concat(updateSubRows).OrderByDescending(kv => double.IsNaN(kv.Value) ? 1e9 : kv.Value).Select(kv => double.IsNaN(kv.Value) ? kv.Key + " not measured" : string.Format(IC, "{0} {1:0.0}", kv.Key, kv.Value))));
             Result("INFO", "AL entry points under 1 byte a call", clean.Count + " of " + rows.Count + ": " + string.Join(", ", clean));
             int over = allocating.Count;
             Check(rows.Count >= 30 && over == 0, "AL1 no VikingOS per-frame entry point allocates with the inventory shut (under 1 byte a call)",
