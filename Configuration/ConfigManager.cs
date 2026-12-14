@@ -263,6 +263,7 @@ namespace BarrkUI.Configuration
         internal static ConfigEntry<bool> menuPackUse;     // 9 - Main Menu (0.13.0): the player's own; the patcher reads them from the .cfg text
         internal static ConfigEntry<bool> studioCardOnStart;
         internal static ConfigEntry<int> menuSceneCap;
+        internal static ConfigEntry<bool> startJoins;      // 9 - Main Menu (0.13.1): the player's own (Menu/StartJoin.cs)
         // 10 - Nearby Chests (0.13.0): the switch and the range are the server's (hard rule 4); the window's place is the player's
         internal static ConfigEntry<bool> nearbyChests;
         internal static ConfigEntry<float> nearbyChestsRange;
@@ -634,6 +635,8 @@ namespace BarrkUI.Configuration
                 "Shows a server's menu pack, when one is installed: its title, background, music and loading-screen picture, the Valheim buttons it hides, and its cards on the start-up splash. A pack is files only (BepInEx/config/VikingOS/MenuPack, or a modpack's vikingos-menu.json); no pack code ever runs. Off: Valheim's own menu and splash. Read when the game starts.");
             studioCardOnStart = BindLocal(config, MenuPack.MenuPackFile.Section, MenuPack.MenuPackFile.KeyCard, true,
                 "Shows the card \"A Thorium Wubarrk Production\" for two seconds before Valheim's own start-up logos: VikingOS's example of a splash card (a menu pack can add its own). Off: straight to Valheim's logos. Read when the game starts.");
+            startJoins = BindLocal(config, MenuPack.MenuPackFile.Section, "Start Joins Your Server", true,
+                "When Azumatt FastLink's server file (BepInEx/config/Azumatt.FastLink_servers.yml) holds one server, the main menu's Start button joins it, with the file's password and character. FastLink itself is not needed. Hold Shift while you click for Valheim's own Start. With no file, or only FastLink's example servers, Start is Valheim's own.");
             menuSceneCap = BindLocal(config, MenuPack.MenuPackFile.Section, MenuPack.MenuPackFile.KeyCap, 10000,
                 "The most build pieces a menu pack's scene may place behind the menu; past it the rest are left out, with one log line. A big scene makes the menu slower to appear. Read when the menu loads.");
 

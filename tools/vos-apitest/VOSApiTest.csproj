@@ -15,7 +15,8 @@
     <DebugType>portable</DebugType>
     <OutputPath>bin/</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
-    <LibsTools>$(MSBuildProjectDirectory)/../../../libs-Tools</LibsTools>
+    <LibsTools Condition="'$(LibsTools)' == '' And Exists('$(MSBuildProjectDirectory)/../../../libs-Tools/ServerSync.cs')">$(MSBuildProjectDirectory)/../../../libs-Tools</LibsTools>
+    <LibsTools Condition="'$(LibsTools)' == '' And Exists('$(MSBuildProjectDirectory)/../../../../../../libs-Tools/ServerSync.cs')">$(MSBuildProjectDirectory)/../../../../../../libs-Tools</LibsTools>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="assembly_valheim"><HintPath>$(LibsTools)/assembly_valheim.dll</HintPath><Private>false</Private></Reference>

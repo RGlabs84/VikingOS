@@ -8,7 +8,9 @@
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <ImplicitUsings>false</ImplicitUsings>
-    <L>$(MSBuildProjectDirectory)/../../../libs-Tools/</L>
+    <LibsTools Condition="'$(LibsTools)' == '' And Exists('$(MSBuildProjectDirectory)\..\..\..\libs-Tools\ServerSync.cs')">$(MSBuildProjectDirectory)\..\..\..\libs-Tools</LibsTools>
+    <LibsTools Condition="'$(LibsTools)' == '' And Exists('$(MSBuildProjectDirectory)\..\..\..\..\..\..\libs-Tools\ServerSync.cs')">$(MSBuildProjectDirectory)\..\..\..\..\..\..\libs-Tools</LibsTools>
+    <L>$(LibsTools)/</L>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Menu/MenuPackFile.cs" Link="MenuPackFile.cs" />

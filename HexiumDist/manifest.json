@@ -1,6 +1,6 @@
 {
     "name": "VikingOS",
-    "version_number": "0.13.0",
+    "version_number": "0.13.1",
     "website_url": "https://wubarrk.rossgilsonlabs.dev",
     "description": "Move and resize any piece of Valheim's interface, wear gear in slots beside a live Viking, and chat your way: emoji, GIFs, trades, your own colours, shouts without a map pin. Plus a nearby-chests bag and menu packs for servers.",
     "dependencies": [

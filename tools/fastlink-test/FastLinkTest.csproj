@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- FastLinkTest (2026-12-14): the offline checks of VikingOS's reader of FastLink's servers file. Menu/FastLinkFile.cs is compiled in
+       as it is and held against YamlDotNet (libs-Tools, a test reference only: VikingOS itself ships no YAML library). Through the gate:
+         heavy.ps1 4G vikingos-fastlink-test-build dotnet build tools/fastlink-test/FastLinkTest.csproj -c Release
+         heavy.ps1 4G vikingos-fastlink-test tools/fastlink-test/bin/Release/net48/FastLinkTest.exe (FastLink.dll) (servers files...)
+       Exit 0 PASS, 1 FAIL, 4 NOT ASSESSED. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <LibsTools Condition="'$(LibsTools)' == '' And Exists('$(MSBuildProjectDirectory)/../../../libs-Tools/ServerSync.cs')">$(MSBuildProjectDirectory)/../../../libs-Tools</LibsTools>
+    <LibsTools Condition="'$(LibsTools)' == '' And Exists('$(MSBuildProjectDirectory)/../../../../../../libs-Tools/ServerSync.cs')">$(MSBuildProjectDirectory)/../../../../../../libs-Tools</LibsTools>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="../../Menu/FastLinkFile.cs" Link="Repo/FastLinkFile.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="Mono.Cecil"><HintPath>$(LibsTools)/Mono.Cecil.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="YamlDotNet"><HintPath>$(LibsTools)/YamlDotNet.dll</HintPath><Private>true</Private></Reference>
+  </ItemGroup>
+</Project>

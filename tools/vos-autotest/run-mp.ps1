@@ -18,7 +18,7 @@ $ErrorActionPreference = "Stop"
 
 $Here = $PSScriptRoot
 $Mod = (Resolve-Path "$Here\..\..").Path
-$LT = (Resolve-Path "$Mod\..\libs-Tools").Path
+$LT = (Resolve-Path (@("$Mod\..\libs-Tools", "$Mod\..\..\..\..\libs-Tools") | Where-Object { Test-Path "$_\ServerSync.cs" } | Select-Object -First 1)).Path   # beside the repo; from a git worktree, four folders further up
 $BepZip = "$LT\denikson-BepInExPack_Valheim-5.4.2360.zip"
 $Json = "$LT\Newtonsoft.Json.dll"
 $SteamRoot = "C:\Program Files (x86)\Steam"

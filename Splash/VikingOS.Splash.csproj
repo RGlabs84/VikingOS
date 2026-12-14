@@ -25,7 +25,9 @@
     <OutputPath>bin/</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <L>$(MSBuildProjectDirectory)/../../libs-Tools/</L>
+    <LibsTools Condition="'$(LibsTools)' == '' And Exists('$(MSBuildProjectDirectory)/../../libs-Tools/ServerSync.cs')">$(MSBuildProjectDirectory)/../../libs-Tools</LibsTools>
+    <LibsTools Condition="'$(LibsTools)' == '' And Exists('$(MSBuildProjectDirectory)/../../../../../libs-Tools/ServerSync.cs')">$(MSBuildProjectDirectory)/../../../../../libs-Tools</LibsTools>
+    <L>$(LibsTools)/</L>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Menu/MenuPackFile.cs" Link="MenuPackFile.cs" />

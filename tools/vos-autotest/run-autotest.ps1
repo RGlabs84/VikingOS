@@ -26,7 +26,7 @@ $ErrorActionPreference = "Stop"
 
 $Here = $PSScriptRoot
 $Mod = (Resolve-Path "$Here\..\..").Path
-$LT = (Resolve-Path "$Mod\..\libs-Tools").Path
+$LT = (Resolve-Path (@("$Mod\..\libs-Tools", "$Mod\..\..\..\..\libs-Tools") | Where-Object { Test-Path "$_\ServerSync.cs" } | Select-Object -First 1)).Path   # beside the repo; from a git worktree, four folders further up
 $BepZip = "$LT\denikson-BepInExPack_Valheim-5.4.2360.zip"
 $Json = "$LT\Newtonsoft.Json.dll"
 $SteamClient = "C:\Program Files (x86)\Steam\steamapps\common\Valheim"
@@ -113,7 +113,7 @@ if ($MenuPack) {
     Copy-Item "$TestPack\*" "$ClientGame\BepInEx\config\VikingOS\MenuPack\" -Force
     Log "the TEST menu pack is in the run's config (-MenuPack)"
     # the scene's asset bundle: TerroritySmellatory's guards (Unity 6000.0.61f1, loads in Valheim), copied in for the run only, never committed
-    $Guards = "$Mod\..\TerroritySmellatory\Assets\terroritysmellatory-guards.bundle"
+    $Guards = "$LT\..\TerroritySmellatory\Assets\terroritysmellatory-guards.bundle"
     if (Test-Path $Guards) { Copy-Item $Guards "$ClientGame\BepInEx\config\VikingOS\MenuPack\guards.bundle" -Force; Log "the scene's test bundle: $Guards, sha256 $((Get-FileHash $Guards).Hash)" }
     else { Log "no test bundle ($Guards missing): the bundle check will be NOT ASSESSED" }
 }
@@ -148,7 +148,7 @@ else { Copy-Item $DriverDll "$ClientGame\BepInEx\plugins\VOSAutoTest\" -Force }
 # The mods VikingOS works with, when they are on this machine: phase V wears the wings, and the chat bar shows its lock. Read only; only
 # these private copies are loaded. A missing one is a SKIP in the results, never a pass.
 $Gale = "$env:APPDATA\com.kesomannen.gale\valheim\profiles\Blood Fury - Admin\BepInEx\plugins"
-$softMods = if ($Baseline) { @() } else { @("$Mod\..\WingsoftheValkyrie\bin\Release\net48\WingsoftheValkyrie.dll", "$Gale\Smoothbrain-Groups\Groups.dll", "$Gale\Smoothbrain-Guilds\Guilds.dll") }
+$softMods = if ($Baseline) { @() } else { @("$LT\..\WingsoftheValkyrie\bin\Release\net48\WingsoftheValkyrie.dll", "$Gale\Smoothbrain-Groups\Groups.dll", "$Gale\Smoothbrain-Guilds\Guilds.dll") }
 # -Backpacks: Smoothbrain's Backpacks (the owner's note on the nearby-chests button), COPIED from the Gale profile into this run's own client
 # copy only (Gale folders are read only: nothing is written there or run from there). Phase NC's NC12-NC13.
 if ($Backpacks -and -not $Baseline) { $softMods += "$Gale\Smoothbrain-Backpacks\Backpacks.dll" }

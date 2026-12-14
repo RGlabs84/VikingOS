@@ -23,7 +23,7 @@
 param([switch]$WithScreen, [switch]$Baseline, [switch]$Dry, [string]$QuestDll)
 $ErrorActionPreference = "Stop"
 $Mod = (Resolve-Path "$PSScriptRoot\..").Path
-$LT = (Resolve-Path "$Mod\..\libs-Tools").Path
+$LT = (Resolve-Path (@("$Mod\..\libs-Tools", "$Mod\..\..\..\..\libs-Tools") | Where-Object { Test-Path "$_\ServerSync.cs" } | Select-Object -First 1)).Path   # beside the repo; from a git worktree, four folders further up
 $Gate = "$env:USERPROFILE\valheim-testbed\heavy.ps1"
 $Dll = "$Mod\bin\Release\net48\VikingOS.dll"
 $Pdb = "$Mod\bin\Release\net48\VikingOS.pdb"

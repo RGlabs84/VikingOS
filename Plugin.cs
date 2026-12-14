@@ -23,7 +23,7 @@ namespace BarrkUI
         // server on either side of that change do not recognise each other at all.
         public const string PluginGUID = "wubarrk.VikingOS";
         public const string PluginName = "VikingOS";
-        public const string PluginVersion = "0.13.0";
+        public const string PluginVersion = "0.13.1";
 
         private readonly Harmony _harmony = new Harmony(PluginGUID);
 
@@ -115,6 +115,13 @@ namespace BarrkUI
             typeof(MenuPack.MainMenuPack.HudPatch),
             typeof(MenuPack.MainMenuPack.MenuLoadingPatch),
             typeof(MenuPack.MenuSceneHost.StartPatch),
+
+            // The Start button joins your server (0.13.1, Menu/StartJoin.cs): the click, the join it starts, its password, the way back.
+            typeof(MenuPack.StartJoin.StartPatch),
+            typeof(MenuPack.StartJoin.JoinPatch),
+            typeof(MenuPack.StartJoin.PasswordPatch),
+            typeof(MenuPack.StartJoin.BackPatch),
+            typeof(MenuPack.StartJoin.ErrorPatch),
 
             // The nearby-chests bag (0.13.0, Chests/): its button, the drop onto its window, and the silent open of a chest for a move.
             typeof(Chests.NearbyButton.UpdatePatch),

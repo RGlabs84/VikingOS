@@ -3,6 +3,10 @@
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
     <AssemblyName>VikingOS</AssemblyName>
+    <!-- libs-Tools beside the repo; from a git worktree at .claude\worktrees\<name> the same folder is four levels up. No junction is
+         ever made for a worktree build (libs-Tools\BUILD-GATE-AND-WORKTREE-FACTS.md). -p:LibsTools=<path> overrides both. -->
+    <LibsTools Condition="'$(LibsTools)' == '' And Exists('$(MSBuildProjectDirectory)\..\libs-Tools\ServerSync.cs')">$(MSBuildProjectDirectory)\..\libs-Tools</LibsTools>
+    <LibsTools Condition="'$(LibsTools)' == '' And Exists('$(MSBuildProjectDirectory)\..\..\..\..\libs-Tools\ServerSync.cs')">$(MSBuildProjectDirectory)\..\..\..\..\libs-Tools</LibsTools>
     <!-- The mod ships as VikingOS and, since 0.6.0, is called that everywhere the player can see it:
          VikingOS.dll, wubarrk.VikingOS.cfg, config/VikingOS/, and vikingos_* console commands. BarrkUI
          (the layout engine) and BarrkChat (the chat side) remain the names of the two internal pieces.
@@ -18,7 +22,7 @@
          constants in lockstep yields a silently empty emoji library. -->
     <RootNamespace>BarrkUI</RootNamespace>
     <Description>VikingOS - rebuild Valheim's interface. Move, resize and rotate any UI element, plus chat fixes and item sharing.</Description>
-    <Version>0.13.0</Version>
+    <Version>0.13.1</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <LangVersion>latest</LangVersion>
     <NoWarn>CS8632</NoWarn>
@@ -27,7 +31,7 @@
          source is byte-identical. PathMap covers the project, ../libs-Tools (its files are compiled in) and the NuGet root.
          No SourceLink: it would embed the local repo path and the git commit. Checked at the fold by libs-Tools/pdb_match.py. -->
     <Deterministic>true</Deterministic>
-    <PathMap>$(MSBuildProjectDirectory)=VikingOS,$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../libs-Tools'))=libs-Tools,$(NuGetPackageRoot)=nuget/</PathMap>
+    <PathMap>$(MSBuildProjectDirectory)=VikingOS,$([System.IO.Path]::GetFullPath('$(LibsTools)'))=libs-Tools,$(NuGetPackageRoot)=nuget/</PathMap>
     <DebugType>portable</DebugType>
     <EnableSourceLink>false</EnableSourceLink>
     <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
@@ -79,128 +83,128 @@
        vendor a local copy of ServerSync.cs, which is the exact drift the recommendation there warns
        about - BarrkUI is the first project built entirely on the <Compile Include> pattern. -->
   <ItemGroup>
-    <Compile Include="..\libs-Tools\ServerSync.cs" Link="Libs\ServerSync.cs" />
-    <Compile Include="..\libs-Tools\SharedUI\GiltFrameTheme.cs" Link="Libs\SharedUI\GiltFrameTheme.cs" />
-    <Compile Include="..\libs-Tools\SharedUI\UIFocus.cs" Link="Libs\SharedUI\UIFocus.cs" />
-    <Compile Include="..\libs-Tools\SharedUI\ConfigManagerAttributes.cs" Link="Libs\SharedUI\ConfigManagerAttributes.cs" />
+    <Compile Include="$(LibsTools)\ServerSync.cs" Link="Libs\ServerSync.cs" />
+    <Compile Include="$(LibsTools)\SharedUI\GiltFrameTheme.cs" Link="Libs\SharedUI\GiltFrameTheme.cs" />
+    <Compile Include="$(LibsTools)\SharedUI\UIFocus.cs" Link="Libs\SharedUI\UIFocus.cs" />
+    <Compile Include="$(LibsTools)\SharedUI\ConfigManagerAttributes.cs" Link="Libs\SharedUI\ConfigManagerAttributes.cs" />
     <!-- Server->client blob distribution (emote catalogue + chunked transfer), generalised out of
          TortalPortal's pin library, and the client-side GIF decoder. See each file's own header. -->
-    <Compile Include="..\libs-Tools\SharedNet\BlobLibrary.cs" Link="Libs\SharedNet\BlobLibrary.cs" />
+    <Compile Include="$(LibsTools)\SharedNet\BlobLibrary.cs" Link="Libs\SharedNet\BlobLibrary.cs" />
     <!-- the nearby-chests bag (0.13.0): the server's ward, privacy and nearby-chest checks, shared with Wonderland -->
-    <Compile Include="..\libs-Tools\SharedNet\WardAccess.cs" Link="Libs\SharedNet\WardAccess.cs" />
-    <Compile Include="..\libs-Tools\SharedNet\ContainerData.cs" Link="Libs\SharedNet\ContainerData.cs" />
-    <Compile Include="..\libs-Tools\SharedMedia\GifDecoder.cs" Link="Libs\SharedMedia\GifDecoder.cs" />
-    <Compile Include="..\libs-Tools\SharedMedia\GifEncoder.cs" Link="Libs\SharedMedia\GifEncoder.cs" />
+    <Compile Include="$(LibsTools)\SharedNet\WardAccess.cs" Link="Libs\SharedNet\WardAccess.cs" />
+    <Compile Include="$(LibsTools)\SharedNet\ContainerData.cs" Link="Libs\SharedNet\ContainerData.cs" />
+    <Compile Include="$(LibsTools)\SharedMedia\GifDecoder.cs" Link="Libs\SharedMedia\GifDecoder.cs" />
+    <Compile Include="$(LibsTools)\SharedMedia\GifEncoder.cs" Link="Libs\SharedMedia\GifEncoder.cs" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.1" PrivateAssets="all" />
     <Reference Include="assembly_valheim">
-      <HintPath>..\libs-Tools\assembly_valheim.dll</HintPath>
+      <HintPath>$(LibsTools)\assembly_valheim.dll</HintPath>
       <Publicize>true</Publicize>
       <Private>false</Private>
     </Reference>
     <Reference Include="Newtonsoft.Json">
-      <HintPath>..\libs-Tools\Newtonsoft.Json.dll</HintPath>
+      <HintPath>$(LibsTools)\Newtonsoft.Json.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <!-- Publicized so UiDump can report GuiBar's private m_width and m_originalColor. Those two are the
          evidence for why bars must never be themed: m_originalColor is cached in Awake and restored by
          ResetColor(), which silently reverts any tint a mod applies. -->
     <Reference Include="assembly_guiutils">
-      <HintPath>..\libs-Tools\assembly_guiutils.dll</HintPath>
+      <HintPath>$(LibsTools)\assembly_guiutils.dll</HintPath>
       <Publicize>true</Publicize>
       <Private>false</Private>
     </Reference>
     <Reference Include="assembly_utils">
-      <HintPath>..\libs-Tools\assembly_utils.dll</HintPath>
+      <HintPath>$(LibsTools)\assembly_utils.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <!-- GuiInputField (Terminal.m_input) lives here, not in assembly_valheim. Needed to read chat input
          focus directly instead of via Chat.HasFocus(), which SharedUI/UIFocus.cs postfixes. -->
     <Reference Include="gui_framework">
-      <HintPath>..\libs-Tools\gui_framework.dll</HintPath>
+      <HintPath>$(LibsTools)\gui_framework.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <!-- PlatformUserID (Terminal.AddString's first overload) lives here, not in assembly_valheim. -->
     <Reference Include="Splatform">
-      <HintPath>..\libs-Tools\Splatform.dll</HintPath>
+      <HintPath>$(LibsTools)\Splatform.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="BepInEx">
-      <HintPath>..\libs-Tools\BepInEx.dll</HintPath>
+      <HintPath>$(LibsTools)\BepInEx.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="0Harmony">
-      <HintPath>..\libs-Tools\0Harmony.dll</HintPath>
+      <HintPath>$(LibsTools)\0Harmony.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine">
-      <HintPath>..\libs-Tools\UnityEngine.dll</HintPath>
+      <HintPath>$(LibsTools)\UnityEngine.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.CoreModule">
-      <HintPath>..\libs-Tools\UnityEngine.CoreModule.dll</HintPath>
+      <HintPath>$(LibsTools)\UnityEngine.CoreModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.UI">
-      <HintPath>..\libs-Tools\UnityEngine.UI.dll</HintPath>
+      <HintPath>$(LibsTools)\UnityEngine.UI.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <!-- TextMeshPro: AzuEPI's name on the paperdoll plaque is a TMP text, and the plaque title is one too (Skin/PaperdollSkin.cs). -->
     <Reference Include="Unity.TextMeshPro">
-      <HintPath>..\libs-Tools\Unity.TextMeshPro.dll</HintPath>
+      <HintPath>$(LibsTools)\Unity.TextMeshPro.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.UIModule">
-      <HintPath>..\libs-Tools\UnityEngine.UIModule.dll</HintPath>
+      <HintPath>$(LibsTools)\UnityEngine.UIModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.IMGUIModule">
-      <HintPath>..\libs-Tools\UnityEngine.IMGUIModule.dll</HintPath>
+      <HintPath>$(LibsTools)\UnityEngine.IMGUIModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.TextRenderingModule">
-      <HintPath>..\libs-Tools\UnityEngine.TextRenderingModule.dll</HintPath>
+      <HintPath>$(LibsTools)\UnityEngine.TextRenderingModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.AnimationModule">
-      <HintPath>..\libs-Tools\UnityEngine.AnimationModule.dll</HintPath>
+      <HintPath>$(LibsTools)\UnityEngine.AnimationModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.InputLegacyModule">
-      <HintPath>..\libs-Tools\UnityEngine.InputLegacyModule.dll</HintPath>
+      <HintPath>$(LibsTools)\UnityEngine.InputLegacyModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.ImageConversionModule">
-      <HintPath>..\libs-Tools\UnityEngine.ImageConversionModule.dll</HintPath>
+      <HintPath>$(LibsTools)\UnityEngine.ImageConversionModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <!-- GIF search (Chat/GifHttp.cs): the player's own client talks to KLIPY, so this is the first outbound
          HTTP the mod does. UnityWebRequest rather than HttpClient: it rides the platform's own TLS and
          certificate store, which Mono's System.Net does not reliably do on Linux. -->
     <Reference Include="UnityEngine.UnityWebRequestModule">
-      <HintPath>..\libs-Tools\UnityEngine.UnityWebRequestModule.dll</HintPath>
+      <HintPath>$(LibsTools)\UnityEngine.UnityWebRequestModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.AudioModule">
-      <HintPath>..\libs-Tools\UnityEngine.AudioModule.dll</HintPath>
+      <HintPath>$(LibsTools)\UnityEngine.AudioModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.UnityWebRequestAudioModule">
-      <HintPath>..\libs-Tools\UnityEngine.UnityWebRequestAudioModule.dll</HintPath>
+      <HintPath>$(LibsTools)\UnityEngine.UnityWebRequestAudioModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.PhysicsModule">
-      <HintPath>..\libs-Tools\UnityEngine.PhysicsModule.dll</HintPath>
+      <HintPath>$(LibsTools)\UnityEngine.PhysicsModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.AssetBundleModule">
-      <HintPath>..\libs-Tools\UnityEngine.AssetBundleModule.dll</HintPath>
+      <HintPath>$(LibsTools)\UnityEngine.AssetBundleModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="Unity.TextMeshPro">
-      <HintPath>..\libs-Tools\Unity.TextMeshPro.dll</HintPath>
+      <HintPath>$(LibsTools)\Unity.TextMeshPro.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <!-- The game's own netstandard 2.1 facade. Unity's modules (ImageConversion among them) are compiled
@@ -208,16 +212,16 @@
          such a module then fails CS1705 at compile time. Referencing the facade Valheim itself ships is
          the standard fix; at runtime the game loads this exact assembly anyway. -->
     <Reference Include="netstandard">
-      <HintPath>..\libs-Tools\netstandard.dll</HintPath>
+      <HintPath>$(LibsTools)\netstandard.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <!-- GlyphRect/GlyphMetrics/FaceInfo, needed to build the emote TMP_SpriteAsset at runtime. -->
     <Reference Include="UnityEngine.TextCoreFontEngineModule">
-      <HintPath>..\libs-Tools\UnityEngine.TextCoreFontEngineModule.dll</HintPath>
+      <HintPath>$(LibsTools)\UnityEngine.TextCoreFontEngineModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.TextCoreTextEngineModule">
-      <HintPath>..\libs-Tools\UnityEngine.TextCoreTextEngineModule.dll</HintPath>
+      <HintPath>$(LibsTools)\UnityEngine.TextCoreTextEngineModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>

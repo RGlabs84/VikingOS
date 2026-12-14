@@ -1,6 +1,13 @@
 # HANDOFF — VikingOS
 
 
+## 2026-12-14 (newest, read this first): 0.13.1 started, the Start button joins your server; NOT published, NOT seen in game
+
+- **Owner:** "use the azulink for the start button", then "Take over Start" (VikingOS joins itself, not through FastLink) and "support fastlink \"style\" (ie existing) files".
+- **How it joins:** reads `BepInEx/config/Azumatt.FastLink_servers.yml` with its own small reader (no YAML library shipped; tools/fastlink-test holds it against YamlDotNet), then Valheim's invite path (`ProceedJoinRequest`): character screen, `JoinServer`. The password is set in `FejdStartup.ServerPassword` only for the length of `ZNet.RPC_ClientHandshake` of that exact server, and not again after the server refused it. FastLink's example entries are never joined. FastLink's join queue (`joindelay`) and mod warnings are not reproduced.
+- **Worktree builds:** the projects and rigs now find libs-Tools four folders up from `.claude/worktrees/<name>` (no junction; libs-Tools/BUILD-GATE-AND-WORKTREE-FACTS.md).
+- **Open:** four answers on the review page (STATUS checkpoint has the link), and everything they decide. See STATUS.
+
 ## 2026-12-14 (newest, read this first): 0.13.0 PUBLISHED on all three (owner: "skip and publish", the upgrade test skipped)
 
 - **Zip:** `HexiumDist/VikingOS-v0.13.0.zip`, 6,782,730 bytes, sha256 `a2b5a1ee8cff2f7b5f3baf89b3a914af88e22c89819bd8116757f71ed4d211f7`, 13 entries:

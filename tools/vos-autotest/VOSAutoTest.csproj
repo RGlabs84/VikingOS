@@ -16,7 +16,8 @@
     <OutputPath>bin/</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <NoWarn>$(NoWarn);CS0618;CS0649;CS0436;CS8632</NoWarn>
-    <LibsTools>$(MSBuildProjectDirectory)/../../../libs-Tools</LibsTools>
+    <LibsTools Condition="'$(LibsTools)' == '' And Exists('$(MSBuildProjectDirectory)/../../../libs-Tools/ServerSync.cs')">$(MSBuildProjectDirectory)/../../../libs-Tools</LibsTools>
+    <LibsTools Condition="'$(LibsTools)' == '' And Exists('$(MSBuildProjectDirectory)/../../../../../../libs-Tools/ServerSync.cs')">$(MSBuildProjectDirectory)/../../../../../../libs-Tools</LibsTools>
     <VosDll>$(MSBuildProjectDirectory)/../../bin/Release/net48/VikingOS.dll</VosDll>
   </PropertyGroup>
   <ItemGroup>

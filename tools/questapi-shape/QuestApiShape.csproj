@@ -15,7 +15,8 @@
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <LibsTools>$(MSBuildThisFileDirectory)..\..\..\libs-Tools</LibsTools>
+    <LibsTools Condition="'$(LibsTools)' == '' And Exists('$(MSBuildProjectDirectory)\..\..\..\libs-Tools\ServerSync.cs')">$(MSBuildProjectDirectory)\..\..\..\libs-Tools</LibsTools>
+    <LibsTools Condition="'$(LibsTools)' == '' And Exists('$(MSBuildProjectDirectory)\..\..\..\..\..\..\libs-Tools\ServerSync.cs')">$(MSBuildProjectDirectory)\..\..\..\..\..\..\libs-Tools</LibsTools>
   </PropertyGroup>
 
   <ItemGroup>

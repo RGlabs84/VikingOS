@@ -15,7 +15,7 @@ param([int]$Wait = 300)
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\stop-game.ps1"
 $Mod = (Resolve-Path "$PSScriptRoot\..").Path
-$LT = (Resolve-Path "$Mod\..\libs-Tools").Path
+$LT = (Resolve-Path (@("$Mod\..\libs-Tools", "$Mod\..\..\..\..\libs-Tools") | Where-Object { Test-Path "$_\ServerSync.cs" } | Select-Object -First 1)).Path   # beside the repo; from a git worktree, four folders further up
 $Steam = 'C:\Program Files (x86)\Steam\steamapps\common\Valheim dedicated server'
 $Base = "$env:USERPROFILE\valheim-testbed\autotest-vikingos"
 $Game = "$Base\server-game"
