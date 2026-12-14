@@ -18,8 +18,10 @@ namespace VOSAutoTest
 {
     public partial class AutoTest
     {
-        // 10,000 calls, three repeats, the LOWEST kept: the heap figure moves in whole blocks and other threads only ever add to it, so
-        // 1,000 calls left a few blocks of noise (ShippedLayoutPrompt.Draw read 8.2 then 32.8 bytes a call on two runs).
+        // 10,000 calls, three repeats, the HIGHEST kept. The heap figure can miss a real allocation (after a collection the game's Boehm
+        // collector hands out freed small objects without growing the heap: GUI.Button with a string, which allocates through
+        // GUIContent.Temp on every call, read 0.0 on run 20261214-050852), and it can only be raised by noise in whole blocks. A method
+        // that reads over 1 byte a call on any repeat is looked at; the collections against the baseline decide.
         const int AllocCalls = 10000;
         const int AllocRepeats = 3;
 
@@ -51,7 +53,7 @@ namespace VOSAutoTest
                 if (GC.CollectionCount(0) != gc) continue;   // a collection fell in: not counted
                 kept++;
                 double v = (double)(b - a) / AllocCalls;
-                if (double.IsNaN(best) || v < best) best = v;
+                if (double.IsNaN(best) || v > best) best = v;
             }
             return best;
         }
@@ -159,7 +161,7 @@ namespace VOSAutoTest
                 : string.Format(IC, "{0} {1:0.0}{2}", kv.Key, kv.Value, guarded.Contains(kv.Key) ? " (may be guarded: low)" : "");
             var allocating = rows.Where(kv => double.IsNaN(kv.Value) || kv.Value >= 1.0).OrderByDescending(kv => double.IsNaN(kv.Value) ? 1e9 : kv.Value).ToList();
             var clean = rows.Where(kv => !double.IsNaN(kv.Value) && kv.Value < 1.0).Select(kv => kv.Key).ToList();
-            Result("INFO", $"AL bytes a call, the inventory shut ({AllocCalls} calls each, the lowest of {AllocRepeats} repeats, the second round)",
+            Result("INFO", $"AL bytes a call, the inventory shut ({AllocCalls} calls each, the highest of {AllocRepeats} repeats, the second round)",
                 allocating.Count == 0 ? "every entry point under 1 byte a call" : string.Join("; ", allocating.Select(Line)));
             Result("INFO", "AL the pieces a widget is made of, bytes a call (not part of AL1)",
                 string.Join("; ", allocSubResult.OrderByDescending(kv => double.IsNaN(kv.Value) ? 1e9 : kv.Value).Select(kv => double.IsNaN(kv.Value) ? kv.Key + " not measured" : string.Format(IC, "{0} {1:0.0}", kv.Key, kv.Value))));
