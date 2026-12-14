@@ -1,6 +1,6 @@
-# Changelog — VikingOS
+# Changelog
 
-## [0.13.1] — unreleased
+## [0.13.1] - Your server on the Start button (2026-12-14)
 
 ### ✨ Added
 - **Start joins your server.** If Azumatt FastLink's server file (*BepInEx/config/Azumatt.FastLink_servers.yml*) holds one server, the main menu's Start button reads **Join** and the server's name, and joins it. The file's password is sent only to that server, and a `character` named in the file starts at once. VikingOS does this itself, so FastLink does not have to be installed, and the file is read as it is. A new **Other Worlds** button under it does what Valheim's Start Game does.
@@ -13,7 +13,7 @@
 ### ⚠️ Versions
 - A 0.13.0 client cannot join a 0.13.1 server. Update the server and its players together.
 
-## [0.13.0] — unreleased
+## [0.13.0] - 2026-12-14
 
 ### ✨ Added
 - **Shout without a map pin.** A new *Hide Pin* button beside *Shout* on the chat bar (or **Hide My Position When Shouting** in the config). While it is on, your shouts still reach everyone's chat, but no Shout pin appears on their map and no floating text marks where you stand. That holds for players without VikingOS too, because the hiding happens in the shout you send. It hides what a shout gives away. If you share your position on the map, that still shows you.
@@ -38,7 +38,7 @@
 ### ⚠️ Versions
 - A 0.12.0 client cannot join a 0.13.0 server. Update the server and its players together.
 
-## [0.12.0] — 2026-12-11
+## [0.12.0] - 2026-12-11
 
 ### ✨ Added
 - **Preview, a fifth arrangement for the Hall of Arms, and the new default.** The Compact panel on your bag's edge, with your live figure in a plain frame beside the slots. Drag the figure to turn it; drop gear on it to wear it. The frame is as wide as the space before the crafting panel allows, and where there is none the panel is Compact.
@@ -56,7 +56,7 @@
 ### ⚠️ Versions
 - A 0.11.4 client cannot join a 0.12.0 server. Update the server and its players together.
 
-## [0.11.4] — 2026-12-07
+## [0.11.4] - 2026-12-07
 
 ### ✨ Added
 - **Compact, a fourth arrangement for the Hall of Arms, and the default for a new profile.** No figure, no doorway: every slot is a cell the size of your bag's own, four to a column, on an oak panel that sits flush against the bag inside the bag's own gold frame, with the armour and weight roundels on it. More slots add a column, so every slot always has its cell. The rune stones sit in a small row beneath, and Stats, Wardrobe and Loadouts open beside it. A profile that already has an **Arrangement** keeps it: set it to *Compact* to switch. *UO Body*, *Strip* and *Grid* are unchanged.
@@ -95,20 +95,20 @@
 
 > ⚠️ **Versions must match.** A server on `0.11.3` will not accept a client on `0.11.4`. Update the server and its players together.
 
-## [0.11.3] — 2026-11-18
+## [0.11.3] - 2026-11-18
 
 ### 🐛 Fixed
 - **Moved elements no longer jump the first time you open your inventory.** Opening the inventory builds the Hall of Arms, which makes the layout engine look for elements again; the elements it already knew were then measured where VikingOS had moved them, and their offset was added a second time. Every element moved with **F10** jumped by its own offset (the health panel moved 100 right went 200 right, a Runic spell bar moved 300 left went 600 left). They now keep their place: within a session an element is measured once, and only an element the game rebuilt is measured again.
 
 > ⚠️ **Versions must match.** A server on `0.11.1` or `0.11.2` will not accept a client on `0.11.3`. Update the server and its players together.
 
-## [0.11.2] — 2026-11-12
+## [0.11.2] - 2026-11-12
 
 ### 🔧 Changed
 - Store page only: one README for every store, with no store-specific links; the website link now goes to https://ravenirongames.com/.
 - No change to the mod: `VikingOS.dll` is the same file as in 0.11.1, so 0.11.1 and 0.11.2 play together.
 
-## [0.11.1] — 2026-11-01
+## [0.11.1] - 2026-11-01
 
 ### 🔧 Changed
 - Rebuilt and checked against Valheim 1.0.21 (network version 41). Nothing VikingOS hooks changed in a way that needs a code fix.
@@ -132,20 +132,20 @@
 
 > ⚠️ **Versions must match.** A server on `0.10.0` will not accept a client on `0.11.0`. Update the server and its players together.
 
-## [0.10.0-rc.4] — Release candidate
+## [0.10.0-rc.4] - Release candidate
 
 ### 🩹 Fixes
 - **The paperdoll holds still, is static, and stays in the Left Panel.** With the UO art on, the character paperdoll frame now uses a static, deterministic layout anchored within the extended Left Panel (`AzuEPI_PlayerBkg`), safely to the left of `m_crafting`. It never covers or overlaps the crafting panel, resizes, swings, or gets bullied by AzuEPI when recipe buttons load or tabs switch.
 - **Dedicated space for Quiver and Backpack.** Extra equipment slots (Backpack, Quiver, rings, etc.) now sit neatly in a dedicated column immediately to the right of the paperdoll frame (between the frame and the crafting panel) rather than overlapping the armor wells, while bottom quickslots (`Finger`, `Alt + Z`, `Alt + X`, `Alt + C`) remain untouched in their bottom row.
 
-## [0.10.0-rc.3] — Release candidate
+## [0.10.0-rc.3] - Release candidate
 
 ### ✨ Added
 - **Minimap zoom buttons and wheel scroll:** Added `+` and `-` zoom buttons on the small minimap ring, as well as mouse-wheel zoom support when hovering over the small minimap.
 - **Minimap direct dragging:** The small minimap can now be dragged directly across the screen whenever the cursor is free (e.g. inventory or chat open) without needing to open the F10 layout editor.
 - **Moongates on map and minimap:** Discovered moongates now appear as portal pins on both the full map (M) and the small minimap.
 
-## [0.10.0-rc.2] — Release candidate
+## [0.10.0-rc.2] - Release candidate
 
 ### 🩹 Fixes
 - **The paperdoll holds still.** With the UO art on, the character paperdoll had a two-size cycle on the crafting tab — about every half-second it would jump between a small box low down and a larger one in the middle, swinging between them. It settles to a single size now and stays there.
@@ -153,7 +153,7 @@
 ### 🔧 Changed
 - **Art update:** VikingOS's own windows (chat, item sharing, trade, the emoji and GIF panels, the quest windows) wear the same frame as the inventory panels when the UO art is on. Only active in a world running VALtimaOnline; everywhere else they keep the gold frame.
 
-## [0.10.0-rc.1] — Release candidate
+## [0.10.0-rc.1] - Release candidate
 
 ### ✨ Added
 - **Every Discord emoji name works.** 42 of the standard shortcodes were in the library with their pictures embedded but could not be typed: `:+1:` (the plus), the one-letter ones — `:x:`, `:o:`, `:a:`, `:b:`, `:m:`, `:v:` — and thirty-odd long ones such as `:hand_with_index_finger_and_thumb_crossed:` and `:family_woman_woman_girl_girl:`, which ran past the 24-character limit on a name. A name can now be up to 48 characters and may contain `+`. A single letter counts only once you close it yourself, so `:x` and `:o` typed as faces stay faces, and ordinary text such as `12:30:45` is left exactly as typed.
@@ -162,24 +162,24 @@
 ### 🔧 Changed
 - **GIF search works with no setup.** This build carries a shared KLIPY key, so `/gif` and the **GIF** button search straight away. The key has one hourly allowance for everybody who uses it (KLIPY's testing tier is 100 requests an hour); if the panel says it is used up, or you want searches that are only yours, put your own free key in **GIF Search API Key** (README: *Turn On GIF Search*). Seeing a GIF never needed a key.
 
-## [0.10.0] — Public beta
+## [0.10.0] - Public beta
 
 ### ✨ Added
 - **GIF search, like Discord's.** Type `/gif cat dance` (or press the new **GIF** button) and a panel of results opens above the chat; click one — or press Enter to send the first — and it goes to everyone in range as a link in the chat log, **and pops up big and animated above the chat window for a few seconds**, so it is seen without hovering anything. Results come from KLIPY (the free service that replaced Google's Tenor) through its adult-content filter, **on its strictest setting by default**. Your game talks to KLIPY directly; the server only relays a short address, and nothing is written to disk. Searching and sending needs a free KLIPY API key (the panel explains how); seeing a GIF does not. **GIF Search API Key**, **Show Shared GIFs** and **Auto-Show Shared GIFs**, under Chat, are yours; servers get **Allow Shared GIFs** and **GIF Content Filter**. `vikingos_gifcheck` tests the whole path.
 - **Hover an emote to see it big.** Point at any emote or GIF in the chat log and a large copy pops up beside the cursor, animated at the GIF's own speed and frame count. It is decoded fresh from the emote's own file rather than stretched from the small shared cell the chat draws it from — that cell is why **Emote Size** stops at 4 and softens before then — so it shows the detail the original actually has. Move off and it goes. **Zoom Emotes On Hover**, under Chat, turns it off.
 - **Art update:** the inventory panels, containers, the paperdoll and the small minimap can draw from art supplied by the VALtimaOnline mod, including a radar picture inside a full-ring minimap frame. `UO Art Skin Mode`, under Theme, Auto by default — only active in a world running VALtimaOnline.
 
-## [0.9.10] — Public beta
+## [0.9.10] - Public beta
 
 ### 🔧 Changed
 - **Rebuilt for Valheim 1.0.16.** Rebuilt against the 1.0.16 game assemblies (client build 25527674 / server build 25527701, network version 40) with no source change: every Harmony target and every game member VikingOS reaches into was checked against the 1.0.16 decompile and nothing moved. Verified by a static reference check against both the client and dedicated-server assemblies and by loading on a real 1.0.16 Linux dedicated server. **Behaviour is unchanged.**
 
-## [0.9.9] — Public beta
+## [0.9.9] - Public beta
 
 ### 🔧 Changed
 - **Built for Valheim 1.0.7.** Rebuilt against the 1.0.7 game assemblies (client build 25185596 / server build 25185644, network version 39) and BepInExPack Valheim **5.4.2350**, which the package now lists as its dependency in place of 5.4.2333. Every Harmony target and every game member VikingOS reaches into was checked against the 1.0.7 decompile: all 44 targets still resolve, unambiguously, and nothing VikingOS uses moved. The one shape change the rebuild absorbed without a source edit: the console-command constructor gained a `hideBehindDevCommands` flag in the middle of its optional-parameter list, and because VikingOS passes its flags by name the seven `vikingos_*` commands bind to the new shape as they are. **Behaviour is unchanged.** Verified by loading on a real 1.0.7 Linux dedicated server: every patch group reports healthy and the three case-preservation transpilers still find exactly the two case-forcing calls they remove, so mixed-case chat keeps working.
 
-## [0.9.8] — Public beta
+## [0.9.8] - Public beta
 
 ### ✨ Added
 - **Type an emoji's name and it just works.** Typing `:smile` showed the smile in the suggestion strip, but unless you clicked it the message went out as the letters — the renderer only draws a shortcode with *both* colons, and nobody remembers the second one. Now a name typed in full closes itself: the moment you press space after it, and again when the line is sent, so `:smile` and `:wink` become the pictures without a click. Only exact names are completed — a half-typed name is left for the strip to offer, rather than guessed at. **Complete Typed Emoji**, under Chat, turns it off if you would rather `3:100` stayed text.
@@ -187,7 +187,7 @@
 ### 🔧 Changed
 - **The clock and the weight meter lost their boxes too.** 0.9.7 took the panel off the compass; this finishes the job, so the three VikingOS widgets read as one set — text with a drop shadow lying straight on the screen, the weight bar's recessed well the only chrome left, and nothing framed around any of them. Dragging, resizing, snapping and the corner grip all work exactly as before, and the faint outline still appears whenever the cursor is free to grab a widget. The weight readout keeps its red overload blink, now over a shadow rather than a panel.
 
-## [0.9.7] — Public beta
+## [0.9.7] - Public beta
 
 ### 🩹 Fixes
 - **Chat history stays inside the chat box.** Valheim lets the chat log overflow its own window — the box only ever shows the newest few lines and the other twenty draw straight up over the game above it, which at a raised Chat Text Size or Emote Size becomes a wall of text covering half the screen and running over VikingOS's own button bar and gold frame. The log is now clipped to the box: what doesn't fit isn't drawn, the game's own chat scrolling still pages older lines back into view, and making the box taller shows more at once. **Chat Log Stays In The Box**, under Chat, turns the vanilla overflow back on.
@@ -196,7 +196,7 @@
 ### 🔧 Changed
 - **The compass lost its box.** The tape already sits in a recessed well of its own, and the panel drawn around *that* was a frame around a frame — chunkier than it needed to be. Now the tape is all there is: the bearing readout and the pin caption carry a drop shadow instead of a background, and the widget still snaps, drags and resizes exactly as before (a faint outline shows its bounds whenever the cursor is free to grab it).
 
-## [0.9.6] — Public beta
+## [0.9.6] - Public beta
 
 ### 🩹 Fixes
 - **You can see what you're typing again.** The chat input line is a fixed-height box sized for the game's own 18-point text, and it clips whatever doesn't fit — so raising Chat Text Size far enough made everything you typed invisible while you typed it. The input now grows with the text size, and the chat log is held above it so oversized emote lines can't bury the line being written either.
@@ -212,7 +212,7 @@
 - **Buff names read downward.** Valheim writes each status effect's name vertically beside its icon reading *bottom to top*; they now read top to bottom, the way a book spine does — modded buffs included. **Buff Names Read Downward**, under HUD Widgets, turns it back off.
 - **Six viking emotes built in**, so animated chat works out of the box with no server emotes installed: `:skol:` (clinking tankards), `:chop:` (axe on log), `:vikingdance:`, `:longboat:`, `:dwarfrage:` and `:huzzah:` (a helmet tossed and caught). Type the shortcode in chat or find them in the ☺ picker; server emotes of the same name still win.
 
-## [0.9.4] — Public beta
+## [0.9.4] - Public beta
 
 ### 🩹 Fixes
 - **⚠️ Clicking VikingOS's own buttons no longer swings your axe.** Most obvious on the emoji grid, because that is the one you click over and over — but every control in the chat strip and the whole trade window had it. Freeing the mouse cursor for a window is not the same as telling the game to stop reading the mouse, and only the first half was ever being done here. Worse, the click itself is what caused it: Valheim drops the chat box's keyboard focus the instant you press any mouse button, so pressing one of our buttons removed the very thing that had been quietly covering for us. VikingOS now stands the game's input down while the pointer is on anything it drew, and does it *before* the press rather than in response to it.
@@ -230,7 +230,7 @@
 - **Widgets stay in line as they grow.** Each one is now hung from a declared point on its own box — the clock and compass from their centres, the weight meter from its right edge — so changing the text size, or turning compass pins on, no longer drifts them out of alignment with each other. An existing arrangement is carried across untouched.
 - **A `Default` button on the preset row** puts the shipped arrangement back. **Save a preset named `Default` and it becomes the shipped arrangement** — arrange your screen once, save it under that name, and that is what a fresh profile starts with.
 
-## [0.9.2] — Public beta
+## [0.9.2] - Public beta
 
 ### 🩹 Fixes
 - **⚠️ Arranging your UI no longer swings your axe.** Every drag in edit mode is a held mouse button and every nudge is an arrow key, and the game was reading all of it — so laying out the HUD attacked whatever was in front of you, walked you away from the screen you were arranging and turned the camera under the cursor. Edit mode now takes the input for as long as it is open. **Tab and M still work while it is up**, so you can open the inventory or the map and arrange those too.
@@ -244,7 +244,7 @@
 - **A ▣ Whole panel button** beside the selection in the layout menu, which promotes whatever you found through the search box to the panel it belongs to — the same answer the world gives, for the times you found something by name rather than by pointing.
 - **Snapping works everywhere now**, not only when moving an element: dragging a corner grip to resize snaps the edge you are dragging, and the clock, weight meter and compass snap as you drag them. **Those three are snap targets in their own right**, so a vanilla panel can be lined up with your compass and vice versa. **Snap Distance** is a new setting for how close is close enough.
 
-## [0.9.1] — Start of public beta
+## [0.9.1] - Start of public beta
 
 ### ✨ Added
 - **The compass shows your map pins.** Every pin the map knows about now slides along the top of the compass tape as you turn — your own markers, your death, your bed and the boss stones — and **so does every pin any other mod leaves behind**, portals, shops, quest targets and resource nodes alike. There is no list of supported mods and there never needs to be one: the compass reads *the same pin list the minimap reads*, so if it is on your map it is on your compass, including pins from a mod released tomorrow.
@@ -259,7 +259,7 @@
 ### ⚠️ Compatibility
 - **HUDCompass (Neobotics) is now a hard incompatibility — do not run both.** Both mods draw a heading strip with your map pins on it across the top of the screen, so the pair gives you two compasses fighting over the same band. Pick one. If you would rather keep HUDCompass, switch the VikingOS compass off in the configuration and the rest of VikingOS is unaffected.
 
-## [0.9.0] — Closed Beta
+## [0.9.0] - Closed Beta
 
 ### ✨ Added
 - **Three more frames to choose from, beside the original gilt.** **Runic** is a broad chiselled band with square shoulders, a cut bind-rune at every corner and drilled pits marching along the edges. **Serpent** braids two strands down each rail and resolves them into a beast head biting each corner. **Ironbound** is a heavy riveted strap with a bracket at the corners and a shield boss at the crest. All four take their metal from your own colour, so a silver serpent or a blackened iron rune band is one more setting. Swap them from the **Frame** row in the layout menu (F10) and watch the window you are standing in change as you click. Every style is drawn at the same size, so switching never moves a control.
@@ -274,13 +274,13 @@
 - **Your own messages were written to the chat transcript twice.** Only yours, and only with someone else on the server — the game sends a shout to each player separately, so with two people your own line arrived by two different routes and the log counted both. It would have been three times with three players. Everyone else's lines were always correct.
 - **Keys pressed while the emoji grid was open reached the game.** Browsing emoji could walk you, mount your horse or crouch you, and the chat window "stuck" until you closed the picker by hand. The grid now holds the keyboard for exactly as long as it is on screen, and **Escape** closes it.
 
-## [0.8.3] — Closed Beta
+## [0.8.3] - Closed Beta
 
 ### 🩹 Fixes
 - **Dragging an item into a trade dropped it on the ground instead.** The trade window's "YOU OFFER" column was measuring where it sat *inside its own window* rather than where it sat *on the screen*, so releasing an item over it matched nothing and the game fell back to throwing the item at your feet. Items were never lost — they landed on the ground and could be picked back up — but no trade could be set up. The offer column now claims the release wherever the window has been moved to.
 - A side effect of the same fault: while a trade window was open, dropping an item in the **empty top-left corner of the screen** would silently add it to your offer. That phantom zone is gone.
 
-## [0.8.2] — Closed Beta
+## [0.8.2] - Closed Beta
 
 ### 🩹 Fixes
 - **Panels could keep their black-and-gold trim after the theme was switched off.** Turning the look off restored every panel VikingOS remembered changing — but another mod can *copy* a panel background after it has been re-skinned, and a copy is a different thing wearing the same coat. Those were walked straight past. Switching the theme off now sweeps for anything still drawing a VikingOS panel and puts it back, recognising it by what is drawn rather than by what was remembered. Panels also get their original draw mode back, not just their original texture.
@@ -288,7 +288,7 @@
 - **Chat buttons are no longer cut off.** The button row divides the width it actually has, and claims enough width for all five buttons even when the chat box is narrower than that — instead of drawing the last one or two past the edge of the window.
 - The player list is **bigger, and wide enough for a name**. It used to inherit the button column's width, so anything longer than about twelve characters was clipped in the one list whose whole job is showing names. It also says how many people it found.
 
-## [0.8.1] — Closed Beta
+## [0.8.1] - Closed Beta
 
 ### ✨ Added
 - **The chat buttons can sit in a row** across the top or bottom of the chat box instead of in a column beside it — which hands the column's width back to the chat log. The row is the new default.
@@ -301,7 +301,7 @@
 - **A traded item that you were wearing is now taken off first.** Trading away an equipped weapon or armour left you still holding something you no longer owned until you logged out.
 - **Trade payloads could not be read back without being sent.** Harmless in a real trade — the network layer papered over it — but it made the feature impossible to test, and anything that reads a payload without sending it got nothing.
 
-## [0.8.0] — Closed Beta
+## [0.8.0] - Closed Beta
 
 ### 🪓 Layout presets
 - **Save a whole screen and load it back by name.** The layout menu (F10) has a preset row: type a name, **Save**, and everything about your arrangement is written to `config/VikingOS/presets/`. Use the ◀ ▶ arrows to walk what you have saved, and **Load** to put one on.
@@ -328,14 +328,14 @@
 
 > ⚠️ **Versions must match.** A server on `0.8.0` will not accept a client on `0.7.1`. Update the server and its players together.
 
-## [0.7.1] — Closed Beta
+## [0.7.1] - Closed Beta
 
 ### 🪓 The layout engine
 - **The Share Item box can be moved.** It was the one thing on screen you could not place: it docked itself beside your character panel and stayed there. Drag it by its title row and it stays where you put it, remembered as a fraction of the screen like the clock and the weight meter, so it holds through a resolution change. Leave it alone and it docks itself exactly as before.
 
 > ⚠️ **Versions must match.** A server on `0.7.1` will not accept a client on `0.7.0`. Update the server and its players together.
 
-## [0.7.0] — Closed Beta
+## [0.7.0] - Closed Beta
 
 Everything from `0.0.1` through `0.7.0` was built privately. This is the first release handed to anyone outside, so rather than list seven months of internal churn, here is what actually arrived.
 

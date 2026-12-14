@@ -4,7 +4,7 @@
 # 🛡️ VikingOS
 
 ![ᚢ VIKINGOS · REBUILD VALHEIM'S INTERFACE](https://img.shields.io/badge/VIKINGOS-REBUILD_VALHEIM%27S_INTERFACE-c9a227?style=for-the-badge&labelColor=1b1b1b&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0xIC0xIDEyIDE2Ij48cGF0aCBkPSJNMiAxM1YxTDggNVYxMyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZTFjYjg4IiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BPC9zdmc%2B)
-![VERSION · 0.13.0](https://img.shields.io/badge/VERSION-0.13.0-8b1e1e?style=for-the-badge&labelColor=1b1b1b)
+![VERSION · 0.13.1](https://img.shields.io/badge/VERSION-0.13.1-8b1e1e?style=for-the-badge&labelColor=1b1b1b)
 ![CLIENT-SIDE · SERVER OPTIONAL](https://img.shields.io/badge/CLIENT--SIDE-SERVER_OPTIONAL-1f4e79?style=for-the-badge&labelColor=1b1b1b)
 
 | ⌨️ **F10** | 😀 **1,913** | 🎒 **5** | 🧭 **Pins** |
@@ -19,49 +19,25 @@ Health, stamina, the hotbar, the minimap, the crafting list — and the hundred 
 
 Then it keeps going: **your gear in slots of its own**, beside your bag or round a living portrait of your Viking, **a chat that behaves like a modern one**, **trades that cannot vanish halfway**, and a **compass, clock and weight meter** across the top of the screen. All of it drawn in code — no textures, and the metal is a colour picker.
 
-![The VikingOS inventory in game: gear slots and a live figure of the Viking beside the bag](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.13.0/screenshots/01-hero-preview.jpg)
+![The VikingOS inventory in game: gear slots and a live figure of the Viking beside the bag](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.13.1/screenshots/01-hero-preview.jpg)
 
 *The default look: your bag, your gear in slots of its own, and your Viking beside them.*
 
 ---
 
-![ᛞ NEW IN 0.13.0 · SHOUT UNSEEN · YOUR SERVER'S MENU](https://img.shields.io/badge/NEW_IN_0.13.0-SHOUT_UNSEEN_%C2%B7_YOUR_SERVER%27S_MENU-8b1e1e?style=for-the-badge&labelColor=1b1b1b&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0xIC0xIDEyIDE2Ij48cGF0aCBkPSJNMSAyVjEyTDkgMlYxMkwxIDIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2JmODM4MyIgc3Ryb2tlLXdpZHRoPSIyLjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg%3D%3D)
+![ᛞ NEW IN 0.13.1 · ONE BUTTON TO YOUR SERVER](https://img.shields.io/badge/NEW_IN_0.13.1-ONE_BUTTON_TO_YOUR_SERVER-8b1e1e?style=for-the-badge&labelColor=1b1b1b&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0xIC0xIDEyIDE2Ij48cGF0aCBkPSJNMSAyVjEyTDkgMlYxMkwxIDIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2JmODM4MyIgc3Ryb2tlLXdpZHRoPSIyLjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg%3D%3D)
 
-**Shout without giving away where you stand, colour the chat your way, take from the chests around you without opening them, and give your server start screens of its own.**
+**Your server is one button from the main menu, and a start screen that crashes no longer takes the menu with it.**
 
-📣 **Shout without a map pin.** A *Hide Pin* button beside *Shout* on the chat bar (`Hide My Position When Shouting`). Your shouts still reach everyone's chat, but no Shout pin lands on their map and no floating text marks where you stand, for players without VikingOS too. It hides what a shout gives away: a player who shares their position on the map is still shown by that. The server decides with `Allow Hidden Shouts` (on unless its owner turns it off); off, the button greys out and the server puts the real position back on every shout.
+🚪 **Start joins your server.** If your modpack, or you, put one server in Azumatt FastLink's server file (*BepInEx/config/Azumatt.FastLink_servers.yml*), the main menu's button reads *Join* and the server's name. It takes you to your characters and joins, sending the file's password to that server only; a `character` named in the file starts at once. An *Other Worlds* button under it is Valheim's own Start Game. FastLink itself does not need to be installed: VikingOS reads the file as it is. With no file, several servers in it, or only FastLink's example servers, your menu is untouched. Off with `Start Joins Your Server`.
 
-![The chat window's button bar: Shout, Hide Pin, Emoji, GIF and Whisper](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.13.0/screenshots/02-hide-pin.jpg)
+![The main menu with a button reading Join and the server's name, and Other Worlds under it](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.13.1/screenshots/02-start-join.jpg)
 
-*The Hide Pin button beside Shout on the chat bar.*
+*Your server on the Start button (here a test server, VOS Rig), with Other Worlds under it.*
 
-🎨 **Your own chat colours.** One per channel: `Say Colour`, `Shout Colour`, `Whisper Colour`, and `Guild Colour` and `Group Colour` with **Guilds** and **Groups** installed. They show on your screen only, in the chat log and above a speaker's head. Each starts unset, which keeps today's colours.
+🩹 **FastLink's start-screen error no longer breaks the menu.** FastLink 1.5.3 stops on a blank `password:` line and used to leave the start screen half built: an error every frame and a crawling menu. VikingOS now stops that error there.
 
-![The chat log with Say, Shout and Whisper lines each in its own colour, and guild and group lines](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.13.0/screenshots/03-chat-colours.jpg)
-
-*Each channel in a colour of your own.*
-
-🧰 **The nearby-chests bag.** A *Nearby chests* button under your bag opens one searchable bag of every stack in the chests around you, grouped by kind, with the total of each. Click a stack to take it, drop one from your bag to put it back. The server decides which chests you may use: within its `Range` (20 m unless changed, 40 at most), by Valheim's own privacy and ward rules, and never a chest someone else has open. Off with `Nearby Chests` on the server.
-
-![The Nearby Chests window beside the bag: a search box, stacks grouped by kind with their totals, and a Close button](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.13.0/screenshots/04-nearby-chests.jpg)
-
-*Every stack in the chests around you, in one window beside your bag.*
-
-🏰 **Menu packs: your server's own start screens.** A server can give the main menu its own title, background, music and loading pictures, and stand a 3D scene of its own behind the menu and the character select: Valheim's pieces from a list (saved in game with `vikingos_menuscene save`, or a PlanBuild blueprint) and an asset bundle for models of its own. A pack is files only; no pack code ever runs. An example ships in *plugins/MenuPack-Example*, switched off until you rename its file (its README says how). Off with `Use Menu Pack`.
-
-![The main menu with the example menu pack: its own title, and a campsite scene behind the buttons](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.13.0/screenshots/05-menu-pack.jpg)
-
-*The example pack: the server's own title and a 3D scene behind the menu.*
-
-🎬 **A start-up card.** "A Thorium Wubarrk Production" for two seconds before Valheim's own logos, as an example of the splash cards a pack can add. A click skips it; `Studio Card On Start` turns it off.
-
-![A start-up card reading A Thorium Wubarrk Production](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.13.0/screenshots/06-studio-card.jpg)
-
-*The start-up card, shown before Valheim's own logos.*
-
-🔹 **A small patcher comes with it.** The start-up card and a pack's splash cards need *patchers/VikingOS.Splash.dll*, which VikingOS's package now carries; it changes nothing else in the game.
-
-🔹 **Versions must match.** A server on 0.12 and a player on 0.13.0 cannot play together, either way round. Update the server and its players together.
+🔹 **Versions must match.** A server on 0.13.0 and a player on 0.13.1 cannot play together, either way round. Update the server and its players together.
 
 ---
 
@@ -106,7 +82,7 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 
 **The menu is a window like any other.** Drag it by any empty part; its roll-up button (edit mode stays on) is on its bottom row.
 
-![The VikingOS edit menu open on the right of the game screen with its preset row and element list](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.13.0/screenshots/07-f10-menu.jpg)
+![The VikingOS edit menu open on the right of the game screen with its preset row and element list](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.13.1/screenshots/03-f10-menu.jpg)
 
 *The F10 menu, a window like any other: drag it by any empty part.*
 
@@ -135,7 +111,7 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 | **Press P** | opens the Hall of Arms on its own (`Hall of Arms Key`); a Close button or **Esc** shuts it, and so does opening the map |
 | **Alt+Z · Alt+X · Alt+C** | uses the three pouch slots — a mead, food, a torch |
 
-![The Hall of Arms opened on its own in a window over the game, with its slots, runes and figure](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.13.0/screenshots/08-hall-window.jpg)
+![The Hall of Arms opened on its own in a window over the game, with its slots, runes and figure](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.13.1/screenshots/04-hall-window.jpg)
 
 *Press P and the Hall of Arms opens on its own, with a Close button.*
 
@@ -149,6 +125,12 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 | **Five arrangements** | *Preview*, *Compact*, *UO Body*, *Strip*, *Grid* (`Arrangement`) — every slot movable in F10 |
 
 🏹 **Arrows and bolts** in slots of their own, with a quiver bar on the HUD · 🦴 **Wishbone and Wisplight** worn beside your belt, not instead of it · 💍 **Jewelcrafting, Backpacks, BowsBeforeHoes** get Neck, Finger, Backpack and Quiver slots · 🪽 **Wings of the Valkyrie** get a Wings slot · 👘 **Wardrobe** — wear one item, show another, everyone sees it · 🎒 **Loadouts** — 5 gear sets, one click each · ↪ **Coming from AzuEPI?** Your gear moves over by itself.
+
+🧰 **The nearby-chests bag.** A *Nearby chests* button under your bag opens one searchable bag of every stack in the chests around you, grouped by kind, with the total of each. Click a stack to take it, drop one from your bag to put it back. The server decides which chests you may use: within its `Range` (20 m unless changed, 40 at most), by Valheim's own privacy and ward rules, and never a chest someone else has open. Off with `Nearby Chests` on the server.
+
+![The Nearby Chests window beside the bag: a search box, stacks grouped by kind with their totals, and a Close button](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.13.1/screenshots/05-nearby-chests.jpg)
+
+*Every stack in the chests around you, in one window beside your bag.*
 
 <details>
 <summary>📖 <b>Read the saga</b> — the arrangements, arrow slots, Wardrobe, Loadouts, other mods, and moving from AzuEPI</summary>
@@ -188,9 +170,21 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 | 🪟 **A real window** | drag its gold frame, resize its corner, scale it with the wheel |
 | 📜 **A daily log** | everything said, in a plain text file |
 
-![The chat window with its button bar and the emoji picker open above it](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.13.0/screenshots/09-chat-pickers.jpg)
+![The chat window with its button bar and the emoji picker open above it](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.13.1/screenshots/06-chat-pickers.jpg)
 
 *The chat window with its emoji picker open: a picker and autocomplete, in one frame.*
+
+📣 **Shout without a map pin.** A *Hide Pin* button beside *Shout* on the chat bar (`Hide My Position When Shouting`). Your shouts still reach everyone's chat, but no Shout pin lands on their map and no floating text marks where you stand, for players without VikingOS too. It hides what a shout gives away: a player who shares their position on the map is still shown by that. The server decides with `Allow Hidden Shouts` (on unless its owner turns it off); off, the button greys out and the server puts the real position back on every shout.
+
+![The chat window's button bar: Shout, Hide Pin, Emoji, GIF and Whisper](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.13.1/screenshots/07-hide-pin.jpg)
+
+*The Hide Pin button beside Shout on the chat bar.*
+
+🎨 **Your own chat colours.** One per channel: `Say Colour`, `Shout Colour`, `Whisper Colour`, and `Guild Colour` and `Group Colour` with **Guilds** and **Groups** installed. They show on your screen only, in the chat log and above a speaker's head. Each starts unset, which keeps today's colours.
+
+![The chat log with Say, Shout and Whisper lines each in its own colour, and guild and group lines](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.13.1/screenshots/08-chat-colours.jpg)
+
+*Each channel in a colour of your own.*
 
 <details>
 <summary>📖 <b>Read the saga</b> — emoji, GIFs, server emotes and the window</summary>
@@ -220,7 +214,7 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 | 🎒 **Share an item** | drop it on the **Share Item** box — the party hovers its name for the full stat card, in their own language |
 | ⇄ **Trade** | the **Trade** button or `/trade` — two columns, both confirm, any change tears up both confirmations |
 
-![The trade window with two empty offer columns and a Confirm button and a Cancel button](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.13.0/screenshots/10-trade-window.jpg)
+![The trade window with two empty offer columns and a Confirm button and a Cancel button](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.13.1/screenshots/09-trade-window.jpg)
 
 *The trade window: you offer on one side, your partner on the other, and both confirm.*
 
@@ -280,6 +274,26 @@ The pouch and the quiver are Hall of Arms bars, and they drag straight with the 
 | 🪟 **Windows that agree** | the trade window, the F10 menu, the Hall of Arms on **P** and the chat with its pickers all work alike: drag by any empty part, they remember where you put them and stay on screen, the middle scrolls on a short screen (the wheel no longer zooms the camera while one is open), and a Close button or **Esc** closes one window per press |
 
 **Fatty** and **TortalPortal** share VikingOS's frame — give them the same metal colour and they read as one family.
+
+---
+
+![ᚦ VII · YOUR SERVER'S MENU](https://img.shields.io/badge/VII-YOUR_SERVER%27S_MENU-c9a227?style=for-the-badge&labelColor=1b1b1b&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0xIC0xIDEyIDE2Ij48cGF0aCBkPSJNMyAxVjEzTTMgNEw4IDdMMyAxMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZTFjYjg4IiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BPC9zdmc%2B)
+
+**Give your server start screens of its own.**
+
+🏰 **Menu packs: your server's own start screens.** A server can give the main menu its own title, background, music and loading pictures, and stand a 3D scene of its own behind the menu and the character select: Valheim's pieces from a list (saved in game with `vikingos_menuscene save`, or a PlanBuild blueprint) and an asset bundle for models of its own. A pack is files only; no pack code ever runs. An example ships in *plugins/MenuPack-Example*, switched off until you rename its file (its README says how). Off with `Use Menu Pack`.
+
+![The main menu with the example menu pack: its own title, and a campsite scene behind the buttons](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.13.1/screenshots/10-menu-pack.jpg)
+
+*The example pack: the server's own title and a 3D scene behind the menu.*
+
+🎬 **A start-up card.** "A Thorium Wubarrk Production" for two seconds before Valheim's own logos, as an example of the splash cards a pack can add. A click skips it; `Studio Card On Start` turns it off.
+
+![A start-up card reading A Thorium Wubarrk Production](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.13.1/screenshots/11-studio-card.jpg)
+
+*The start-up card, shown before Valheim's own logos.*
+
+🔹 **A small patcher comes with it.** The start-up card and a pack's splash cards need *patchers/VikingOS.Splash.dll*, which VikingOS's package now carries; it changes nothing else in the game.
 
 ---
 
@@ -487,6 +501,7 @@ Type `vikingos_slots_unpack` in the console (F5) — everything in the Hall of A
 | **Jewelcrafting · Backpacks · BowsBeforeHoes** | Get Hall of Arms slots; each still equips its own items. |
 | **Hygge · MarsarahTweaks** | No conflicts — what they move becomes VikingOS's baseline. |
 | **Fatty · TortalPortal** | Share the frame. |
+| **Azumatt FastLink** | Not needed for Start. With it installed its panel stays, and Start uses its server file. |
 
 ---
 
@@ -535,6 +550,7 @@ All safe to leave alone. **Configuration Manager** (`F1`) in game, or `BepInEx/c
 - **Static emoji — [Twemoji](https://github.com/jdecked/twemoji)**, © 2019 Twitter, Inc and other contributors, maintained by Jason Sofonia and Justine De Caires, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The v15.1.0 set, unchanged.
 - **Animated emoji — [Noto Emoji Animation](https://googlefonts.github.io/noto-emoji-animation/)** by Google, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Resized to about 64 px and re-encoded as small GIFs.
 - **Emoji names** follow GitHub's [gemoji](https://github.com/github/gemoji) (MIT, © 2019 GitHub, Inc.).
+- **The server file** Start reads is [Azumatt FastLink](https://thunderstore.io/c/valheim/p/Azumatt/FastLink/)'s; FastLink is not included.
 - **GIF search by [KLIPY](https://klipy.com)** — GIFs come from KLIPY to your game; none is part of VikingOS or saved by it.
 - **The six Viking animations** (`:skol:`, `:chop:`, `:huzzah:`, `:longboat:`, `:dwarfrage:`, `:vikingdance:`) and **the Hall of Arms art** are original to VikingOS, drawn in code.
 
@@ -556,6 +572,7 @@ All safe to leave alone. **Configuration Manager** (`F1`) in game, or `BepInEx/c
 | ![ᚹ Wunjo](https://img.shields.io/badge/-WUNJO-c9a227?style=for-the-badge&labelColor=1b1b1b&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0xIC0xIDEyIDE2Ij48cGF0aCBkPSJNMyAxM1YxTDggNEwzIDciIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2UxY2I4OCIgc3Ryb2tlLXdpZHRoPSIyLjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg%3D%3D) | joy, fellowship | sharing and trading |
 | ![ᚱ Raidho](https://img.shields.io/badge/-RAIDHO-c9a227?style=for-the-badge&labelColor=1b1b1b&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0xIC0xIDEyIDE2Ij48cGF0aCBkPSJNMyAxM1YxTDggNEwzIDdMOCAxMyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZTFjYjg4IiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BPC9zdmc%2B) | the ride, the road | the HUD: compass, clock, weight, pouch and quiver |
 | ![ᚲ Kenaz](https://img.shields.io/badge/-KENAZ-c9a227?style=for-the-badge&labelColor=1b1b1b&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0xIC0xIDEyIDE2Ij48cGF0aCBkPSJNOCAyTDMgN0w4IDEyIiBmaWxsPSJub25lIiBzdHJva2U9IiNlMWNiODgiIHN0cm9rZS13aWR0aD0iMi40IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4%3D) | the torch, light in the dark | the look: frames and metals |
+| ![ᚦ Thurisaz](https://img.shields.io/badge/-THURISAZ-c9a227?style=for-the-badge&labelColor=1b1b1b&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0xIC0xIDEyIDE2Ij48cGF0aCBkPSJNMyAxVjEzTTMgNEw4IDdMMyAxMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZTFjYjg4IiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BPC9zdmc%2B) | Thor's thorn, thunder |  |
 | ![ᛃ Jera](https://img.shields.io/badge/-JERA-3d3d3d?style=for-the-badge&labelColor=1b1b1b&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0xIC0xIDEyIDE2Ij48cGF0aCBkPSJNNCAyTDEgNUw0IDhNNiA2TDkgOUw2IDEyIiBmaWxsPSJub25lIiBzdHJva2U9IiM5NDk0OTQiIHN0cm9rZS13aWR0aD0iMi40IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4%3D) | the harvest, the year's reckoning | the ledger of defaults |
 | ![ᚠ Fehu](https://img.shields.io/badge/-FEHU-1b1b1b?style=for-the-badge&labelColor=8b1e1e&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0xIC0xIDEyIDE2Ij48cGF0aCBkPSJNMyAxM1YxTTMgNUw4IDFNMyA5TDggNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZThjMzVhIiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BPC9zdmc%2B) | cattle, wealth earned | the toolbox |
 | ![ᚷ Gebo](https://img.shields.io/badge/-GEBO-1f4e79?style=for-the-badge&labelColor=1b1b1b&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0xIC0xIDEyIDE2Ij48cGF0aCBkPSJNMSAxTDkgMTNNOSAxTDEgMTMiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzgzOWRiNSIgc3Ryb2tlLXdpZHRoPSIyLjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg%3D%3D) | the gift, give and take | multiplayer |

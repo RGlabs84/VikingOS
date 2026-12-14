@@ -4,35 +4,15 @@
   "plan": {
     "new_in": [
       {
-        "id": "hidden-shout",
-        "claim": "A *Hide Pin* button beside *Shout* on the chat bar",
+        "id": "start-join",
+        "claim": "the main menu's button reads",
         "visible": true
       },
       {
-        "id": "chat-colours",
-        "claim": "One per channel",
-        "visible": true
-      },
-      {
-        "id": "nearby-chests",
-        "claim": "opens one searchable bag of every stack in the chests around you",
-        "visible": true
-      },
-      {
-        "id": "menu-pack",
-        "claim": "stand a 3D scene of its own behind the menu and the character select",
-        "visible": true
-      },
-      {
-        "id": "studio-card",
-        "claim": "for two seconds before Valheim's own logos",
-        "visible": true
-      },
-      {
-        "id": "patcher",
-        "claim": "A small patcher comes with it",
+        "id": "menu-error",
+        "claim": "FastLink's start-screen error no longer breaks the menu",
         "visible": false,
-        "why": "an install note about a file in the package, nothing on screen to picture"
+        "why": "a crash fix: there is nothing new on screen to picture"
       },
       {
         "id": "versions-match",
@@ -80,22 +60,26 @@
         "names": "none",
         "paths": "none"
       },
-      "claim": "your gear in slots of its own"
+      "claim": "your gear in slots of its own",
+      "still_true_in": [
+        "0.13.1"
+      ],
+      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows"
     },
     {
-      "file": "screenshots/02-hide-pin.jpg",
-      "sha256": "e36c350b806bf7d32cada235ca741381a698a4d5bb592ba106ed12114f914e38",
+      "file": "screenshots/02-start-join.jpg",
+      "sha256": "bba4c30052885745a08dc940e791139f9532e1fa20710edb921be757146d9261",
       "kind": "new-in",
-      "covers": "hidden-shout",
-      "shows": "The chat window's button bar: Shout, the Hide Pin button (off), Emoji, GIF and Whisper, under the bottom of the emoji picker and above the chat's lines",
-      "mod_version": "0.13.0",
+      "covers": "start-join",
+      "shows": "The main menu: Join and a test server's name in place of Start Game, Other Worlds under it, then Cinematics, Settings, Credits and Quit",
+      "mod_version": "0.13.1",
       "game_version": "1.0.32",
       "date": "2026-12-14",
       "resolution": "1920x1080",
       "method": "autotest",
       "rig": "tools/vos-autotest/run-autotest.ps1",
-      "run": "20261214-054403",
-      "dll_sha256": "4ee7e570fdc86d50a548bbdebde08b109d778ddfc9606c13b4ac8d25aa1ad13c",
+      "run": "20261214-125321",
+      "dll_sha256": "f010c72b8175b85fdc3adcf3959437bd6e29c6ceabcf154099d78c370715a4ce",
       "frame": {
         "overlay": "none",
         "names": "none",
@@ -103,87 +87,7 @@
       }
     },
     {
-      "file": "screenshots/03-chat-colours.jpg",
-      "sha256": "abd5b2e9b69694fc0f6a1f8f35b89a27855d402f3a2e3ea346d1db2b7cead676",
-      "kind": "new-in",
-      "covers": "chat-colours",
-      "shows": "The chat log with Say, Shout and Whisper lines each in a colour picked for it, and guild and group lines",
-      "mod_version": "0.13.0",
-      "game_version": "1.0.32",
-      "date": "2026-12-14",
-      "resolution": "1920x1080",
-      "method": "autotest",
-      "rig": "tools/vos-autotest/run-autotest.ps1",
-      "run": "20261214-054403",
-      "dll_sha256": "4ee7e570fdc86d50a548bbdebde08b109d778ddfc9606c13b4ac8d25aa1ad13c",
-      "frame": {
-        "overlay": "none",
-        "names": "none",
-        "paths": "none"
-      }
-    },
-    {
-      "file": "screenshots/04-nearby-chests.jpg",
-      "sha256": "ac32a88a0e51d44ca7cfcc076ac5c4081a14fefe145ecb90368ff72b5f80faec",
-      "kind": "new-in",
-      "covers": "nearby-chests",
-      "shows": "The Nearby Chests window beside the bag: a search box, stacks grouped by kind with their totals, and a Close button",
-      "mod_version": "0.13.0",
-      "game_version": "1.0.32",
-      "date": "2026-12-14",
-      "resolution": "1920x1080",
-      "method": "autotest",
-      "rig": "tools/vos-autotest/run-autotest.ps1",
-      "run": "20261214-054403",
-      "dll_sha256": "4ee7e570fdc86d50a548bbdebde08b109d778ddfc9606c13b4ac8d25aa1ad13c",
-      "frame": {
-        "overlay": "none",
-        "names": "none",
-        "paths": "none"
-      }
-    },
-    {
-      "file": "screenshots/05-menu-pack.jpg",
-      "sha256": "08e97a3afdb39e5b8b5636632e2ae4c3ffb389c1717e4676593fa6c03b0f60be",
-      "kind": "new-in",
-      "covers": "menu-pack",
-      "shows": "The main menu with the example menu pack: its own title and a campsite scene behind the buttons",
-      "mod_version": "0.13.0",
-      "game_version": "1.0.32",
-      "date": "2026-12-14",
-      "resolution": "1920x1080",
-      "method": "autotest",
-      "rig": "tools/vos-autotest/run-autotest.ps1",
-      "run": "20261214-060729",
-      "dll_sha256": "4ee7e570fdc86d50a548bbdebde08b109d778ddfc9606c13b4ac8d25aa1ad13c",
-      "frame": {
-        "overlay": "none",
-        "names": "none",
-        "paths": "none"
-      }
-    },
-    {
-      "file": "screenshots/06-studio-card.jpg",
-      "sha256": "3696217aa728d959384f478ba2cc0cb4710949b61cad71bffa871a4f83055d6a",
-      "kind": "new-in",
-      "covers": "studio-card",
-      "shows": "The start-up card: A Thorium Wubarrk Production",
-      "mod_version": "0.13.0",
-      "game_version": "1.0.32",
-      "date": "2026-12-14",
-      "resolution": "1920x1080",
-      "method": "autotest",
-      "rig": "tools/vos-autotest/run-autotest.ps1",
-      "run": "20261214-060729",
-      "dll_sha256": "4ee7e570fdc86d50a548bbdebde08b109d778ddfc9606c13b4ac8d25aa1ad13c",
-      "frame": {
-        "overlay": "none",
-        "names": "none",
-        "paths": "none"
-      }
-    },
-    {
-      "file": "screenshots/07-f10-menu.jpg",
+      "file": "screenshots/03-f10-menu.jpg",
       "sha256": "4ed22a35a1d98017b12a08b1a4fc7e171db61bc0bdcf9c394f456522b5013821",
       "kind": "window",
       "covers": "f10-menu",
@@ -200,10 +104,14 @@
         "overlay": "subject",
         "names": "none",
         "paths": "none"
-      }
+      },
+      "still_true_in": [
+        "0.13.1"
+      ],
+      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows"
     },
     {
-      "file": "screenshots/08-hall-window.jpg",
+      "file": "screenshots/04-hall-window.jpg",
       "sha256": "d2f4579f952578de3a484f76291cf1236a326650f176079acecdfd08ea12ccec",
       "kind": "window",
       "covers": "hall-window",
@@ -220,10 +128,39 @@
         "overlay": "none",
         "names": "none",
         "paths": "none"
-      }
+      },
+      "still_true_in": [
+        "0.13.1"
+      ],
+      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows"
     },
     {
-      "file": "screenshots/09-chat-pickers.jpg",
+      "file": "screenshots/05-nearby-chests.jpg",
+      "sha256": "ac32a88a0e51d44ca7cfcc076ac5c4081a14fefe145ecb90368ff72b5f80faec",
+      "kind": "feature",
+      "covers": "nearby-chests",
+      "shows": "The Nearby Chests window beside the bag: a search box, stacks grouped by kind with their totals, and a Close button",
+      "mod_version": "0.13.0",
+      "game_version": "1.0.32",
+      "date": "2026-12-14",
+      "resolution": "1920x1080",
+      "method": "autotest",
+      "rig": "tools/vos-autotest/run-autotest.ps1",
+      "run": "20261214-054403",
+      "dll_sha256": "4ee7e570fdc86d50a548bbdebde08b109d778ddfc9606c13b4ac8d25aa1ad13c",
+      "frame": {
+        "overlay": "none",
+        "names": "none",
+        "paths": "none"
+      },
+      "claim": "opens one searchable bag of every stack in the chests around you",
+      "still_true_in": [
+        "0.13.1"
+      ],
+      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows"
+    },
+    {
+      "file": "screenshots/06-chat-pickers.jpg",
       "sha256": "16f2c07cf76bda97341e2d2b131c7fea8a6c3cd772038bdf4a686b7f6fde986e",
       "kind": "window",
       "covers": "chat-window",
@@ -240,10 +177,64 @@
         "overlay": "none",
         "names": "none",
         "paths": "none"
-      }
+      },
+      "still_true_in": [
+        "0.13.1"
+      ],
+      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows"
     },
     {
-      "file": "screenshots/10-trade-window.jpg",
+      "file": "screenshots/07-hide-pin.jpg",
+      "sha256": "e36c350b806bf7d32cada235ca741381a698a4d5bb592ba106ed12114f914e38",
+      "kind": "feature",
+      "covers": "hidden-shout",
+      "shows": "The chat window's button bar: Shout, the Hide Pin button (off), Emoji, GIF and Whisper, under the bottom of the emoji picker and above the chat's lines",
+      "mod_version": "0.13.0",
+      "game_version": "1.0.32",
+      "date": "2026-12-14",
+      "resolution": "1920x1080",
+      "method": "autotest",
+      "rig": "tools/vos-autotest/run-autotest.ps1",
+      "run": "20261214-054403",
+      "dll_sha256": "4ee7e570fdc86d50a548bbdebde08b109d778ddfc9606c13b4ac8d25aa1ad13c",
+      "frame": {
+        "overlay": "none",
+        "names": "none",
+        "paths": "none"
+      },
+      "claim": "A *Hide Pin* button beside *Shout* on the chat bar",
+      "still_true_in": [
+        "0.13.1"
+      ],
+      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows"
+    },
+    {
+      "file": "screenshots/08-chat-colours.jpg",
+      "sha256": "abd5b2e9b69694fc0f6a1f8f35b89a27855d402f3a2e3ea346d1db2b7cead676",
+      "kind": "feature",
+      "covers": "chat-colours",
+      "shows": "The chat log with Say, Shout and Whisper lines each in a colour picked for it, and guild and group lines",
+      "mod_version": "0.13.0",
+      "game_version": "1.0.32",
+      "date": "2026-12-14",
+      "resolution": "1920x1080",
+      "method": "autotest",
+      "rig": "tools/vos-autotest/run-autotest.ps1",
+      "run": "20261214-054403",
+      "dll_sha256": "4ee7e570fdc86d50a548bbdebde08b109d778ddfc9606c13b4ac8d25aa1ad13c",
+      "frame": {
+        "overlay": "none",
+        "names": "none",
+        "paths": "none"
+      },
+      "claim": "One per channel",
+      "still_true_in": [
+        "0.13.1"
+      ],
+      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows"
+    },
+    {
+      "file": "screenshots/09-trade-window.jpg",
       "sha256": "158f0f7682e9e625a90170ffa858062d8e56a903ece89a721ffeb75992683575",
       "kind": "window",
       "covers": "trade-window",
@@ -260,7 +251,61 @@
         "overlay": "none",
         "names": "none",
         "paths": "none"
-      }
+      },
+      "still_true_in": [
+        "0.13.1"
+      ],
+      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows"
+    },
+    {
+      "file": "screenshots/10-menu-pack.jpg",
+      "sha256": "08e97a3afdb39e5b8b5636632e2ae4c3ffb389c1717e4676593fa6c03b0f60be",
+      "kind": "feature",
+      "covers": "menu-pack",
+      "shows": "The main menu with the example menu pack: its own title and a campsite scene behind the buttons",
+      "mod_version": "0.13.0",
+      "game_version": "1.0.32",
+      "date": "2026-12-14",
+      "resolution": "1920x1080",
+      "method": "autotest",
+      "rig": "tools/vos-autotest/run-autotest.ps1",
+      "run": "20261214-060729",
+      "dll_sha256": "4ee7e570fdc86d50a548bbdebde08b109d778ddfc9606c13b4ac8d25aa1ad13c",
+      "frame": {
+        "overlay": "none",
+        "names": "none",
+        "paths": "none"
+      },
+      "claim": "stand a 3D scene of its own behind the menu and the character select",
+      "still_true_in": [
+        "0.13.1"
+      ],
+      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows"
+    },
+    {
+      "file": "screenshots/11-studio-card.jpg",
+      "sha256": "3696217aa728d959384f478ba2cc0cb4710949b61cad71bffa871a4f83055d6a",
+      "kind": "feature",
+      "covers": "studio-card",
+      "shows": "The start-up card: A Thorium Wubarrk Production",
+      "mod_version": "0.13.0",
+      "game_version": "1.0.32",
+      "date": "2026-12-14",
+      "resolution": "1920x1080",
+      "method": "autotest",
+      "rig": "tools/vos-autotest/run-autotest.ps1",
+      "run": "20261214-060729",
+      "dll_sha256": "4ee7e570fdc86d50a548bbdebde08b109d778ddfc9606c13b4ac8d25aa1ad13c",
+      "frame": {
+        "overlay": "none",
+        "names": "none",
+        "paths": "none"
+      },
+      "claim": "for two seconds before Valheim's own logos",
+      "still_true_in": [
+        "0.13.1"
+      ],
+      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows"
     }
   ]
 }
