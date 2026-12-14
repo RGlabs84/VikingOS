@@ -22,9 +22,9 @@
   **P8** (Discord) not done, not asked.
 - **Shipped as is, not fixable in this version:** the CHANGELOG in the zip heads its section `## [0.13.0] — unreleased` (the heading was
   not dated before the fold). The GitHub release's notes are the section without the heading. Date it in the next version.
-- **Left for the owner:** the main checkout `BarrkUI` is still on feat/hidden-shout-chat-colours with uncommitted copies of rig files the
-  branch carries; master now holds the release. Clearing that checkout and removing the worktrees (BarrkUI-wt, BarrkUI-hooks, BarrkUI-v0120,
-  BarrkUI-before) is STATUS's procedure, on his word. The next version's to-do list is in STATUS.md.
+- **Cleaned up the same day (the owner: "Clean up"):** `BarrkUI` is on master, every text file CRLF; the four worktrees are removed after
+  their evidence and the 0.13.0 zip were copied into `BarrkUI\evidence` and `BarrkUI\HexiumDist` (STATUS's checkpoint has the detail). The
+  evidence paths above that start `BarrkUI-wt\evidence\` are now `BarrkUI\evidence\`. The next version's to-do list is in STATUS.md.
 ## 2026-12-11 (newest, read this first): 0.12.0 built and played in the rig; NOT committed, NOT folded, NOT published
 
 - **Branch** `feat/wings-slot-hide-helm-preview` (off `fix/hall-dialogs-chat-arrow-slots`), nothing committed. Version 0.12.0 (`BarrkUI.csproj`, `Plugin.cs`, `HexiumDist/manifest.json`).

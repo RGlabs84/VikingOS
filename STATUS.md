@@ -4,7 +4,7 @@
 - **Current task:** none open for 0.13.0 but one check: Hexium's catalogue listing 0.13.0 (it lagged right after the submit; its CDN serves the zip).
 - **Next step:** read `https://valheim.hexium.gg/api/v1/package/` for Wubarrk/VikingOS 0.13.0. Then the next version: its to-do list is below.
 - **Blocked on:** nothing.
-- **FAST-FORWARD / CLEAN-UP (only on the owner's word):** the main checkout `BarrkUI` is on feat/hidden-shout-chat-colours with uncommitted copies of rig files the branch carries: drop them, check out master, rewrite every text file CRLF, check `git ls-files --eol`; then remove the worktrees BarrkUI-wt, BarrkUI-hooks, BarrkUI-v0120 and BarrkUI-before.
+- **Clean-up DONE 2026-12-14 (the owner: "Clean up"):** the main checkout `BarrkUI` is on master (0ebae5c, one docs commit ahead of origin, not pushed), every text file CRLF; the worktrees BarrkUI-wt, BarrkUI-hooks, BarrkUI-v0120 and BarrkUI-before are removed. Kept first: the 0.13.0 zip in `HexiumDist/` beside 0.11.4's and 0.12.0's, the chains' evidence in `evidence/` (chain-20261213-220756, chain-20261214-053629: 47 files, identical), the old uncommitted rig diff as `evidence/main-checkout-uncommitted-2026-12-14.patch`.
 - **Open questions for the owner:** none in chat.
 <!-- /CHECKPOINT -->
 
