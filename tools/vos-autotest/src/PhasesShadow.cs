@@ -6,6 +6,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using BarrkUI;
 using BarrkUI.Configuration;
 using BarrkUI.UI;
@@ -65,6 +66,54 @@ namespace VOSAutoTest
                 }
                 Check(inked > 0, "SH2 the cached shadow holds the text (read back from the GPU)",
                     $"the last {(rt != null ? rt.width + "x" + rt.height : "none")}, {inked} of {total} pixels inked");
+
+                // ---- no flicker when the clock ticks (the owner, 2026-12-13: "there is also a flicker every second the clock ticks"). The game
+                // clock runs (a game minute is about 1.25 s); for ~5 s, at the end of every frame, the clock's box is read back from the screen:
+                // T = its bright text pixels, S = how dark the spot just below-right of each is (where the shadow falls). A frame whose text
+                // drops out (T under 60% of the median) or whose shadow goes missing (S more than 0.12 brighter than the median) is a flicker.
+                EnvMan.instance.m_debugTimeOfDay = false;
+                p.m_lookPitch = -40f;
+                yield return Sec(1.5f);
+                var ts = new List<int>(); var ss = new List<float>(); var builds = new List<int>(); var ticks = new List<bool>();
+                string lastGame = HudWidgets.ClockValues != null && HudWidgets.ClockValues.Length > 2 ? HudWidgets.ClockValues[2] : "";
+                Texture2D grab = null;
+                float until = Time.realtimeSinceStartup + 5f;
+                while (Time.realtimeSinceStartup < until)
+                {
+                    yield return new WaitForEndOfFrame();
+                    Rect c = HudWidgets.LastClockRect;
+                    int w = Mathf.Clamp(Mathf.RoundToInt(c.width), 8, 600), h = Mathf.Clamp(Mathf.RoundToInt(c.height), 8, 300);
+                    if (grab == null || grab.width != w || grab.height != h) { if (grab != null) UnityEngine.Object.Destroy(grab); grab = new Texture2D(w, h, TextureFormat.RGB24, false); }
+                    grab.ReadPixels(new Rect(Mathf.Round(c.x), Screen.height - Mathf.Round(c.y) - h, w, h), 0, 0, false);
+                    Color32[] px = grab.GetPixels32();
+                    int bright = 0; float under = 0f; int underN = 0;
+                    for (int y = 1; y < h; y++)
+                        for (int x = 0; x < w - 1; x++)
+                        {
+                            Color32 q = px[y * w + x];
+                            if ((q.r + q.g + q.b) / 765f < 0.6f) continue;
+                            bright++;
+                            Color32 u = px[(y - 1) * w + x + 1];   // one right, one down (texture rows run bottom-up)
+                            float ul = (u.r + u.g + u.b) / 765f;
+                            if (ul < 0.6f) { under += ul; underN++; }
+                        }
+                    ts.Add(bright); ss.Add(underN > 0 ? under / underN : 1f); builds.Add(HudWidgets.ShadowBuilds);
+                    string game = HudWidgets.ClockValues != null && HudWidgets.ClockValues.Length > 2 ? HudWidgets.ClockValues[2] : "";
+                    ticks.Add(game != lastGame); lastGame = game;
+                }
+                if (grab != null) UnityEngine.Object.Destroy(grab);
+                int n = ts.Count;
+                var tSorted = ts.OrderBy(v => v).ToList(); var sSorted = ss.OrderBy(v => v).ToList();
+                float tMed = n > 0 ? tSorted[n / 2] : 0f, sMed = n > 0 ? sSorted[n / 2] : 0f;
+                var bad = new List<string>();
+                for (int i = 0; i < n; i++)
+                    if (ts[i] < tMed * 0.6f || ss[i] > sMed + 0.12f)
+                        bad.Add($"frame {i}: text {ts[i]} (median {tMed:0}), shadow {ss[i]:0.00} (median {sMed:0.00}){(ticks[i] ? ", a tick" : "")}{(i > 0 && builds[i] != builds[i - 1] ? ", shadow rebuilt" : "")}");
+                int tickCount = ticks.Count(x => x), rebuilt = 0;
+                for (int i = 1; i < n; i++) if (builds[i] != builds[i - 1]) rebuilt++;
+                Check(n > 60 && tickCount >= 2 && bad.Count == 0, "SH3 no flicker when the clock ticks: no frame loses the clock's text or its shadow",
+                    $"{n} frames, {tickCount} tick(s), {rebuilt} frame(s) that rebuilt a shadow, {bad.Count} flicker frame(s){(bad.Count > 0 ? ": " + string.Join("; ", bad.Take(5)) : "")}");
+                EnvMan.instance.m_debugTimeOfDay = true;
 
                 // its cost, the inventory shut, the grass background
                 EnvMan.instance.m_debugTime = 0.5f;
