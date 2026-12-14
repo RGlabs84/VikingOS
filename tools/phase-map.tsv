@@ -61,6 +61,7 @@ UI/*	U	-	the rest of the UI
 tools/vos-apitest/*	HK	-	the separate API test plugin (run with -ApiTest)
 tools/vos-autotest/*	-	-	the driver: the phases it changes are the ones named in the run that follows
 tools/slotmap-test/*	-	-	the offline SlotMap test (runs every time)
+tools/check_patch_list.py	-	-	the offline patch-list check (runs every time)
 tools/menupack-test/*	-	-	the offline menu pack test (runs every time)
 tools/questapi-shape/*	-	-	the offline shape check (runs every time)
 tools/*	-	-	other rig scripts

@@ -48,7 +48,7 @@ namespace BarrkUI.MenuPack
         private static void Log(string s) => Plugin.Log.LogInfo("[menu scene] " + s);
 
         [HarmonyPatch(typeof(FejdStartup), "Start")]
-        private static class StartPatch
+        internal static class StartPatch
         {
             private static void Postfix(FejdStartup __instance)
             {

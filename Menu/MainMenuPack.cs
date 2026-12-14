@@ -40,7 +40,7 @@ namespace BarrkUI.MenuPack
 
         [HarmonyPatch(typeof(FejdStartup), "SetupGui")]
         [HarmonyPriority(Priority.Last)]
-        private static class SetupGuiPatch
+        internal static class SetupGuiPatch
         {
             private static void Postfix(FejdStartup __instance)
             {
@@ -201,7 +201,7 @@ namespace BarrkUI.MenuPack
 
         // ---- the loading screens: the Hud's (a world loading, a respawn) and the menu's overlay as a world starts
         [HarmonyPatch(typeof(Hud), "Awake")]
-        private static class HudPatch
+        internal static class HudPatch
         {
             private static void Postfix(Hud __instance)
             {
@@ -222,7 +222,7 @@ namespace BarrkUI.MenuPack
         }
 
         [HarmonyPatch(typeof(FejdStartup), "Awake")]
-        private static class MenuLoadingPatch
+        internal static class MenuLoadingPatch
         {
             private static void Postfix(FejdStartup __instance)
             {

@@ -106,7 +106,14 @@ namespace BarrkUI
             // Menus schema v2, the rules every VikingOS window shares (UI/VosWindows.cs): one Esc closes one window and not
             // the pause menu as well (8b), and the mouse wheel does not zoom the camera while a window is open (8).
             typeof(UI.VosWindows.MenuShowPatch),
-            typeof(UI.VosWindows.WheelPatch)
+            typeof(UI.VosWindows.WheelPatch),
+
+            // The menu pack (0.13.0, Menu/): the main menu's pieces, the loading screens, and the replacement scene. Listed here like every
+            // other patch (this list IS what gets patched: the first example-scene run, 20261213-203306, found them missing from it).
+            typeof(MenuPack.MainMenuPack.SetupGuiPatch),
+            typeof(MenuPack.MainMenuPack.HudPatch),
+            typeof(MenuPack.MainMenuPack.MenuLoadingPatch),
+            typeof(MenuPack.MenuSceneHost.StartPatch)
         };
 
         public static Plugin Instance;

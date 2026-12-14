@@ -89,6 +89,7 @@ Step 2 "reference check, client" "4G" "vikingos-refcheck" @("dotnet", "run", "--
 Step 2 "reference check, the patcher against the client" "4G" "vikingos-refcheck" @("dotnet", "run", "--project", "$LT\refcheck", "-c", "Release", "--", "$Mod\Splash\bin\VikingOS.Splash.dll", "--refs", $SteamCl, "--refs", $LT)
 Step 2 "reference check, dedicated server" "4G" "vikingos-refcheck" @("dotnet", "run", "--project", "$LT\refcheck", "-c", "Release", "--", $Dll, "--refs", $SteamSv, "--refs", $LT)
 Step 3 "offline: the translation checker" "4G" "vikingos-translations" @("python", "-I", "tools\check_translations.py")
+Step 3 "offline: every patch class is applied" "4G" "vikingos-patch-list" @("python", "-I", "tools\check_patch_list.py")
 Step 3 "offline: the SlotMap test" "4G" "vikingos-slotmap-test" @("dotnet", "run", "--project", "tools\slotmap-test\SlotMapTest.csproj", "-c", "Release")
 Step 3 "offline: the menu pack's rules" "4G" "vikingos-menupack-test" @("dotnet", "run", "--project", "tools\menupack-test\MenuPackTest.csproj", "-c", "Release")
 
