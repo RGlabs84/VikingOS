@@ -22,6 +22,9 @@ namespace VOSAutoTest
 
         static readonly List<(string Name, Action Call)> allocGui = new List<(string, Action)>();
         static readonly Dictionary<string, double> allocGuiResult = new Dictionary<string, double>();
+        // the pieces a widget is made of, and Unity's own calls with VikingOS's styles: INFO only, not part of AL1
+        static readonly List<(string Name, Action Call)> allocSub = new List<(string, Action)>();
+        static readonly Dictionary<string, double> allocSubResult = new Dictionary<string, double>();
         static bool allocGuiWanted;
 
         // From the driver's one OnGUI (PhasesTips.cs).
@@ -30,6 +33,7 @@ namespace VOSAutoTest
             if (!allocGuiWanted || Event.current.type != EventType.Repaint) return;
             allocGuiWanted = false;
             foreach (var (name, call) in allocGui) allocGuiResult[name] = MeasureCalls(() => Safe(call));
+            foreach (var (name, call) in allocSub) allocSubResult[name] = MeasureCalls(() => Safe(call));
         }
 
         static double MeasureCalls(Action call)
@@ -95,11 +99,41 @@ namespace VOSAutoTest
             allocGui.Add(("LayoutEditor.Draw", () => BarrkUI.Layout.LayoutEditor.Draw()));
             allocGui.Add(("ShippedLayoutPrompt.Draw", () => ShippedLayoutPrompt.Draw()));
 
+            allocSub.Clear();
+            var cr = new Rect(-600f, -600f, 140f, 24f);
+            var gc = new GUIContent("Local");
+            GUIStyle KeyS() => HudWidgets.KeyStyle(1f);
+            GUIStyle ValS() => HudWidgets.ValueStyle(1f);
+            allocSub.Add(("GUI.Label(GUIContent) key style", () => GUI.Label(cr, gc, KeyS())));
+            allocSub.Add(("GUI.Label(GUIContent) value style", () => GUI.Label(cr, gc, ValS())));
+            allocSub.Add(("GUI.Label(string) value style", () => GUI.Label(cr, "11:17 PM", ValS())));
+            allocSub.Add(("HudWidgets.Label", () => HudWidgets.Label(cr, "Local", KeyS())));
+            allocSub.Add(("GUI.DrawTexture(a shadow texture)", () => { if (HudWidgets.LastShadowTexture != null) GUI.DrawTexture(cr, HudWidgets.LastShadowTexture); }));
+            allocSub.Add(("GUI.color set and put back", () => { Color c = GUI.color; GUI.color = new Color(c.r, c.g, c.b, 0.7f); GUI.color = c; }));
+            allocSub.Add(("HudWidgets.Measure (kept)", () => HudWidgets.Measure(KeyS(), "Local")));
+            allocSub.Add(("HudWidgets.KeyStyle", () => HudWidgets.KeyStyle(1f)));
+            allocSub.Add(("HudWidgets.ScaleOf", () => HudWidgets.ScaleOf(HudWidgets.ClockId, BarrkUI.Configuration.ConfigManager.hudClockScale)));
+            allocSub.Add(("HudWidgets.WidgetRect", () => HudWidgets.WidgetRect(HudWidgets.ClockId, BarrkUI.Configuration.ConfigManager.hudClockX, BarrkUI.Configuration.ConfigManager.hudClockY, 140f, 70f)));
+            allocSub.Add(("HudWidgets.HandleInput", () => { Rect rr = cr; HudWidgets.HandleInput(HudWidgets.ClockId, ref rr, BarrkUI.Configuration.ConfigManager.hudClockX, BarrkUI.Configuration.ConfigManager.hudClockY, BarrkUI.Configuration.ConfigManager.hudClockScale, 140f); }));
+            allocSub.Add(("HudWidgets.DrawShell (registers a rect: its list grows in this loop)", () => HudWidgets.DrawShell(cr, 1f)));
+            allocSub.Add(("LayoutSnap.BeginWidgetRects", () => BarrkUI.Layout.LayoutSnap.BeginWidgetRects()));
+            allocSub.Add(("LayoutDefaults.Measured", () => BarrkUI.Layout.LayoutDefaults.Measured(HudWidgets.ClockId, 140f, 70f)));
+            allocSub.Add(("GiltFrameTheme.DrawInset", () => SharedUI.GiltFrameTheme.DrawInset(cr)));
+            allocSub.Add(("the clock's time reads", () => { long a = DateTime.UtcNow.Ticks; float b = EnvMan.instance.GetDayFraction(); int c = EnvMan.instance.GetDay(); string d = VosText.Language; }));
+            allocSub.Add(("ShadowOf, the kept path (slot 0 as it stands)", () =>
+            {
+                var s = HudWidgets._shadowSlots[0];
+                if (s != null && s.Texture != null) HudWidgets.ShadowOf(0, s.Text, s.Style, new Rect(0f, 0f, s.LineW - 2, s.LineH - 2));
+            }));
+            var plus = new GUIContent("+");
+            allocSub.Add(("GUI.Button(string) gilt style", () => GUI.Button(cr, "+", SharedUI.GiltFrameTheme.Button)));
+            allocSub.Add(("GUI.Button(GUIContent) gilt style", () => GUI.Button(cr, plus, SharedUI.GiltFrameTheme.Button)));
+
             var rows = new Dictionary<string, double>();
             for (int round = 0; round < 2; round++)
             {
                 foreach (var (name, call) in update) { rows[name] = MeasureCalls(() => Safe(call)); yield return null; }
-                allocGuiResult.Clear(); allocGuiWanted = true;
+                allocGuiResult.Clear(); allocSubResult.Clear(); allocGuiWanted = true;
                 float until = Time.realtimeSinceStartup + 3f;
                 while (allocGuiWanted && Time.realtimeSinceStartup < until) yield return null;
                 foreach (var kv in allocGuiResult) rows[kv.Key] = kv.Value;
@@ -114,6 +148,8 @@ namespace VOSAutoTest
             var clean = rows.Where(kv => !double.IsNaN(kv.Value) && kv.Value < 1.0).Select(kv => kv.Key).ToList();
             Result("INFO", $"AL bytes a call, the inventory shut ({AllocCalls} calls each, the second round)",
                 allocating.Count == 0 ? "every entry point under 1 byte a call" : string.Join("; ", allocating.Select(Line)));
+            Result("INFO", "AL the pieces a widget is made of, bytes a call (not part of AL1)",
+                string.Join("; ", allocSubResult.OrderByDescending(kv => double.IsNaN(kv.Value) ? 1e9 : kv.Value).Select(kv => double.IsNaN(kv.Value) ? kv.Key + " not measured" : string.Format(IC, "{0} {1:0.0}", kv.Key, kv.Value))));
             Result("INFO", "AL entry points under 1 byte a call", clean.Count + " of " + rows.Count + ": " + string.Join(", ", clean));
             int over = allocating.Count;
             Check(rows.Count >= 30 && over == 0, "AL1 no VikingOS per-frame entry point allocates with the inventory shut (under 1 byte a call)",
