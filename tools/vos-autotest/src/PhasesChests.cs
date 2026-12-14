@@ -132,8 +132,17 @@ namespace VOSAutoTest
             // ---- Backpacks by Smoothbrain (the owner's note on question 8), when the rig put it in this run's own copy (run-autotest.ps1 -Backpacks)
             if (BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey("org.bepinex.plugins.backpacks"))
             {
-                GameObject pack = ObjectDB.instance.m_items.FirstOrDefault(i => i != null && i.name.IndexOf("Backpack", StringComparison.OrdinalIgnoreCase) >= 0 && i.GetComponent<ItemDrop>() != null);
-                Check(pack != null, "NC12 Backpacks is loaded and registers a backpack item", pack != null ? pack.name : "no item named *Backpack* in ObjectDB");
+                // a backpack is whatever Backpacks' own test says it is (validateBackpack(ItemData), as the Hall of Arms adapter asks it,
+                // HallOfArms/Adapters/ModAdapters.cs): its prefabs carry no "Backpack" in their names (run 20261213-215839)
+                object bpPlugin = BepInEx.Bootstrap.Chainloader.PluginInfos["org.bepinex.plugins.backpacks"].Instance;
+                var isPack = HarmonyLib.AccessTools.Method(bpPlugin.GetType(), "validateBackpack", new[] { typeof(ItemDrop.ItemData) });
+                GameObject pack = isPack == null ? null : ObjectDB.instance.m_items.FirstOrDefault(i =>
+                {
+                    ItemDrop d = i != null ? i.GetComponent<ItemDrop>() : null;
+                    if (d == null) return false;
+                    try { return (bool)isPack.Invoke(null, new object[] { d.m_itemData }); } catch { return false; }
+                });
+                Check(pack != null, "NC12 Backpacks is loaded and registers a backpack item", pack != null ? pack.name : isPack == null ? "Backpacks.validateBackpack not found" : "no item Backpacks calls a backpack");
                 if (pack != null)
                 {
                     ItemDrop.ItemData backpack = pack.GetComponent<ItemDrop>().m_itemData.Clone();
