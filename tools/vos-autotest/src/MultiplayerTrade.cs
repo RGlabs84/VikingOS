@@ -48,7 +48,16 @@ namespace VOSAutoTest
         static void ListStandIn(ZNet __instance)
         {
             if (standIn == null || !standIn.IsValid()) return;
-            __instance.m_players.Add(new ZNet.PlayerInfo { m_name = PartnerName, m_characterID = standIn.m_uid });
+            // every user-info string set, the way UpdatePlayerList fills a peer's (1.0.32 ZNet.cs:2488-2521): this entry is added AFTER it filled
+            // the others, and WritePlayerInfo writes each string with ZPackage.Write, which throws on null - so a bare entry stopped EVERY
+            // player-list send while the stand-in existed (the chain's step 9, run 20261213-222656: ArgumentNullException at
+            // ZNet.WritePlayerInfo every 2 s, and the client never saw its partner)
+            var info = new ZNet.PlayerInfo { m_name = PartnerName, m_characterID = standIn.m_uid };
+            info.m_userInfo.m_id = Splatform.PlatformUserID.None;
+            info.m_userInfo.m_displayName = PartnerName;
+            info.m_userInfo.m_serverAssignedDisplayName = PartnerName;
+            info.m_userInfo.m_playfabId = "";
+            __instance.m_players.Add(info);
         }
 
         static bool PartnerInvite(long sender, string fromName)
