@@ -123,8 +123,13 @@ namespace VOSAutoTest
                     standIn.Set(ZDOVars.s_playerID, StandInPlayerId);
                     standIn.Set(ZDOVars.s_playerName, PartnerName);
                     partnerOffer.Clear();
-                    ItemDrop.ItemData flint = ObjectDB.instance.GetItemPrefab("Flint").GetComponent<ItemDrop>().m_itemData.Clone();
+                    GameObject flintPrefab = ObjectDB.instance.GetItemPrefab("Flint");
+                    ItemDrop.ItemData flint = flintPrefab.GetComponent<ItemDrop>().m_itemData.Clone();
                     flint.m_stack = 2;
+                    // the drop prefab is what names an item on the wire (TradeItem.From reads m_dropPrefab.name): a prefab's own ItemData has none,
+                    // an item in a real inventory always does (step 9's run 20261213-224123: the partner's offer arrived as "" x2, and the
+                    // client cancelled: '"" does not exist on your client')
+                    flint.m_dropPrefab = flintPrefab;
                     partnerOffer.Add(TradeItem.From(flint, 2));
                     return $"standin: uid {standIn.m_uid.UserID} server {ZDOMan.GetSessionID()} offer Flint x2";
                 }
