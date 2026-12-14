@@ -193,9 +193,22 @@ namespace BarrkUI.MenuPack
                 clip.hideFlags = HideFlags.HideAndDontSave;
                 menu.m_clips = new[] { clip };
                 menu.m_loop = true;
+                menu.m_savedPlaybackPos = 0;   // a resume point of Valheim's track can be past the end of the pack's
                 MusicApplied = clip.name;
+                // Valheim's "menu" track is already playing: MusicMan.StartMusic returns at once for the track that is current (1.0.32
+                // MusicMan.cs:548-551), so a Reset + TriggerMusic only faded it out, and the restart could then be held off by the
+                // non-continuous-music timer (the new-features run 20261213-212753: "MenuMusic", not playing). The pack's clip goes onto
+                // Valheim's own music source in its place, at once; MusicMan's own fade and volume go on applying to it.
+                AudioSource src = MusicMan.instance.m_musicSource;
+                if (FejdStartup.instance != null && src != null && MusicMan.instance.GetCurrentMusic() == "menu")
+                {
+                    src.clip = clip;
+                    src.loop = true;
+                    src.timeSamples = 0;
+                    src.Play();
+                }
+                else if (FejdStartup.instance != null) MusicMan.instance.TriggerMusic("menu");
                 Log($"music: {Path.GetFileName(path)} ({clip.length:0.0} s) plays as the menu's music");
-                if (FejdStartup.instance != null) { MusicMan.instance.Reset(); MusicMan.instance.TriggerMusic("menu"); }
             }
         }
 

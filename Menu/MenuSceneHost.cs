@@ -47,6 +47,7 @@ namespace BarrkUI.MenuPack
         // what the scene takes up: each piece's own meshes, each of the bundle's meshes (never particles, trails or lights, whose bounds can
         // reach far past the scene: the first example run's one box over everything was 176 x 241 m for an 18 m yard)
         internal static readonly List<Bounds> Footprints = new List<Bounds>();
+        private static readonly Dictionary<string, AssetBundle> Bundles = new Dictionary<string, AssetBundle>(StringComparer.OrdinalIgnoreCase);
 
         private static void Log(string s) => Plugin.Log.LogInfo("[menu scene] " + s);
 
@@ -102,9 +103,16 @@ namespace BarrkUI.MenuPack
             GameObject bundleRoot = null;
             if (p.SceneBundle != null)
             {
-                AssetBundleCreateRequest req = AssetBundle.LoadFromFileAsync(p.SceneBundle);
-                yield return req;
-                try { bundleRoot = PlaceBundle(req.assetBundle, p, Root.transform); }
+                // a bundle is loaded once per session and kept: the menu is built again after every world (the start scene loads again),
+                // and Unity refuses a second load of a bundle still loaded (the new-features run 20261213-212753's one error line)
+                if (!Bundles.TryGetValue(p.SceneBundle, out AssetBundle loaded) || loaded == null)
+                {
+                    AssetBundleCreateRequest req = AssetBundle.LoadFromFileAsync(p.SceneBundle);
+                    yield return req;
+                    loaded = req.assetBundle;
+                    if (loaded != null) Bundles[p.SceneBundle] = loaded;
+                }
+                try { bundleRoot = PlaceBundle(loaded, p, Root.transform); }
                 catch (Exception e) { Plugin.Log.LogWarning($"[menu scene] the bundle {Path.GetFileName(p.SceneBundle)} failed, no bundle: {e.Message}"); }
             }
 

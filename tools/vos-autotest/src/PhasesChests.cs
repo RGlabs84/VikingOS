@@ -37,17 +37,19 @@ namespace VOSAutoTest
             Container far = Chest("piece_chest_wood", 30f, 0f, ("Coal", 10));                          // past the 20 m range
             Container priv = Chest("piece_chest_private", -4f, 0f, ("Resin", 5));                       // private, another player's
             priv.m_nview.GetZDO().Set(ZDOVars.s_creator, Stranger);
-            Container warded = Chest("piece_chest_wood", -8f, -8f, ("Flint", 5));                       // under another player's ward
-            GameObject ward = UnityEngine.Object.Instantiate(ZNetScene.instance.GetPrefab("guard_stone"), Ground(-9f, -9f), Quaternion.identity);
+            // under another player's ward: a ward covers 32 m round it, so it stands 45 m off, its circle reaching only this chest (15 m from
+            // the player); the first run (20261213-213317) put it among the others and the server rightly refused them all
+            Container warded = Chest("piece_chest_wood", -15f, 0f, ("Flint", 5));
+            GameObject ward = UnityEngine.Object.Instantiate(ZNetScene.instance.GetPrefab("guard_stone"), Ground(-45f, 0f), Quaternion.identity);
             placed.Add(ward);
             ward.GetComponent<ZNetView>().GetZDO().Set(ZDOVars.s_creator, Stranger);
             ward.GetComponent<ZNetView>().GetZDO().Set(ZDOVars.s_enabled, true);
-            Container busy = Chest("piece_chest_wood", 0f, -5f, ("Feathers", 5));                       // in use by someone
-            busy.m_nview.GetZDO().Set(ZDOVars.s_inUse, 1);
+            Container busy = Chest("piece_chest_wood", 0f, -5f, ("Feathers", 5));                       // in use, the way a player has it open
+            busy.SetInUse(true);   // Valheim's own in-use (its owner keeps s_inUse from it; a bare ZDO write was put back to 0 in the first run)
             var ring = new List<Container>();
             for (int i = 0; i < 46; i++)                                                                  // with a and b: 48, the cap
             {
-                float r = 11f + (i % 2) * 2f, ang = i * Mathf.PI * 2f / 46f;
+                float r = 8f + (i % 2) * 1.5f, ang = i * Mathf.PI * 2f / 46f;   // well clear of the ward's circle
                 ring.Add(Chest("piece_chest_wood", r * Mathf.Cos(ang), r * Mathf.Sin(ang)));
             }
             Chest("piece_chest_wood", 0f, 17.5f, ("Copper", 1));                                         // the 49th: past the cap
@@ -118,7 +120,7 @@ namespace VOSAutoTest
                 $"private {gPriv}, far {gFar}, warded {gWard}, in use {gBusy}");
 
             // ---- the button under the container panel when a chest is open (where Backpacks shows a backpack)
-            InventoryGui.instance.Show(b);
+            InventoryGui.instance.Show(a);   // the near chest: the bag closes a chest farther than its auto-close distance (b at 5.5 m did, first run)
             yield return Sec(1.5f);
             InventoryGui.instance.m_container.GetWorldCorners(bag);
             if (button != null) ((RectTransform)button.transform).GetWorldCorners(btn);
@@ -170,6 +172,7 @@ namespace VOSAutoTest
             NearbyWindow.Close();
             InventoryGui.instance.Hide();
 
+            busy.SetInUse(false);
             foreach (GameObject go in placed) if (go != null) ZNetScene.instance.Destroy(go);
             yield return Sec(1f);
         }

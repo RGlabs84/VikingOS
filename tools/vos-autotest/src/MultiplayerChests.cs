@@ -46,9 +46,10 @@ namespace VOSAutoTest
                 ZDO good = Make("piece_chest_wood", 3f, 0f, "Wood", 30, 0L);
                 ZDO far = Make("piece_chest_wood", 30f, 0f, "Coal", 10, 0L);
                 ZDO priv = Make("piece_chest_private", -4f, 0f, "Resin", 5, ChestStranger);
-                ZDO ward = Make("guard_stone", -9f, -9f, null, 0, ChestStranger);
+                // a ward covers 32 m: it stands 45 m off, its circle reaching only the warded chest (as phase NC, after its first run)
+                ZDO ward = Make("guard_stone", -45f, 0f, null, 0, ChestStranger);
                 ward.Set(ZDOVars.s_enabled, true);
-                ZDO warded = Make("piece_chest_wood", -8f, -8f, "Flint", 5, 0L);
+                ZDO warded = Make("piece_chest_wood", -15f, 0f, "Flint", 5, 0L);
                 return $"chests: good {Id(good)} far {Id(far)} private {Id(priv)} warded {Id(warded)}";
             }
             if (cmd.StartsWith("chest "))
