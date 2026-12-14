@@ -31,13 +31,20 @@ namespace VOSAutoTest
         static readonly List<(string Name, Action Call)> allocSub = new List<(string, Action)>();
         static readonly Dictionary<string, double> allocSubResult = new Dictionary<string, double>();
         static bool allocGuiWanted;
+        static readonly Dictionary<string, int> allocGuiLabels = new Dictionary<string, int>();   // lines one call draws
 
         // From the driver's one OnGUI (PhasesTips.cs).
         void AllocOnGUI()
         {
             if (!allocGuiWanted || Event.current.type != EventType.Repaint) return;
             allocGuiWanted = false;
-            foreach (var (name, call) in allocGui) allocGuiResult[name] = MeasureCalls(() => Safe(call));
+            foreach (var (name, call) in allocGui)
+            {
+                int l0 = HudWidgets.LabelCalls;
+                Safe(call);
+                allocGuiLabels[name] = HudWidgets.LabelCalls - l0;
+                allocGuiResult[name] = MeasureCalls(() => Safe(call));
+            }
             foreach (var (name, call) in allocSub) allocSubResult[name] = MeasureCalls(() => Safe(call));
         }
 
@@ -173,10 +180,20 @@ namespace VOSAutoTest
                 yield return Sec(0.5f);
             }
 
-            var guarded = new HashSet<string> { "HallOfArmsPanel.LateUpdate", "LayoutEngine.LateUpdate", "GifMedia.Pump", "ChatRelay.Pump", "QuestApiReader.Tick" };
+            // What Unity's IMGUI costs inside each entry point, subtracted (the owner, 2026-12-14, "Accept Unity's cost", relayed by the
+            // lead): each line drawn costs a GUI.Label, each zoom button a GUI.Button, both measured above in this same run.
+            double labelCost = allocSubResult.TryGetValue("GUI.Label(GUIContent) the widgets' key style", out double lc) && !double.IsNaN(lc) ? lc : 0;
+            double buttonCost = allocSubResult.TryGetValue("GUI.Button(GUIContent) gilt style", out double bc) && !double.IsNaN(bc) ? bc : 0;
+            var unity = new Dictionary<string, double>();
+            foreach (var kv in allocGuiLabels) if (kv.Value > 0) unity[kv.Key] = kv.Value * labelCost;
+            if (rows.ContainsKey("MinimapControls.OnGUI")) unity["MinimapControls.OnGUI"] = 2 * buttonCost;
+            const double Noise = 4.0;   // bytes a call: what the long loops read with nothing to find (the layout pass, 2.9-3.7)
+            double Own(KeyValuePair<string, double> kv) => double.IsNaN(kv.Value) ? double.NaN : Math.Max(0, kv.Value - (unity.TryGetValue(kv.Key, out double u) ? u : 0));
             string Line(KeyValuePair<string, double> kv) =>
                 double.IsNaN(kv.Value) ? $"{kv.Key} not measured (a collection in every try)"
-                : string.Format(IC, "{0} {1:0.0}{2}", kv.Key, kv.Value, guarded.Contains(kv.Key) ? " (may be guarded: low)" : "");
+                : string.Format(IC, "{0} {1:0.0}{2}", kv.Key, kv.Value,
+                    unity.TryGetValue(kv.Key, out double u) ? string.Format(IC, " (Unity's IMGUI {0:0.0}{1}: VikingOS's own {2:0.0})", u,
+                        allocGuiLabels.TryGetValue(kv.Key, out int n) && n > 0 ? $", {n} line(s)" : ", 2 buttons", Own(kv)) : "");
             var allocating = rows.Where(kv => double.IsNaN(kv.Value) || kv.Value >= 1.0).OrderByDescending(kv => double.IsNaN(kv.Value) ? 1e9 : kv.Value).ToList();
             var clean = rows.Where(kv => !double.IsNaN(kv.Value) && kv.Value < 1.0).Select(kv => kv.Key).ToList();
             Result("INFO", $"AL bytes a call, the inventory shut ({AllocCalls} calls each, the highest of {AllocRepeats} repeats, the second round)",
@@ -184,9 +201,11 @@ namespace VOSAutoTest
             Result("INFO", "AL the pieces a widget is made of, bytes a call (not part of AL1)",
                 string.Join("; ", allocSubResult.Concat(updateSubRows).OrderByDescending(kv => double.IsNaN(kv.Value) ? 1e9 : kv.Value).Select(kv => double.IsNaN(kv.Value) ? kv.Key + " not measured" : string.Format(IC, "{0} {1:0.0}", kv.Key, kv.Value))));
             Result("INFO", "AL entry points under 1 byte a call", clean.Count + " of " + rows.Count + ": " + string.Join(", ", clean));
-            int over = allocating.Count;
-            Check(rows.Count >= 30 && over == 0, "AL1 no VikingOS per-frame entry point allocates with the inventory shut (under 1 byte a call)",
-                $"{over} of {rows.Count} allocate{(over > 0 ? ": " + string.Join("; ", allocating.Take(8).Select(Line)) : "")}");
+            var own = rows.Where(kv => double.IsNaN(kv.Value) || Own(kv) >= Noise).ToList();
+            Check(rows.Count >= 30 && labelCost > 0 && own.Count == 0,
+                "AL1 VikingOS's own per-frame code allocates nothing with the inventory shut, beyond what Unity's IMGUI costs for each line and button it draws",
+                string.Format(IC, "{0} of {1} entry points over {2:0} bytes a call of their own{3}; Unity's IMGUI measured at {4:0.0} bytes a line, {5:0.0} a button",
+                    own.Count, rows.Count, Noise, own.Count > 0 ? ": " + string.Join("; ", own.Select(Line)) : "", labelCost, buttonCost));
         }
     }
 }
