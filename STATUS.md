@@ -1,8 +1,8 @@
 <!-- CHECKPOINT -->
 - **Updated:** 2026-12-14 (W3; lead session "Dude in charge").
 - **Where:** 0.13.0 is PUBLISHED on Thunderstore, Hexium and GitHub (tag v0.13.0 = master 8872181645c60f106cf7b974c7a6be2f79dbe8f7; zip sha256 a2b5a1ee8cff2f7b5f3baf89b3a914af88e22c89819bd8116757f71ed4d211f7). HANDOFF's newest entry has every step.
-- **Current task:** none open for 0.13.0 but one check: Hexium's catalogue listing 0.13.0 (it lagged right after the submit; its CDN serves the zip).
-- **Next step:** read `https://valheim.hexium.gg/api/v1/package/` for Wubarrk/VikingOS 0.13.0. Then the next version: its to-do list is below.
+- **Current task:** none: 0.13.0 is done. Hexium's catalogue lagging behind its CDN is known (the owner: "hexium has a delay, we know this"), not an open item.
+- **Next step:** the next version, starting from its to-do list below.
 - **Blocked on:** nothing.
 - **Clean-up DONE 2026-12-14 (the owner: "Clean up"):** the main checkout `BarrkUI` is on master (0ebae5c, one docs commit ahead of origin, not pushed), every text file CRLF; the worktrees BarrkUI-wt, BarrkUI-hooks, BarrkUI-v0120 and BarrkUI-before are removed. Kept first: the 0.13.0 zip in `HexiumDist/` beside 0.11.4's and 0.12.0's, the chains' evidence in `evidence/` (chain-20261213-220756, chain-20261214-053629: 47 files, identical), the old uncommitted rig diff as `evidence/main-checkout-uncommitted-2026-12-14.patch`.
 - **Open questions for the owner:** none in chat.
