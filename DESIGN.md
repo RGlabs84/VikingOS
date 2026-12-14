@@ -97,3 +97,5 @@ are checked in `DESIGN-CHECK.tsv` (the `design-check` skill).
 ## 12. Text shadows on the HUD (0.13.0, the owner: "Ship B only")
 
 1. The HUD's text shadow is the cached one (B), the owner's pick; today's shadow (A) is gone and there is no setting.
+2. A line that changes (the clock's tick, the compass's bearing) redraws its shadow without any frame losing the HUD's text or its
+   shadow, and without making a new texture (the owner, 2026-12-13: "there is also a flicker every second the clock ticks").

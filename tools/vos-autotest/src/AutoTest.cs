@@ -191,6 +191,7 @@ namespace VOSAutoTest
             ("I", "the inventory opened and closed twenty times, every frame timed, VikingOS's share of the worst", PhaseI),
             ("L", "9L: every word in ten languages, the override folder, the English fallback, screenshots", PhaseL),
             ("SH", "the widgets' text shadow as it ships (drawn once from a cached texture, the owner's pick): three backgrounds, the texture holds the text, its cost", PhaseSH),
+            ("AL", "what each of VikingOS's per-frame entry points allocates with the inventory shut (D3.6)", PhaseAL),
         };
 
         // phases-expected.txt: one phase id a line, what this run means to run. The runner checks every id against results.tsv.
