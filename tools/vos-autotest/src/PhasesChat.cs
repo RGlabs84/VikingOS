@@ -110,6 +110,20 @@ namespace VOSAutoTest
             // 6. A picture of the chat bar with the new button, for the owner's eyes (no check is claimed from it).
             ClearWorldTexts();
             yield return Shot("Y1-chat-hide-button");
+
+            // 7. The README's picture (0.13.0's NEW IN): the strip with "Pin Hidden" lit beside Shout. The strip is drawn where the chat box
+            // is, so the box is held up with the inventory open, as phase U does for its pickers; then everything is put back.
+            bool hideWas = Cfg.hideShoutPosition.Value;
+            Cfg.hideShoutPosition.Value = true;
+            Gui.Show(null);
+            float y0 = Time.realtimeSinceStartup;
+            while (Time.realtimeSinceStartup - y0 < 2f) { if (Chat.instance != null) Chat.instance.m_hideTimer = 0f; yield return null; }
+            bool strip = ChatOverhaulWindow.TryGetStripRect(out Rect stripRect, out bool _);
+            Result("INFO", "Y0 the README's picture: the chat strip with the hidden shout on", strip ? $"strip at {stripRect}" : "no strip drawn");
+            yield return Shot("Y0-hide-pin-on");
+            Cfg.hideShoutPosition.Value = hideWas;
+            Gui.Hide();
+            yield return Sec(1f);
         }
 
         static string LastLine() => Chat.instance.m_chatBuffer.Count > 0 ? Chat.instance.m_chatBuffer[Chat.instance.m_chatBuffer.Count - 1] : "";
