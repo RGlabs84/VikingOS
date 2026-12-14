@@ -8,7 +8,7 @@
 - **Waived by the owner ("this needs to stop, we just tested it"), NOT ASSESSED on this DLL:** the full client autotest (4, 4b), the other two-player phases (11), clean install (9), old saves (10). Design check: 66 pass, 0 broken, 0 missing, 3 not assessed of 69, most passes resting on 0.13.0's runs.
 - **Release review page (all three picked):** the new NEW IN picture and the ten carried ones approved, store description B (210 characters).
 - **Publish:** P1 master 8872181 -> 7ad9e18 and tag v0.13.1 pushed from the side worktree (`git push origin HEAD:master`; the main checkout not touched). P2 shots live 11 of 11. P3 manifest success (README validator 500 as always; rendered 45 of 45 pictures). P4 Thunderstore and Hexium SUBMITTED. P5 GitHub release. P6 Thunderstore 13 of 13 (whole zip), GitHub 13 of 13, Hexium 12 of 13 (manifest.json). P7 both APIs list 0.13.1. P8 Discord: not asked.
-- **The owner's main checkout** is behind: `git pull` there (its untracked `evidence\` is not touched). This worktree holds 0.13.1's zip and `evidence\` (chain 20261214-124421, design check).
+- **The owner's main checkout** is behind: `git pull` there (its untracked `evidence\` is not touched). 0.13.1's zip is also in `BarrkUI\HexiumDist\`; a copy of this worktree's `evidence\` (chain 20261214-124421, design check) is in `%USERPROFILE%\valheim-testbed\release-evidence\VikingOS-0.13.1\`.
 
 ## 2026-12-14 (newest, read this first): 0.13.1 started, the Start button joins your server; NOT published, NOT seen in game
 
