@@ -215,10 +215,28 @@ namespace BarrkUI.UI
         // ONE GUIContent for every measurement in this file (0.13.0, the per-frame allocation: a new one per CalcSize, several per
         // widget per OnGUI pass). CalcSize reads it at once and keeps nothing.
         private static readonly GUIContent _measure = new GUIContent();
+
+        // Unity 6's IMGUI allocates on every text call (measured in the client rig, run 20261213-235933: GUIStyle.CalcSize 41-49 bytes a
+        // call, GUI.Label with a string 98, GUI.Label with a GUIContent 49, GUI.DrawTexture 0). So a size is measured once per style and
+        // text and kept (0.13.0, D3.6), and every label is drawn through ONE reused GUIContent rather than a string.
+        private static readonly Dictionary<(GUIStyle style, string text), Vector2> _measured = new Dictionary<(GUIStyle, string), Vector2>();
+        private static readonly GUIContent _label = new GUIContent();
+
         private static Vector2 Measure(GUIStyle style, string text)
         {
-            _measure.text = text;
-            return style.CalcSize(_measure);
+            var key = (style, text ?? string.Empty);
+            if (_measured.TryGetValue(key, out Vector2 size)) return size;
+            if (_measured.Count > 160) _measured.Clear();   // styles are replaced, never changed, when the theme or a scale changes
+            _measure.text = key.Item2;
+            size = style.CalcSize(_measure);
+            _measured[key] = size;
+            return size;
+        }
+
+        private static void Label(Rect r, string text, GUIStyle style)
+        {
+            _label.text = text;
+            GUI.Label(r, _label, style);
         }
 
         // The day counter and the day fraction mapped onto a 24h clock face.
@@ -528,7 +546,7 @@ namespace BarrkUI.UI
                         // North is the one you look for, so it is the one that is lit.
                         Color prev = key.normal.textColor;
                         key.normal.textColor = idx == 0 ? GiltFrameTheme.GoldBright : GiltFrameTheme.Parchment;
-                        GUI.Label(at, label, key);
+                        Label(at, label, key);
                         key.normal.textColor = prev;
                     }
                     else
@@ -696,8 +714,11 @@ namespace BarrkUI.UI
         // interface is being drawn, so every IMGUI draw after a rebuild was lost for that frame (the rest of the clock, the weight, the
         // compass; phase SH's SH3: 7 flicker frames of 656, all 7 on a rebuild frame, run 20261213-230330). Putting the real target back
         // (Graphics.activeColorBuffer / activeDepthBuffer, Graphics.SetRenderTarget) was not enough: 10 flicker frames of 666, run
-        // 20261213-231707, in-place redraws too. The viewport is the other thing a target switch sets (to the texture's size), and
-        // nothing sets it back for the rest of the GUI pass, so it is put back by hand to the screen's. Each texture has room to spare
+        // 20261213-231707, in-place redraws too), nor was the viewport (run 20261213-233504). The cause, found by leaving out one part
+        // of the redraw at a time (run 20261213-235933: 0 flicker frames only without the GUI.matrix change, and with no redraw at all):
+        // GUI.matrix was set back while the shadow's texture was still the target, and IMGUI works its clip out against the target
+        // active when the matrix is set, so every later draw of the frame was clipped away. GUI.matrix is now left alone when it is
+        // already the identity (it is, during VikingOS's OnGUI), and otherwise set back only after the target is. Each texture has room to spare
         // (32 px steps wide, 8 high) and is made again only when its line outgrows it, so a digit that changes the column's width by a
         // pixel makes nothing new (SH4: 21 made over 14 ticks before).
         internal static int ShadowBuilds { get; private set; }     // textures made
@@ -705,11 +726,6 @@ namespace BarrkUI.UI
         internal static RenderTexture LastShadowTexture { get; private set; }
 
         private const int SlotClockLabel = 0, SlotClockValue = 3, SlotWeightLabel = 6, SlotWeightValue = 7, SlotBearing = 8, SlotPinLabel = 9, SlotCount = 10;
-
-        // A TEST HOOK, set only by the client rig (phase SH's SH3) to find which part of a shadow redraw loses the frame's later draws:
-        // 0 as shipped; 1 no GUI.matrix change; 2 no GL matrix push/load/pop; 3 no clear; 4 no label drawn into the texture;
-        // 5 no redraw at all (the old shadow stays); 6 the label drawn in its own colour, not black. Never changed by a player.
-        internal static int ShadowVariant { get; set; }
 
         private sealed class ShadowSlot
         {
@@ -741,7 +757,7 @@ namespace BarrkUI.UI
                     GUI.color = prev;
                 }
             }
-            GUI.Label(r, text, style);
+            Label(r, text, style);
         }
 
         // The shadow of one line, in black, in its slot's texture. Drawn into the texture at (0.5, 0.5) + the line's own fraction of a
@@ -768,29 +784,29 @@ namespace BarrkUI.UI
 
             // The target the interface is being drawn into, saved as buffers: RenderTexture.active reads null here, and putting back null
             // would send every later draw of this frame somewhere that is never shown.
-            int v = ShadowVariant;
-            if (v == 5) { s.Text = text; s.Style = style; s.LineW = needW; s.LineH = needH; ShadowRenders++; return s.Texture; }
             RenderBuffer colourBefore = Graphics.activeColorBuffer, depthBefore = Graphics.activeDepthBuffer;
             RenderTexture before = RenderTexture.active;
             Matrix4x4 matrix = GUI.matrix;
+            bool setMatrix = !matrix.isIdentity;
             Color colour = style.normal.textColor;
             try
             {
                 RenderTexture.active = s.Texture;
-                if (v != 3) GL.Clear(true, true, ShadowClear);
-                if (v != 2) { GL.PushMatrix(); GL.LoadPixelMatrix(0f, w, h, 0f); }
-                if (v != 1) GUI.matrix = Matrix4x4.identity;
-                if (v != 6) style.normal.textColor = Color.black;
+                GL.Clear(true, true, ShadowClear);
+                GL.PushMatrix();
+                GL.LoadPixelMatrix(0f, w, h, 0f);
+                if (setMatrix) GUI.matrix = Matrix4x4.identity;
+                style.normal.textColor = Color.black;
                 float fx = r.x - Mathf.Floor(r.x), fy = r.y - Mathf.Floor(r.y);
-                if (v != 4) GUI.Label(new Rect(0.5f + fx, 0.5f + fy, r.width, r.height), text, style);
-                if (v != 2) GL.PopMatrix();
+                Label(new Rect(0.5f + fx, 0.5f + fy, r.width, r.height), text, style);
+                GL.PopMatrix();
             }
             finally
             {
                 style.normal.textColor = colour;
-                if (v != 1) GUI.matrix = matrix;
                 if (before != null) { RenderTexture.active = before; GL.Viewport(new Rect(0f, 0f, before.width, before.height)); }
                 else { Graphics.SetRenderTarget(colourBefore, depthBefore); GL.Viewport(new Rect(0f, 0f, Screen.width, Screen.height)); }
+                if (setMatrix) GUI.matrix = matrix;   // after the target: the clip is worked out against the target active now
             }
             s.Text = text; s.Style = style; s.LineW = needW; s.LineH = needH;
             ShadowRenders++;

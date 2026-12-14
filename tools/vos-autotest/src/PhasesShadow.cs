@@ -177,26 +177,12 @@ namespace VOSAutoTest
                 // At the end of every frame the clock's box is read back from the screen: T = its bright text pixels, S = how dark the spot
                 // just below-right of each is (where the shadow falls). A frame whose text drops out or doubles (T off the median by 35%) or
                 // whose shadow goes missing (S more than 0.12 brighter than the median) is a flicker; up to four are saved as pictures beside
-                // the frame before each (img/SH3-*.bmp). First, ~3 s under each of the test hook's variants (HudWidgets.ShadowVariant: one part
-                // of the redraw left out at a time), as INFO lines that name the part that loses the frame; then ~6 s as shipped, the check.
-                // (The screen's bottom-left corner was read too on run 20261213-233504: unchanged on every flicker frame, so the lost draws
-                // are not squeezed into a texture-sized viewport.)
+                // the frame before each (img/SH3-*.bmp). ~6 s. (Run 20261213-235933 found the cause with a test-only switch that left one part
+                // of the redraw out at a time: only leaving out the GUI.matrix change, or the redraw itself, gave 0 flicker frames.)
                 EnvMan.instance.m_debugTimeOfDay = true;
                 EnvMan.instance.m_debugTime = 0.5f;
                 p.m_lookPitch = -40f;
                 yield return Sec(2f);
-                string[] variantNames = { "as shipped", "no GUI.matrix change", "no GL matrix push/load/pop", "no clear", "no label drawn into the texture", "no redraw at all (control)", "the label in its own colour, not black" };
-                try
-                {
-                    for (int v = 1; v <= 6; v++)
-                    {
-                        HudWidgets.ShadowVariant = v;
-                        var tv = new TickRun();
-                        yield return MeasureTicks(3f, tv, "SH3-variant" + v, 1);
-                        Result("INFO", $"SH3 variant {v}, {variantNames[v]}", $"{tv.Frames} frames, {tv.Ticks} tick(s), {tv.Redraws} redraw frame(s), {tv.Bad.Count} flicker frame(s) ({tv.BadOnRedraw} on a redraw frame){(tv.Bad.Count > 0 ? ": " + tv.Bad[0] : "")}");
-                    }
-                }
-                finally { HudWidgets.ShadowVariant = 0; }
                 yield return Sec(0.5f);
                 var tr = new TickRun();
                 yield return MeasureTicks(6f, tr, "SH3-flicker", 4);
