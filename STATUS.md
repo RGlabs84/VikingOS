@@ -1,11 +1,11 @@
 <!-- CHECKPOINT -->
-- **Updated:** 2026-12-13 15:3x (W3; lead session "Dude in charge").
-- **Where:** the work is on `..\BarrkUI-wt` (branch feat/hidden-shout-wt, a git worktree), HEAD 6ae4793686fc554c9415325a068821d58715980e, DLL 89381952316206e2399f9f9af71d68d03aa11b06c18badf98eed21d11bc353cc (rebuilds to the same hash after commit). `BarrkUI` (feat/hidden-shout-chat-colours, 7c46a3b) is behind it and holds only uncommitted copies of rig changes the worktree also carries.
-- **Current task:** hitch fixes 4+5 (allocation, first opening) and the rule-7 tooltip fix are built; one `-Only I` run and one `-Only ED -Width 1600 -Height 900` run are queued (lead's word) on 89381952.
-- **Next step:** read both runs, report to the lead (bytes a frame shut/open, collections against the baseline's 1/1, first opening against 16 ms, retires, worst five; ED with the HUD-scaled margin, D5.5). Then the six-stone rune row.
-- **FAST-FORWARD PROCEDURE (only on the owner's word; the lead puts it to him at the publish decision):** (1) in `BarrkUI`, drop the uncommitted rig copies (the worktree carries the same changes): `git restore .` and remove `tools/stop-game.ps1`; (2) `git merge --ff-only refs/heads/feat/hidden-shout-wt`; (3) the main checkout's files are LF from an older checkout and `.gitattributes` now pins CRLF: `git rm -r --cached -q . ; git reset --hard` to write every text file CRLF, then `git ls-files --eol` must show no `w/lf` or `w/mixed` outside `-text` (chain step 1a checks it). Then remove the worktrees `BarrkUI-wt` and `BarrkUI-v0120` (the latter after the upgrade test).
-- **Blocked on:** the test lane (one mod at a time; Fatty first). The upgrade test (published 0.12.0 -> 0.13.0) and its control wait for VikingOS's turn.
-- **Open questions for the owner:** none waiting in chat; decisions go to review pages.
+- **Updated:** 2026-12-14 06:4x (W3; lead session "Dude in charge").
+- **Where:** code in `..\BarrkUI-hooks` (feat/hooks-wt), runs from `..\BarrkUI-wt` (feat/hidden-shout-wt, fast-forwarded from it). The release DLL is 4ee7e570fdc86d50a548bbdebde08b109d778ddfc9606c13b4ac8d25aa1ad13c (mod code at 5fc1a749c081684289c6c49a68d913af97631d2d), patcher 92aa0291c97fe86e6db5a62918e13a95ad4ce776f71f68789ae1829bc0b3a26c, both staged in BarrkUI-wt\HexiumDist.
+- **Current task:** 0.13.0 is tested; the owner's screen budget is spent (step 8 20261214-054403: 522 pass of 525, skips covered; Run A 20261214-060729: 69 pass of 70, skip covered; step 6 smoke 13 of 13; step 9 and 8c/8d carried). Design check 0c0986add29a62658fd32fc6141578cf510ecb14: 61 pass, 1 broken (D3.4), 0 missing, 1 not assessed (D3.1) of 63.
+- **Next step:** read the owner's verdicts on the README shots page (slug 8aa667a6-dac8-48d7-a1f6-1463c7a80e6c, collection picks) with db_list; commit the picked shots, README.src.md, shots.json and HexiumDist/README.md (now uncommitted in BarrkUI-hooks), redo what was sent back. Then D3.4 and D3.1 as the owner decides (both are with the lead).
+- **Blocked on:** the owner's verdicts (shots page) and his word on D3.4 (accept and reword, or a later run) and D3.1 (a run with debug logging on).
+- **FAST-FORWARD PROCEDURE (only on the owner's word):** as before: in `BarrkUI` drop the uncommitted rig copies, `git merge --ff-only refs/heads/feat/hidden-shout-wt`, rewrite every text file CRLF, check `git ls-files --eol`, then remove the worktrees.
+- **Open questions for the owner:** none in chat; D3.4 and D3.1 went to the lead (2026-12-14).
 <!-- /CHECKPOINT -->
 
 ## The owner's decisions recorded here (2026-12-13)
@@ -16,6 +16,15 @@
 - **Rune row:** "Grow the row to six". VikingOS's four, the quest rune (when the quest mod's QuestingQuestAPI is present), and one generic registration (VikingRunes.Capacity 1 with the quest mod, 2 without). The six-stone row goes on a review page before the Hall's README pictures are retaken.
 - **Generic hooks:** "Ship both anyway": VikingRunes and VikingWidgets ship in 0.13.0 with a test-only caller in the rig.
 - **The UO Art Skin, whole:** "Remove it in 0.13.0" (On mode, minimap radar art, the Hall's leather look, Strip). Saved configs naming Leather or Strip still load: read as Norse and UO Body.
+
+
+## To do in the next version (the owner's answers; NOT in the CHANGELOG or README)
+
+- **2026-12-14, the owner ("put on to-do list for next version only", on the lead's pop-up):** a 30.64 ms VikingOS frame after world
+  entry, 30.21 ms of it the chat window (ChatOverhaulWindow.Draw), most likely its first draw (Run A, run 20261214-060729, DLL 4ee7e570,
+  phase I's "the profiler's worst VikingOS frame since world entry"). Outside every 0.13.0 claim: not in the bag cycles. Find what that
+  first draw does (fonts, the emoji atlas, the strip's styles) and spread it out or prepare it ahead, as the gear panel's prewarm does.
+- **0.14.0, the owner's q08 (2026-12-13):** the menu pack's join button with a built-in server list (above, "Main-menu API q08").
 
 
 # VikingOS status
