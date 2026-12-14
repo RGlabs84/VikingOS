@@ -19,7 +19,7 @@ namespace BarrkUI.MenuPack
     {
         internal const int ApiVersion = 1;
         internal const string FileName = "vikingos-menu.json";
-        internal const long MaxPicture = 8L << 20, MaxMusic = 20L << 20;   // bytes: a pack is read whole, on the main thread
+        internal const long MaxPicture = 8L << 20, MaxMusic = 20L << 20, MaxScene = 32L << 20, MaxBundle = 512L << 20;   // bytes: a pack is read whole, on the main thread
 
         // the buttons a pack may hide, by their click (Valheim's own wiring, never their names or order); Start Game, Settings and Quit can
         // never be hidden: a player always keeps a way into the game, to its settings and out of it
@@ -31,6 +31,13 @@ namespace BarrkUI.MenuPack
 
         internal string Folder;
         internal string Name = "", TitleText = "", TitleImage, Background, LoadingScreen, Music;
+        // the replacement scene (0.13.0, the scene-API page): a piece list (scene.json, .blueprint, .vbuild) and/or an asset bundle, placed with
+        // its origin at Valheim's character spot moved by SceneOffset (metres) and turned by SceneYaw (degrees); camera spots the pack names
+        // win over the scene file's own
+        internal string Scene, SceneBundle, ScenePrefab = "";
+        internal float[] SceneOffset = { 0f, 0f, 0f };
+        internal float SceneYaw;
+        internal SceneSpot Camera, CharacterCamera, CharacterPoint;
         internal readonly List<string> HideButtons = new List<string>();
         internal readonly List<string> SplashCards = new List<string>();
 
@@ -64,6 +71,14 @@ namespace BarrkUI.MenuPack
             p.Background = p.FileOf(j["background"], "background", new[] { ".png", ".jpg", ".jpeg" }, MaxPicture, log);
             p.LoadingScreen = p.FileOf(j["loadingScreen"], "loadingScreen", new[] { ".png", ".jpg", ".jpeg" }, MaxPicture, log);
             p.Music = p.FileOf(j["music"], "music", new[] { ".ogg" }, MaxMusic, log);
+            p.Scene = p.FileOf(j["scene"], "scene", new[] { ".json", ".blueprint", ".vbuild" }, MaxScene, log);
+            p.SceneBundle = p.FileOf(j["sceneBundle"], "sceneBundle", new[] { ".bundle", ".assets", ".unity3d", "" }, MaxBundle, log);
+            p.ScenePrefab = Text(j["scenePrefab"], 100);
+            p.SceneOffset = SceneSpot.Floats(j["sceneOffset"], 3) ?? p.SceneOffset;
+            p.SceneYaw = j["sceneYaw"] != null && (j["sceneYaw"].Type == JTokenType.Float || j["sceneYaw"].Type == JTokenType.Integer) ? (float)j["sceneYaw"] : 0f;
+            p.Camera = SceneSpot.Parse(j["camera"]);
+            p.CharacterCamera = SceneSpot.Parse(j["characterCamera"]);
+            p.CharacterPoint = SceneSpot.Parse(j["characterPoint"]);
             if (j["hideButtons"] is JArray hide)
                 foreach (JToken t in hide)
                 {
@@ -78,7 +93,8 @@ namespace BarrkUI.MenuPack
                     if (f != null) p.SplashCards.Add(f);
                 }
             log($"menu pack \"{p.Name}\" from {p.Folder}: title {(p.TitleImage != null ? "picture" : p.TitleText.Length > 0 ? "text" : "Valheim's")}, background {(p.Background != null ? "yes" : "no")}, " +
-                $"loading screen {(p.LoadingScreen != null ? "yes" : "no")}, music {(p.Music != null ? "yes" : "no")}, {p.HideButtons.Count} button(s) hidden, {p.SplashCards.Count} splash card(s)");
+                $"loading screen {(p.LoadingScreen != null ? "yes" : "no")}, music {(p.Music != null ? "yes" : "no")}, scene {(p.Scene != null ? Path.GetFileName(p.Scene) : "no")}, " +
+                $"scene bundle {(p.SceneBundle != null ? Path.GetFileName(p.SceneBundle) : "no")}, {p.HideButtons.Count} button(s) hidden, {p.SplashCards.Count} splash card(s)");
             return p;
         }
 
@@ -139,7 +155,7 @@ namespace BarrkUI.MenuPack
         }
 
         // ---- the two settings, as the .cfg file has them (the patcher runs before VikingOS's ConfigFile exists, so it reads the text)
-        internal const string Section = "9 - Main Menu", KeyUse = "Use Menu Pack", KeyCard = "Studio Card On Start";
+        internal const string Section = "9 - Main Menu", KeyUse = "Use Menu Pack", KeyCard = "Studio Card On Start", KeyCap = "Menu Scene Piece Cap";
 
         internal static string CfgValue(string cfgPath, string key, string fallback)
         {

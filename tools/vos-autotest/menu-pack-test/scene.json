@@ -1,0 +1,159 @@
+{
+  "apiVersion": 1,
+  "name": "VOS test scene",
+  "camera": {
+    "position": [
+      0,
+      4,
+      -14
+    ],
+    "lookAt": [
+      0,
+      1,
+      0
+    ]
+  },
+  "pieces": [
+    {
+      "prefab": "woodwall",
+      "position": [
+        0.0,
+        0,
+        6.0
+      ],
+      "rotation": [
+        0,
+        0.0,
+        0,
+        1.0
+      ]
+    },
+    {
+      "prefab": "woodwall",
+      "position": [
+        4.243,
+        0,
+        4.243
+      ],
+      "rotation": [
+        0,
+        0.38268,
+        0,
+        0.92388
+      ]
+    },
+    {
+      "prefab": "woodwall",
+      "position": [
+        6.0,
+        0,
+        0.0
+      ],
+      "rotation": [
+        0,
+        0.70711,
+        0,
+        0.70711
+      ]
+    },
+    {
+      "prefab": "woodwall",
+      "position": [
+        4.243,
+        0,
+        -4.243
+      ],
+      "rotation": [
+        0,
+        0.92388,
+        0,
+        0.38268
+      ]
+    },
+    {
+      "prefab": "woodwall",
+      "position": [
+        -4.243,
+        0,
+        -4.243
+      ],
+      "rotation": [
+        0,
+        0.92388,
+        0,
+        -0.38268
+      ]
+    },
+    {
+      "prefab": "woodwall",
+      "position": [
+        -6.0,
+        0,
+        -0.0
+      ],
+      "rotation": [
+        0,
+        0.70711,
+        0,
+        -0.70711
+      ]
+    },
+    {
+      "prefab": "woodwall",
+      "position": [
+        -4.243,
+        0,
+        4.243
+      ],
+      "rotation": [
+        0,
+        0.38268,
+        0,
+        -0.92388
+      ]
+    },
+    {
+      "prefab": "fire_pit",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "prefab": "piece_groundtorch_wood",
+      "position": [
+        2.5,
+        0,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "lit": false
+    },
+    {
+      "prefab": "vos_no_such_piece",
+      "position": [
+        0,
+        0,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ]
+}

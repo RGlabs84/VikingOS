@@ -23,6 +23,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Menu/MenuPackFile.cs" Link="MenuPackFile.cs" />
+    <Compile Include="../Menu/MenuSceneFile.cs" Link="MenuSceneFile.cs" />
     <EmbeddedResource Include="Art/thorium-wubarrk-production.jpg" LogicalName="thorium-wubarrk-production.jpg" />
   </ItemGroup>
   <ItemGroup>

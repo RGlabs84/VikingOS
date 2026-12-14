@@ -13,5 +13,24 @@
   ],
   "splashCards": [
     "card.jpg"
-  ]
+  ],
+  "scene": "scene.json",
+  "sceneBundle": "guards.bundle",
+  "sceneOffset": [
+    0,
+    0,
+    0
+  ],
+  "characterPoint": {
+    "position": [
+      3,
+      0,
+      3
+    ],
+    "lookAt": [
+      0,
+      1,
+      0
+    ]
+  }
 }

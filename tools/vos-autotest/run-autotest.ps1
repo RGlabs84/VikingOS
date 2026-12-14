@@ -20,7 +20,7 @@
 #
 # Exit: 0 PASS, 1 FAIL, 2 setup error (nothing run), 3 not safe to start, 4 NOT ASSESSED (did not finish, or checks skipped).
 # -QuestDll <path>: the quest mod's DLL as its own chain passed it (copied into plugins\QuestMod, never built against), for phase QA.
-param([int]$Timeout = 1500, [switch]$Keep, [switch]$Dry, [switch]$Baseline, [string]$Only = "", [string]$QuestDll = "", [int]$Width = 1920, [int]$Height = 1080, [switch]$QuestTestQuests, [switch]$ApiTest, [switch]$MenuPack)
+param([int]$Timeout = 1500, [switch]$Keep, [switch]$Dry, [switch]$Baseline, [string]$Only = "", [string]$QuestDll = "", [int]$Width = 1920, [int]$Height = 1080, [switch]$QuestTestQuests, [switch]$ApiTest, [switch]$MenuPack, [switch]$ExampleScene)
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\..\stop-game.ps1"
 
@@ -58,6 +58,7 @@ $SplashDll = "$Mod\Splash\bin\VikingOS.Splash.dll"
 # -MenuPack: the TEST menu pack (tools\vos-autotest\menu-pack-test, made by make_test_pack.py) in the run's config, for phase MM and the splash.
 $TestPack = "$Here\menu-pack-test"
 if ($MenuPack -and -not (Test-Path "$TestPack\vikingos-menu.json")) { Write-Output "missing $TestPack (-MenuPack: run make_test_pack.py first)"; exit 2 }
+if ($MenuPack -and $ExampleScene) { Write-Output "-MenuPack and -ExampleScene are two different packs: give one"; exit 2 }
 if ($MenuPack -and -not (Test-Path $SplashDll)) { Write-Output "missing $SplashDll (-MenuPack: build Splash\VikingOS.Splash.csproj first)"; exit 2 }
 if ($ApiTest -and -not (Test-Path $ApiTestDll)) { Write-Output "missing $ApiTestDll (-ApiTest: build tools\vos-apitest first)"; exit 2 }
 # The window is 1920 x 1080 (Autotester Standard v2.2); -Width/-Height give another, for a check at a second resolution (the demo layouts).
@@ -111,6 +112,20 @@ if ($MenuPack) {
     New-Item -ItemType Directory -Force "$ClientGame\BepInEx\config\VikingOS\MenuPack" | Out-Null
     Copy-Item "$TestPack\*" "$ClientGame\BepInEx\config\VikingOS\MenuPack\" -Force
     Log "the TEST menu pack is in the run's config (-MenuPack)"
+    # the scene's asset bundle: TerroritySmellatory's guards (Unity 6000.0.61f1, loads in Valheim), copied in for the run only, never committed
+    $Guards = "$Mod\..\TerroritySmellatory\Assets\terroritysmellatory-guards.bundle"
+    if (Test-Path $Guards) { Copy-Item $Guards "$ClientGame\BepInEx\config\VikingOS\MenuPack\guards.bundle" -Force; Log "the scene's test bundle: $Guards, sha256 $((Get-FileHash $Guards).Hash)" }
+    else { Log "no test bundle ($Guards missing): the bundle check will be NOT ASSESSED" }
+}
+if ($ExampleScene) {
+    # the EXAMPLE pack with the EXAMPLE scene (Menu\ExampleScene, not in the package until the owner approves its pictures): for its review page
+    New-Item -ItemType Directory -Force "$ClientGame\BepInEx\config\VikingOS\MenuPack" | Out-Null
+    Copy-Item "$Mod\Menu\ExamplePack\*" "$ClientGame\BepInEx\config\VikingOS\MenuPack\" -Force
+    Copy-Item "$Mod\Menu\ExampleScene\scene.json" "$ClientGame\BepInEx\config\VikingOS\MenuPack\" -Force
+    $ex = Get-Content "$ClientGame\BepInEx\config\VikingOS\MenuPack\vikingos-menu.example.json" -Raw | ConvertFrom-Json
+    $ex | Add-Member -NotePropertyName scene -NotePropertyValue "scene.json" -Force
+    [IO.File]::WriteAllText("$ClientGame\BepInEx\config\VikingOS\MenuPack\vikingos-menu.json", ($ex | ConvertTo-Json -Depth 5), (New-Object System.Text.UTF8Encoding($false)))
+    Log "the EXAMPLE menu pack with the example scene is in the run's config (-ExampleScene)"
 }
 if ($ApiTest) {
     # Installed even with -Baseline (VikingOS absent): then it must do nothing and log once.
@@ -172,6 +187,7 @@ try {
     $env:VOS_AUTOTEST_TRANSLATIONS = "$Mod\Translations"
     if ($Baseline) { $env:VOS_HITCH_BASELINE = "1" }
     if ($MenuPack) { $env:VOS_MENU_PACK = "1"; $env:VOS_SPLASH_SHOTS = "$Run\img" }
+    if ($ExampleScene) { $env:VOS_MENU_PACK = "example"; $env:VOS_SPLASH_SHOTS = "$Run\img" }
     if ($QuestTestQuests) { $env:VOS_QUEST_TESTQUESTS = "1"; Log "the quest mod's test quests are switched on for the whole run (-QuestTestQuests)" }
     if ($Only) { $env:VOS_ONLY = $Only; Log "ONLY phases $Only (a short run: the other phases are not run, and the verdict is NOT ASSESSED for them)" }
     $cliArgs = @("--doorstop-enabled", "true", "--doorstop-target-assembly", "`"$ClientGame\BepInEx\core\BepInEx.Preloader.dll`"",

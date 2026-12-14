@@ -29,8 +29,24 @@ The reference is `API.md` beside this file. Where the two disagree, API.md and t
 ## 5. A rune and a HUD widget (VikingRunes, VikingWidgets): steps
 (to write when built.)
 
-## 6. A main-menu card: steps
-(to write when built.)
+## 6. A menu pack and a replacement scene: steps
+The owner asked for this how-to (the scene-API page, 2026-12-13). API.md section 5 has every field.
+1. **Make the folder** `BepInEx/config/VikingOS/MenuPack/` (or, for a modpack, any folder under its plugins) with a `vikingos-menu.json`
+   holding `"apiVersion": 1` and a `name`. Copy `plugins/MenuPack-Example` as a start; rename its file to `vikingos-menu.json`.
+2. **Pictures and music** are file names in that folder: `titleImage` or `titleText`, `background`, `loadingScreen` (`.png`/`.jpg`, at
+   most 8 MB), `music` (`.ogg`), `splashCards` (up to 4). `hideButtons` from: credits, cinematics, boardgame, merch, changelog, log.
+   Never ask to hide start, settings or quit: VikingOS refuses it.
+3. **A scene of build pieces:** in a world (single-player or admin), build it, stand in its middle facing the view you want, run
+   `vikingos_menuscene save <radius>`; stand where the character should stand on the character select and run `vikingos_menuscene character`.
+   Or name a PlanBuild `.blueprint`/`.vbuild` in `scene` and give `camera` (and `characterCamera`, `characterPoint`) in the pack.
+   Only BUILD PIECES can be placed at the menu: no trees, rocks or creatures.
+4. **A scene from Unity** (for trees, creatures, your own models): one prefab in an asset bundle built with Unity 6000.0.x; name it in
+   `sceneBundle` and `scenePrefab`. Put empty objects named `VikingOS Camera`, `VikingOS Character Camera`, `VikingOS Character Point` in the
+   prefab for the views. No scripts: VikingOS removes every script that is not Unity's own. Animators play.
+5. **Place it:** the scene's origin stands at Valheim's character spot; move it with `sceneOffset` `[x, y, z]` and turn it with `sceneYaw`.
+   Valheim's ground stays, so lift or lower the scene with the offset's y until it sits on the ground.
+6. **Check it:** start the game and read the `[menu pack]` and `[menu scene]` lines in `BepInEx/LogOutput.log`: what was found, what was
+   refused and why, the pieces not placed by name, Valheim's props hidden, where the camera stands. Use Menu Pack off gives Valheim's own back.
 
 ## 7. Checking your integration
 (to write: the shape check against a given DLL, the client test's phases, what a NOT ASSESSED line means.)

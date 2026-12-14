@@ -1,0 +1,378 @@
+{
+  "apiVersion": 1,
+  "name": "Example: a campsite yard",
+  "camera": {
+    "position": [
+      0,
+      3.2,
+      -11
+    ],
+    "lookAt": [
+      0,
+      1.0,
+      1.5
+    ]
+  },
+  "characterCamera": {
+    "position": [
+      1.2,
+      1.6,
+      -4.2
+    ],
+    "lookAt": [
+      0.6,
+      1.1,
+      -1.8
+    ]
+  },
+  "characterPoint": {
+    "position": [
+      0.6,
+      0,
+      -1.8
+    ],
+    "lookAt": [
+      0.6,
+      0,
+      -4
+    ]
+  },
+  "pieces": [
+    {
+      "prefab": "fire_pit",
+      "position": [
+        0,
+        0.0,
+        0
+      ],
+      "rotation": [
+        0,
+        0.0,
+        0,
+        1.0
+      ]
+    },
+    {
+      "prefab": "piece_bench01",
+      "position": [
+        0.0,
+        0.0,
+        3.2
+      ],
+      "rotation": [
+        0,
+        1.0,
+        0,
+        0.0
+      ]
+    },
+    {
+      "prefab": "piece_bench01",
+      "position": [
+        2.771,
+        0.0,
+        -1.6
+      ],
+      "rotation": [
+        0,
+        0.5,
+        0,
+        -0.86603
+      ]
+    },
+    {
+      "prefab": "piece_bench01",
+      "position": [
+        -2.771,
+        0.0,
+        -1.6
+      ],
+      "rotation": [
+        0,
+        -0.5,
+        0,
+        -0.86603
+      ]
+    },
+    {
+      "prefab": "piece_chair",
+      "position": [
+        -2.4,
+        0.0,
+        -2.4
+      ],
+      "rotation": [
+        0,
+        0.38268,
+        0,
+        0.92388
+      ]
+    },
+    {
+      "prefab": "piece_workbench",
+      "position": [
+        6.5,
+        0.0,
+        2.0
+      ],
+      "rotation": [
+        0,
+        0.81915,
+        0,
+        -0.57358
+      ]
+    },
+    {
+      "prefab": "piece_chest_wood",
+      "position": [
+        6.0,
+        0.0,
+        -1.2
+      ],
+      "rotation": [
+        0,
+        0.70711,
+        0,
+        -0.70711
+      ]
+    },
+    {
+      "prefab": "piece_chest_wood",
+      "position": [
+        6.0,
+        0.0,
+        -2.6
+      ],
+      "rotation": [
+        0,
+        0.73728,
+        0,
+        -0.67559
+      ]
+    },
+    {
+      "prefab": "Cart",
+      "position": [
+        -6.5,
+        0.0,
+        3.0
+      ],
+      "rotation": [
+        0,
+        0.81915,
+        0,
+        0.57358
+      ]
+    },
+    {
+      "prefab": "piece_groundtorch_wood",
+      "position": [
+        -5,
+        0.0,
+        -5
+      ],
+      "rotation": [
+        0,
+        0.0,
+        0,
+        1.0
+      ]
+    },
+    {
+      "prefab": "piece_groundtorch_wood",
+      "position": [
+        5,
+        0.0,
+        -5
+      ],
+      "rotation": [
+        0,
+        0.0,
+        0,
+        1.0
+      ]
+    },
+    {
+      "prefab": "piece_groundtorch_wood",
+      "position": [
+        -5,
+        0.0,
+        5
+      ],
+      "rotation": [
+        0,
+        0.0,
+        0,
+        1.0
+      ]
+    },
+    {
+      "prefab": "piece_groundtorch_wood",
+      "position": [
+        5,
+        0.0,
+        5
+      ],
+      "rotation": [
+        0,
+        0.0,
+        0,
+        1.0
+      ]
+    },
+    {
+      "prefab": "piece_sharpstakes",
+      "position": [
+        -8.457,
+        0.0,
+        3.078
+      ],
+      "rotation": [
+        0,
+        -0.57358,
+        0,
+        0.81915
+      ]
+    },
+    {
+      "prefab": "piece_sharpstakes",
+      "position": [
+        -7.461,
+        0.0,
+        5.033
+      ],
+      "rotation": [
+        0,
+        -0.46947,
+        0,
+        0.88295
+      ]
+    },
+    {
+      "prefab": "piece_sharpstakes",
+      "position": [
+        -6.022,
+        0.0,
+        6.688
+      ],
+      "rotation": [
+        0,
+        -0.35837,
+        0,
+        0.93358
+      ]
+    },
+    {
+      "prefab": "piece_sharpstakes",
+      "position": [
+        -4.225,
+        0.0,
+        7.947
+      ],
+      "rotation": [
+        0,
+        -0.24192,
+        0,
+        0.9703
+      ]
+    },
+    {
+      "prefab": "piece_sharpstakes",
+      "position": [
+        -2.177,
+        0.0,
+        8.733
+      ],
+      "rotation": [
+        0,
+        -0.12187,
+        0,
+        0.99255
+      ]
+    },
+    {
+      "prefab": "piece_sharpstakes",
+      "position": [
+        0.0,
+        0.0,
+        9.0
+      ],
+      "rotation": [
+        0,
+        0.0,
+        0,
+        1.0
+      ]
+    },
+    {
+      "prefab": "piece_sharpstakes",
+      "position": [
+        2.177,
+        0.0,
+        8.733
+      ],
+      "rotation": [
+        0,
+        0.12187,
+        0,
+        0.99255
+      ]
+    },
+    {
+      "prefab": "piece_sharpstakes",
+      "position": [
+        4.225,
+        0.0,
+        7.947
+      ],
+      "rotation": [
+        0,
+        0.24192,
+        0,
+        0.9703
+      ]
+    },
+    {
+      "prefab": "piece_sharpstakes",
+      "position": [
+        6.022,
+        0.0,
+        6.688
+      ],
+      "rotation": [
+        0,
+        0.35837,
+        0,
+        0.93358
+      ]
+    },
+    {
+      "prefab": "piece_sharpstakes",
+      "position": [
+        7.461,
+        0.0,
+        5.033
+      ],
+      "rotation": [
+        0,
+        0.46947,
+        0,
+        0.88295
+      ]
+    },
+    {
+      "prefab": "piece_sharpstakes",
+      "position": [
+        8.457,
+        0.0,
+        3.078
+      ],
+      "rotation": [
+        0,
+        0.57358,
+        0,
+        0.81915
+      ]
+    }
+  ]
+}

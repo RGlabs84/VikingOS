@@ -1,0 +1,387 @@
+// VikingOS's MENU SCENE in the game (0.13.0): builds a menu pack's replacement scene behind the main menu and the character select, from the
+// owner's answers on the scene-API page (2026-12-13). The piece lists are MenuSceneFile.cs; the pack's other pieces are MainMenuPack.cs.
+//
+// HOW A PIECE IS PLACED WITH NO WORLD. The menu has no ZNetScene (1.0.32): its ObjectDB holds the build tools, whose piece tables reach every
+// build piece, vanilla and modded (VALtima's menu scene found the same, 2026-10). Valheim's own placement ghost (Player.SetupPlacementGhost,
+// Player.cs:3467-3600) instantiates a piece with ZNetView.m_forceDisableInit and then strips joints, rigidbodies, lights and scripts. This is
+// stricter: each piece is instantiated under an INACTIVE parent, so no game script's Awake ever runs, and before the parent is switched on
+// every MonoBehaviour that is not Unity's own is destroyed (the game's, a mod's), with every Joint and Rigidbody, and every Collider is
+// switched off. What stays is Unity's: renderers, LOD groups, lights, particles, animators. A fireplace is lit as its own children show it
+// (Fireplace.m_enabledObject and the high/low flames). The same strip runs on an asset bundle's prefab, so a bundle carries data, never code.
+//
+// WHERE. The scene's origin goes at Valheim's character spot (FejdStartup.m_characterPreviewPoint), moved by the pack's sceneOffset and turned
+// by its sceneYaw; Valheim's ground, sea and sky stay (the owner's answer). Valheim's own props whose bounds meet the scene's are hidden (named
+// in the log). The camera follows FejdStartup.m_cameraMarkerMain (FejdStartup.UpdateCamera, :2624-2646), so the scene moves that marker, and the
+// character select's (m_cameraMarkerCharacter, m_characterPreviewPoint) when the scene names them. FejdStartup.Start calls SetupGui before
+// SetupObjectDB (:429-432), so the scene is built from a Start postfix, a frame later.
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using BarrkUI.Configuration;
+using HarmonyLib;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace BarrkUI.MenuPack
+{
+    internal static class MenuSceneHost
+    {
+        internal const string RootName = "VikingOS menu scene";
+        internal const string MarkerCamera = "VikingOS Camera", MarkerCharacterCamera = "VikingOS Character Camera", MarkerCharacterPoint = "VikingOS Character Point";
+        private const int PerFrame = 150;
+
+        // what was done, for the log and the client test's phase MS
+        internal static GameObject Root;
+        internal static int Placed, Missing, Stripped;
+        internal static bool BundlePlaced, Done, CameraMoved, CharacterMoved;
+        internal static readonly List<string> MissingNames = new List<string>(), HiddenProps = new List<string>();
+        internal static Bounds SceneBounds;
+
+        private static void Log(string s) => Plugin.Log.LogInfo("[menu scene] " + s);
+
+        [HarmonyPatch(typeof(FejdStartup), "Start")]
+        private static class StartPatch
+        {
+            private static void Postfix(FejdStartup __instance)
+            {
+                MenuPackFile p = MainMenuPack.Current();
+                if (p == null || (p.Scene == null && p.SceneBundle == null) || __instance == null || Root != null) return;
+                __instance.StartCoroutine(Build(__instance, p));
+            }
+        }
+
+        private static IEnumerator Build(FejdStartup fs, MenuPackFile p)
+        {
+            yield return null;   // after SetupObjectDB and every mod's piece registration on it
+            float began = Time.realtimeSinceStartup;
+            int cap = ConfigManager.menuSceneCap != null ? Mathf.Max(0, ConfigManager.menuSceneCap.Value) : 10000;
+            MenuSceneFile scene = p.Scene != null ? MenuSceneFile.Read(p.Scene, cap, Log) : null;
+            Quaternion yaw = Quaternion.Euler(0f, p.SceneYaw, 0f);
+            Vector3 origin = fs.m_characterPreviewPoint.position + new Vector3(p.SceneOffset[0], p.SceneOffset[1], p.SceneOffset[2]);
+            Root = new GameObject(RootName);
+            Root.SetActive(false);
+            Root.transform.SetPositionAndRotation(origin, yaw);
+            var pieces = new GameObject("Pieces");
+            pieces.transform.SetParent(Root.transform, false);
+
+            if (scene != null && scene.Pieces.Count > 0)
+            {
+                Dictionary<string, GameObject> index = PieceIndex();
+                Log($"{index.Count} build piece(s) can be placed at the menu (the build tools' piece tables)");
+                int n = 0;
+                foreach (ScenePiece sp in scene.Pieces)
+                {
+                    if (!index.TryGetValue(sp.Prefab, out GameObject prefab))
+                    {
+                        Missing++;
+                        if (!MissingNames.Contains(sp.Prefab) && MissingNames.Count < 20) MissingNames.Add(sp.Prefab);
+                        continue;
+                    }
+                    try { Place(prefab, sp, pieces.transform); Placed++; }
+                    catch (Exception e) { Missing++; Plugin.Log.LogWarning($"[menu scene] {sp.Prefab}: {e.Message}"); }
+                    if (++n % PerFrame == 0) yield return null;
+                }
+                if (Missing > 0) Log($"{Missing} piece(s) not placed: no such build piece here (a mod not installed?): {string.Join(", ", MissingNames.ToArray())}");
+            }
+
+            GameObject bundleRoot = null;
+            if (p.SceneBundle != null)
+            {
+                AssetBundleCreateRequest req = AssetBundle.LoadFromFileAsync(p.SceneBundle);
+                yield return req;
+                try { bundleRoot = PlaceBundle(req.assetBundle, p, Root.transform); }
+                catch (Exception e) { Plugin.Log.LogWarning($"[menu scene] the bundle {Path.GetFileName(p.SceneBundle)} failed, no bundle: {e.Message}"); }
+            }
+
+            if (Placed == 0 && bundleRoot == null)
+            {
+                Log("nothing to show: Valheim's own scene stays");
+                UnityEngine.Object.Destroy(Root);
+                Root = null;
+                yield break;
+            }
+
+            try
+            {
+                Root.SetActive(true);
+                if (Placed > 0) StaticBatchingUtility.Combine(pieces);   // pieces never move: fewer draw calls (never the bundle: it may animate)
+                SceneBounds = BoundsOf(Root);
+                HideValheimProps(fs, SceneBounds);
+                Markers(fs, p, scene, bundleRoot, yaw, origin);
+                Done = true;
+                Log($"built in {Time.realtimeSinceStartup - began:0.00} s: {Placed} piece(s), bundle {(BundlePlaced ? "yes" : "no")}, {Stripped} script(s) removed, " +
+                    $"bounds centre {SceneBounds.center} size {SceneBounds.size}; Valheim's props hidden: {(HiddenProps.Count > 0 ? string.Join(", ", HiddenProps.Distinct().ToArray()) : "none")}");
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning($"[menu scene] failed, Valheim's own scene stays: {e}");
+                if (Root != null) UnityEngine.Object.Destroy(Root);
+                Root = null;
+            }
+        }
+
+        // every build piece the menu's ObjectDB can reach: each item's piece table (hammer, hoe, cultivator, and the modded tools)
+        internal static Dictionary<string, GameObject> PieceIndex()
+        {
+            var index = new Dictionary<string, GameObject>(StringComparer.Ordinal);
+            if (ObjectDB.instance == null) return index;
+            foreach (GameObject item in ObjectDB.instance.m_items)
+            {
+                PieceTable table = item != null ? item.GetComponent<ItemDrop>()?.m_itemData?.m_shared?.m_buildPieces : null;
+                if (table == null) continue;
+                foreach (GameObject piece in table.m_pieces)
+                    if (piece != null && !index.ContainsKey(piece.name)) index[piece.name] = piece;
+            }
+            return index;
+        }
+
+        private static void Place(GameObject prefab, ScenePiece sp, Transform parent)
+        {
+            GameObject go = UnityEngine.Object.Instantiate(prefab, parent, false);   // the parent is inactive: no Awake runs
+            go.name = prefab.name;
+            go.transform.localPosition = new Vector3(sp.Position[0], sp.Position[1], sp.Position[2]);
+            go.transform.localRotation = Normal(sp.Rotation);
+            go.transform.localScale = new Vector3(sp.Scale[0], sp.Scale[1], sp.Scale[2]);
+            foreach (Fireplace f in go.GetComponentsInChildren<Fireplace>(true)) LightFire(f, sp.Lit);
+            Strip(go);
+        }
+
+        private static Quaternion Normal(float[] q)
+        {
+            var r = new Quaternion(q[0], q[1], q[2], q[3]);
+            float m = Mathf.Sqrt(r.x * r.x + r.y * r.y + r.z * r.z + r.w * r.w);
+            return m < 0.0001f ? Quaternion.identity : new Quaternion(r.x / m, r.y / m, r.z / m, r.w / m);
+        }
+
+        // a fire as its own children show it, the way Fireplace.UpdateFireplace sets them when it burns (dry, full)
+        private static void LightFire(Fireplace f, bool lit)
+        {
+            if (f.m_enabledObject != null) f.m_enabledObject.SetActive(lit);
+            if (f.m_enabledObjectHigh != null) f.m_enabledObjectHigh.SetActive(lit);
+            if (f.m_enabledObjectLow != null) f.m_enabledObjectLow.SetActive(false);
+            if (f.m_fullObject != null) f.m_fullObject.SetActive(lit);
+            if (f.m_halfObject != null) f.m_halfObject.SetActive(false);
+            if (f.m_emptyObject != null) f.m_emptyObject.SetActive(!lit);
+        }
+
+        internal static bool IsUnity(Type t)
+        {
+            string a = t.Assembly.GetName().Name;
+            return a.StartsWith("UnityEngine", StringComparison.Ordinal) || a.StartsWith("Unity.", StringComparison.Ordinal);
+        }
+
+        // data only: every script that is not Unity's own goes (the game's, a mod's, a bundle's), and nothing moves by physics or blocks
+        internal static void Strip(GameObject go)
+        {
+            foreach (Joint j in go.GetComponentsInChildren<Joint>(true)) UnityEngine.Object.DestroyImmediate(j);
+            foreach (Rigidbody r in go.GetComponentsInChildren<Rigidbody>(true)) UnityEngine.Object.DestroyImmediate(r);
+            foreach (Collider c in go.GetComponentsInChildren<Collider>(true)) c.enabled = false;
+            foreach (Camera c in go.GetComponentsInChildren<Camera>(true)) UnityEngine.Object.DestroyImmediate(c);
+            foreach (AudioListener l in go.GetComponentsInChildren<AudioListener>(true)) UnityEngine.Object.DestroyImmediate(l);
+            for (int pass = 0; pass < 3; pass++)   // a script another one requires goes on a later pass
+            {
+                bool left = false;
+                foreach (MonoBehaviour mb in go.GetComponentsInChildren<MonoBehaviour>(true))
+                {
+                    if (mb == null || IsUnity(mb.GetType())) continue;
+                    try { UnityEngine.Object.DestroyImmediate(mb); Stripped++; }
+                    catch { left = true; }
+                }
+                if (!left) break;
+            }
+        }
+
+        // the bundle's prefab: scenePrefab, or the bundle's only (first) GameObject; placed at the origin, stripped like a piece
+        private static GameObject PlaceBundle(AssetBundle bundle, MenuPackFile p, Transform parent)
+        {
+            if (bundle == null) { Log($"{Path.GetFileName(p.SceneBundle)} is not an asset bundle this game can read (built with Unity 6000.0.x? see the log above): no bundle"); return null; }
+            GameObject prefab = p.ScenePrefab.Length > 0 ? bundle.LoadAsset<GameObject>(p.ScenePrefab) : bundle.LoadAllAssets<GameObject>().FirstOrDefault();
+            if (prefab == null)
+            {
+                Log($"the bundle has no prefab {(p.ScenePrefab.Length > 0 ? "\"" + p.ScenePrefab + "\"" : "at all")} (it holds: {string.Join(", ", bundle.GetAllAssetNames().Take(10).ToArray())}): no bundle");
+                return null;
+            }
+            GameObject go = UnityEngine.Object.Instantiate(prefab, parent, false);
+            go.name = "Bundle " + prefab.name;
+            int before = Stripped;
+            Strip(go);
+            BundlePlaced = true;
+            Log($"bundle {Path.GetFileName(p.SceneBundle)}: \"{prefab.name}\" placed ({go.GetComponentsInChildren<Renderer>(true).Length} renderer(s), " +
+                $"{go.GetComponentsInChildren<Animator>(true).Length} animator(s), {Stripped - before} script(s) removed: a bundle carries data, never code)");
+            return go;
+        }
+
+        private static Bounds BoundsOf(GameObject root)
+        {
+            Renderer[] rs = root.GetComponentsInChildren<Renderer>();
+            if (rs.Length == 0) return new Bounds(root.transform.position, Vector3.one * 4f);
+            Bounds b = rs[0].bounds;
+            foreach (Renderer r in rs) b.Encapsulate(r.bounds);
+            return b;
+        }
+
+        // Valheim's own props inside the scene's space (its campfire, its stones) are hidden; its ground, sea and sky stay: anything larger
+        // than 80 m, or named like ground, water or sky is never touched
+        private static void HideValheimProps(FejdStartup fs, Bounds scene)
+        {
+            Bounds near = scene;
+            near.Expand(4f);
+            foreach (GameObject top in SceneManager.GetActiveScene().GetRootGameObjects())
+            {
+                if (top == Root || top == fs.gameObject || top.GetComponentInChildren<Canvas>(true) != null && top.GetComponentInChildren<Renderer>(true) == null) continue;
+                foreach (Renderer r in top.GetComponentsInChildren<Renderer>())
+                {
+                    if (!r.enabled || r.transform.IsChildOf(Root.transform) || r.transform.IsChildOf(fs.m_mainCamera.transform)) continue;
+                    if (r.bounds.size.x > 80f || r.bounds.size.z > 80f || Ground(r.transform)) continue;
+                    if (!near.Intersects(r.bounds)) continue;
+                    r.enabled = false;
+                    HiddenProps.Add(top.name + "/" + r.name);
+                }
+                foreach (Light l in top.GetComponentsInChildren<Light>())
+                    if (l.type != LightType.Directional && near.Contains(l.transform.position) && !l.transform.IsChildOf(Root.transform)) { l.enabled = false; HiddenProps.Add(top.name + "/" + l.name + " (light)"); }
+                foreach (AudioSource a in top.GetComponentsInChildren<AudioSource>())
+                    if (near.Contains(a.transform.position) && !a.transform.IsChildOf(Root.transform)) a.enabled = false;
+            }
+        }
+
+        private static bool Ground(Transform t)
+        {
+            for (; t != null; t = t.parent)
+            {
+                string n = t.name.ToLowerInvariant();
+                if (n.Contains("terrain") || n.Contains("ground") || n.Contains("water") || n.Contains("ocean") || n.Contains("sea") || n.Contains("sky") || n.Contains("cloud")) return true;
+            }
+            return false;
+        }
+
+        // the camera spots: the pack's own, else the bundle's marker objects, else the scene file's, else a view of the whole scene
+        private static void Markers(FejdStartup fs, MenuPackFile p, MenuSceneFile scene, GameObject bundle, Quaternion yaw, Vector3 origin)
+        {
+            Transform Marker(string name) => bundle != null ? bundle.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name) : null;
+            bool main = Spot(fs.m_cameraMarkerMain, p.Camera ?? scene?.Camera, Marker(MarkerCamera), yaw, origin);
+            if (!main)
+            {
+                // nothing named: look at the scene's middle from in front of it and a little above
+                Vector3 c = SceneBounds.center, e = SceneBounds.extents;
+                Vector3 at = c + yaw * new Vector3(0f, Mathf.Max(2f, e.y * 0.6f), -Mathf.Max(8f, Mathf.Max(e.x, e.z) * 2.2f));
+                fs.m_cameraMarkerMain.SetPositionAndRotation(at, Quaternion.LookRotation(c - at));
+                Log("no camera named: looking at the scene from in front of it");
+            }
+            CameraMoved = true;
+            fs.m_mainCamera.transform.SetPositionAndRotation(fs.m_cameraMarkerMain.position, fs.m_cameraMarkerMain.rotation);   // no flight from Valheim's spot
+            bool cam = Spot(fs.m_cameraMarkerCharacter, p.CharacterCamera ?? scene?.CharacterCamera, Marker(MarkerCharacterCamera), yaw, origin);
+            bool point = Spot(fs.m_characterPreviewPoint, p.CharacterPoint ?? scene?.CharacterPoint, Marker(MarkerCharacterPoint), yaw, origin);
+            CharacterMoved = cam || point;
+            Log($"camera at {fs.m_cameraMarkerMain.position}; the character select {(CharacterMoved ? $"moved (camera {(cam ? "set" : "Valheim's")}, spot {(point ? "set" : "Valheim's")})" : "keeps Valheim's spot")}");
+        }
+
+        private static bool Spot(Transform marker, SceneSpot spot, Transform bundleMarker, Quaternion yaw, Vector3 origin)
+        {
+            if (marker == null) return false;
+            if (spot != null)
+            {
+                Vector3 pos = origin + yaw * new Vector3(spot.Position[0], spot.Position[1], spot.Position[2]);
+                Quaternion rot = spot.Rotation != null ? yaw * Normal(spot.Rotation)
+                    : spot.LookAt != null ? Quaternion.LookRotation((origin + yaw * new Vector3(spot.LookAt[0], spot.LookAt[1], spot.LookAt[2])) - pos)
+                    : marker.rotation;
+                marker.SetPositionAndRotation(pos, rot);
+                return true;
+            }
+            if (bundleMarker != null) { marker.SetPositionAndRotation(bundleMarker.position, bundleMarker.rotation); return true; }
+            return false;
+        }
+
+        // ---- vikingos_menuscene: build in a world, then save what stands around you as a menu scene
+
+        internal static void RegisterCommand()
+        {
+            new Terminal.ConsoleCommand("vikingos_menuscene",
+                "[save <radius> | character] - VikingOS: save the build pieces around you, and your view, as the menu pack's scene; 'character' saves where the character select stands and looks",
+                args =>
+                {
+                    try { args.Context.AddString(Command(args.Args)); }
+                    catch (Exception e) { args.Context.AddString("vikingos_menuscene: " + e.Message); }
+                });
+        }
+
+        private static string Command(string[] a)
+        {
+            Player me = Player.m_localPlayer;
+            if (me == null || GameCamera.instance == null) return "vikingos_menuscene: in a world only.";
+            if (!ZNet.IsSinglePlayer && (ZNet.instance == null || !ZNet.instance.LocalPlayerIsAdminOrHost())) return "vikingos_menuscene: single-player, or an admin on a server.";
+            string folder = Path.Combine(Path.Combine(BepInEx.Paths.ConfigPath, "VikingOS"), "MenuPack");
+            string file = Path.Combine(folder, "scene.json");
+            Directory.CreateDirectory(folder);
+            string verb = a.Length > 1 ? a[1].ToLowerInvariant() : "";
+            Transform cam = GameCamera.instance.transform;
+            if (verb == "save")
+            {
+                float radius = 30f;
+                if (a.Length > 2 && !float.TryParse(a[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out radius)) return "vikingos_menuscene save <radius in metres, 5 to 200>";
+                radius = Mathf.Clamp(radius, 5f, 200f);
+                Vector3 at = me.transform.position;
+                var list = new List<ScenePiece>();
+                foreach (Piece piece in Piece.s_allPieces)
+                {
+                    if (piece == null) continue;
+                    Vector3 d = piece.transform.position - at;
+                    if (new Vector2(d.x, d.z).magnitude > radius) continue;
+                    Fireplace f = piece.GetComponent<Fireplace>();
+                    Quaternion r = piece.transform.rotation;
+                    Vector3 s = piece.transform.localScale;
+                    list.Add(new ScenePiece
+                    {
+                        Prefab = MenuSceneFile.PrefabName(piece.gameObject.name), Position = new[] { d.x, d.y, d.z },
+                        Rotation = new[] { r.x, r.y, r.z, r.w }, Scale = new[] { s.x, s.y, s.z }, Lit = f == null || f.IsBurning()
+                    });
+                }
+                JObject old = File.Exists(file) ? JObject.Parse(File.ReadAllText(file)) : null;
+                string json = MenuSceneFile.ToJson("Saved " + DateTime.Now.ToString("yyyy-MM-dd HH:mm"), Rel(cam, at), SceneSpot.Parse(old?["characterCamera"]), SceneSpot.Parse(old?["characterPoint"]), list);
+                JObject j = JObject.Parse(json);
+                j["savedAt"] = new JArray(at.x, at.y, at.z);   // where the origin was, for 'character' later
+                File.WriteAllText(file, j.ToString(Newtonsoft.Json.Formatting.Indented));
+                string pack = EnsurePack(folder);
+                return $"vikingos_menuscene: {list.Count} piece(s) within {radius:0} m and your view saved to {file}{pack}. The menu shows it at the next start.";
+            }
+            if (verb == "character")
+            {
+                if (!File.Exists(file)) return "vikingos_menuscene: save a scene first (vikingos_menuscene save).";
+                JObject j = JObject.Parse(File.ReadAllText(file));
+                float[] o = SceneSpot.Floats(j["savedAt"], 3);
+                if (o == null) return "vikingos_menuscene: this scene.json has no savedAt (it was not saved by this command).";
+                Vector3 at = new Vector3(o[0], o[1], o[2]);
+                j["characterCamera"] = Rel(cam, at).ToJson();
+                Vector3 p = me.transform.position - at; Quaternion r = me.transform.rotation;
+                j["characterPoint"] = new SceneSpot { Position = new[] { p.x, p.y, p.z }, Rotation = new[] { r.x, r.y, r.z, r.w } }.ToJson();
+                File.WriteAllText(file, j.ToString(Newtonsoft.Json.Formatting.Indented));
+                return "vikingos_menuscene: the character select's spot (where you stand) and view (your camera) saved.";
+            }
+            return "vikingos_menuscene save [radius]: the build pieces within the radius (30 m) and your view become the menu's scene; vikingos_menuscene character: where you stand and look becomes the character select's.";
+        }
+
+        private static SceneSpot Rel(Transform t, Vector3 at)
+        {
+            Vector3 p = t.position - at; Quaternion r = t.rotation;
+            return new SceneSpot { Position = new[] { p.x, p.y, p.z }, Rotation = new[] { r.x, r.y, r.z, r.w } };
+        }
+
+        // a pack file beside the scene: made when there is none, given "scene" when it has none; nothing else in it is changed
+        private static string EnsurePack(string folder)
+        {
+            string path = Path.Combine(folder, MenuPackFile.FileName);
+            if (!File.Exists(path))
+            {
+                File.WriteAllText(path, new JObject { ["apiVersion"] = MenuPackFile.ApiVersion, ["name"] = "My menu scene", ["scene"] = "scene.json" }.ToString(Newtonsoft.Json.Formatting.Indented));
+                return " (and a vikingos-menu.json naming it)";
+            }
+            JObject j = JObject.Parse(File.ReadAllText(path));
+            if (j["scene"] != null) return "";
+            j["scene"] = "scene.json";
+            File.WriteAllText(path, j.ToString(Newtonsoft.Json.Formatting.Indented));
+            return " (and \"scene\": \"scene.json\" added to your vikingos-menu.json)";
+        }
+    }
+}

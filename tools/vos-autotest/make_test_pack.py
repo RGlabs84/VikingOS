@@ -47,7 +47,26 @@ def main():
         "loadingScreen": "loading.jpg", "music": "music.ogg",
         "hideButtons": ["credits", "merch", "changelog", "start"],   # "start" must be refused: Start Game is never hidden
         "splashCards": ["card.jpg"],
+        # the replacement scene: Valheim's own pieces (one that does not exist, to be refused), and an asset bundle the rig copies in at
+        # run time from TerroritySmellatory (a Unity 6000.0 bundle of animated guards; 12 MB, so never committed here)
+        "scene": "scene.json", "sceneBundle": "guards.bundle", "sceneOffset": [0, 0, 0],
+        "characterPoint": {"position": [3, 0, 3], "lookAt": [0, 1, 0]},
     }
+    ring = []
+    for i in range(8):   # a ring of wooden walls 6 m round the origin, open towards the camera
+        import math
+        a = math.radians(i * 45)
+        if i == 4:
+            continue
+        ring.append({"prefab": "woodwall", "position": [round(6 * math.sin(a), 3), 0, round(6 * math.cos(a), 3)],
+                     "rotation": [0, round(math.sin(a / 2), 5), 0, round(math.cos(a / 2), 5)]})
+    scene = {"apiVersion": 1, "name": "VOS test scene",
+             "camera": {"position": [0, 4, -14], "lookAt": [0, 1, 0]},
+             "pieces": ring + [
+                 {"prefab": "fire_pit", "position": [0, 0, 0], "rotation": [0, 0, 0, 1]},
+                 {"prefab": "piece_groundtorch_wood", "position": [2.5, 0, -2], "rotation": [0, 0, 0, 1], "lit": False},
+                 {"prefab": "vos_no_such_piece", "position": [0, 0, 3], "rotation": [0, 0, 0, 1]}]}
+    open(os.path.join(HERE, "scene.json"), "w", encoding="utf-8", newline="\r\n").write(json.dumps(scene, indent=2) + "\n")
     open(os.path.join(HERE, "vikingos-menu.json"), "w", encoding="utf-8", newline="\r\n").write(json.dumps(pack, indent=2) + "\n")
     print("written", HERE)
 

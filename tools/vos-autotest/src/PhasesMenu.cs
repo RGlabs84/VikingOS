@@ -25,6 +25,7 @@ namespace VOSAutoTest
             menuLooked = true;
             bool expect = Environment.GetEnvironmentVariable("VOS_MENU_PACK") == "1";
             MenuPackFile pack = MainMenuPack.Current();
+            if (Environment.GetEnvironmentVariable("VOS_MENU_PACK") == "example") { yield return ExampleLook(pack); yield break; }
             if (!expect)
             {
                 Saw(pack == null, "with no menu pack installed, Valheim's own menu", pack != null ? "a pack was found: " + pack.Folder : "");
@@ -58,6 +59,64 @@ namespace VOSAutoTest
                 "MM6 the pack's music plays as the menu's music (Valheim's own player, mixer and volume)",
                 $"applied \"{MainMenuPack.MusicApplied}\", playing \"{(src != null && src.clip != null ? src.clip.name : "nothing")}\" ({(src != null && src.isPlaying ? "playing" : "not playing")}, volume {(src != null ? src.volume : 0f):0.00})");
             yield return Shot("MM1-main-menu");
+            yield return SceneLook(fs, pack);
+        }
+
+        // the replacement scene (0.13.0, the scene-API page): the test pack's scene.json (9 pieces of Valheim's, one that does not exist) and
+        // the guards bundle the rig copies in
+        IEnumerator SceneLook(FejdStartup fs, MenuPackFile pack)
+        {
+            float until = Time.realtimeSinceStartup + 30f;
+            while (!MenuSceneHost.Done && Time.realtimeSinceStartup < until) yield return null;
+            GameObject root = MenuSceneHost.Root;
+            Saw(MenuSceneHost.Done && root != null && root.activeInHierarchy && MenuSceneHost.Placed == 9,
+                "MS1 the scene's pieces stand behind the menu (9 of Valheim's own build pieces)", $"built {MenuSceneHost.Done}, placed {MenuSceneHost.Placed}, not placed {MenuSceneHost.Missing}");
+            Saw(MenuSceneHost.Missing == 1 && MenuSceneHost.MissingNames.Contains("vos_no_such_piece"), "MS2 a piece the game does not have is left out and named in the log",
+                string.Join(", ", MenuSceneHost.MissingNames.ToArray()));
+            if (root == null) yield break;
+            var scripts = root.GetComponentsInChildren<MonoBehaviour>(true).Where(m => m != null && !MenuSceneHost.IsUnity(m.GetType())).Select(m => m.GetType().Name).Distinct().ToList();
+            int bodies = root.GetComponentsInChildren<Rigidbody>(true).Length, colliders = root.GetComponentsInChildren<Collider>(true).Count(c => c.enabled);
+            Saw(scripts.Count == 0 && bodies == 0 && colliders == 0, "MS3 no script but Unity's own is left in the scene (data, never code), no physics, no collider on",
+                $"{MenuSceneHost.Stripped} removed; left: {(scripts.Count > 0 ? string.Join(", ", scripts.ToArray()) : "none")}, rigidbodies {bodies}, colliders on {colliders}");
+            Transform fire = root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "fire_pit");
+            int fireLights = fire != null ? fire.GetComponentsInChildren<Light>().Count(l => l.enabled) : 0;
+            Saw(fireLights > 0, "MS4 the fire pit burns (its own flame and light)", $"{fireLights} light(s) on in fire_pit");
+            Vector3 want = fs.m_characterPreviewPoint.position;   // the character spot moved by the pack: [3, 0, 3] from the origin
+            yield return new WaitForSecondsRealtime(2f);
+            float camOff = Vector3.Distance(fs.m_mainCamera.transform.position, fs.m_cameraMarkerMain.position);
+            Saw(MenuSceneHost.CameraMoved && camOff < 0.5f, "MS5 the menu's camera stands at the scene's camera spot",
+                $"camera {fs.m_mainCamera.transform.position}, spot {fs.m_cameraMarkerMain.position} ({camOff:0.00} m apart)");
+            Saw(MenuSceneHost.CharacterMoved, "MS6 the character select's spot moved to the one the pack names", $"character spot {want}");
+            Saw(MenuSceneHost.HiddenProps.Count > 0, "MS7 Valheim's own props inside the scene are hidden; its ground, sea and sky stay",
+                MenuSceneHost.HiddenProps.Count > 0 ? string.Join(", ", MenuSceneHost.HiddenProps.Distinct().Take(12).ToArray()) : "nothing hidden");
+            if (pack.SceneBundle == null) menuLook.Add(new[] { "SKIP", "MS8 an asset bundle's prefab stands in the scene", "NOT ASSESSED: no test bundle in this run (TerroritySmellatory's guards bundle not found)" });
+            else
+            {
+                Transform b = root.transform.Cast<Transform>().FirstOrDefault(t => t.name.StartsWith("Bundle "));
+                Saw(MenuSceneHost.BundlePlaced && b != null && b.GetComponentsInChildren<Renderer>().Length > 0, "MS8 an asset bundle's prefab stands in the scene, its scripts removed",
+                    b != null ? $"{b.name}: {b.GetComponentsInChildren<Renderer>().Length} renderer(s), {b.GetComponentsInChildren<Animator>().Length} animator(s)" : "no bundle placed");
+            }
+            yield return Shot("MS1-menu-scene");
+        }
+
+        // -ExampleScene: the example scene's pictures for its review page (the main menu, then the character select), and what was placed
+        IEnumerator ExampleLook(MenuPackFile pack)
+        {
+            Saw(pack != null && pack.Scene != null, "EX1 the example pack and its scene are found", pack != null ? pack.Name + ", scene " + (pack.Scene ?? "none") : "none");
+            if (pack == null) yield break;
+            float until = Time.realtimeSinceStartup + 30f;
+            while (!MenuSceneHost.Done && Time.realtimeSinceStartup < until) yield return null;
+            Saw(MenuSceneHost.Done && MenuSceneHost.Placed == 24 && MenuSceneHost.Missing == 0, "EX2 every one of the example scene's 24 pieces is placed",
+                $"placed {MenuSceneHost.Placed}, not placed {MenuSceneHost.Missing} ({string.Join(", ", MenuSceneHost.MissingNames.ToArray())}); hidden: {string.Join(", ", MenuSceneHost.HiddenProps.Distinct().Take(12).ToArray())}");
+            yield return new WaitForSecondsRealtime(3f);
+            yield return Shot("EX1-example-main-menu");
+            FejdStartup fs = FejdStartup.instance;
+            fs.OnStartGame();   // Valheim's own character select, at the scene's character spot
+            yield return new WaitForSecondsRealtime(4f);
+            yield return Shot("EX2-example-character-select");
+            Saw(MenuSceneHost.CharacterMoved, "EX3 the character select stands at the example scene's character spot", fs.m_characterPreviewPoint.position.ToString());
+            fs.OnSelelectCharacterBack();
+            yield return new WaitForSecondsRealtime(2f);
         }
 
         IEnumerator PhaseMM()

@@ -12,7 +12,7 @@ Sections that say **not yet built** are the plan for 0.13.0 and change until the
 | Your API, hosted by VikingOS | a journal rune and a pinned-quests widget for a quest mod | [2](#2-the-quest-mods-journal-and-pinned-quests-hosted-by-vikingos) |
 | Layout presets | shipping a screen layout a server or player can load | [3](#3-layout-presets-and-the-two-example-layouts) |
 | `VikingRunes`, `VikingWidgets` | a rune of your own; a HUD widget of your own | [4](#4-vikingrunes-and-vikingwidgets-a-rune-stone-and-a-hud-widget-of-your-own) |
-| Menu packs | a server's own title, background, music, loading screen and splash cards (files only) | [5](#5-menu-packs-a-servers-own-look-for-the-start-screens) |
+| Menu packs | a server's own title, background, music, loading screen, splash cards and 3D scene (files only) | [5](#5-menu-packs-a-servers-own-look-for-the-start-screens) |
 
 ---
 
@@ -320,6 +320,60 @@ back to Valheim's own for that one piece, with one line in the log; a pack that 
 
 Every file name is a **name in the pack's own folder**: no folders, no `..`. A picture is at most 8 MB.
 
+### A replacement scene behind the menu
+
+A pack may also replace the 3D scene behind the main menu and the character select. Valheim's ground, sea and sky stay; its own props
+where the scene stands (its campfire, its stones) are hidden. Two kinds, alone or together:
+
+- **A list of build pieces** (`scene`): Valheim's own build pieces, and the server's modded ones, by name and position. Everything the
+  hammer, hoe and cultivator place can be listed; **trees, rocks and creatures cannot**: the menu has no copy of them (Valheim 1.0.32's
+  menu has no `ZNetScene`; they load only with a world). A piece the game does not have is left out and named in the log.
+- **A Unity asset bundle** (`sceneBundle`): one prefab, built with **Unity 6000.0.x** (Valheim 1.0.32's), for what the piece list cannot
+  bring: trees, rocks, your own models, creatures that idle (Unity's own `Animator` plays). **A bundle carries data, never code**: every
+  script in it that is not Unity's own is removed before it is shown, with every rigidbody, joint, camera and audio listener.
+
+| Field | What it does |
+|:--|:--|
+| `scene` | the piece list: VikingOS's `scene.json`, or a PlanBuild `.blueprint` / `.vbuild` file |
+| `sceneBundle` | the bundle file (any name; `.bundle`, `.assets`, `.unity3d` or none), at most 512 MB |
+| `scenePrefab` | the prefab's name in the bundle; empty: the bundle's first |
+| `sceneOffset` | `[x, y, z]` metres: where the scene's origin stands from Valheim's character spot (default `[0, 0, 0]`) |
+| `sceneYaw` | degrees: the whole scene turned round its origin |
+| `camera` | the main menu's view: `{"position": [x, y, z], "lookAt": [x, y, z]}` or `"rotation": [qx, qy, qz, qw]`, from the origin |
+| `characterCamera`, `characterPoint` | the character select's view, and where the character stands (same shape) |
+
+The camera spots are taken from the pack first, then from the bundle's own marker objects (named `VikingOS Camera`, `VikingOS Character
+Camera`, `VikingOS Character Point`), then from the scene file; with none, the camera looks at the whole scene from in front of it.
+The character select keeps Valheim's own spot unless one is named.
+
+**`scene.json`**, VikingOS's own piece list (positions from the scene's origin):
+
+```json
+{
+  "apiVersion": 1,
+  "name": "My yard",
+  "camera": { "position": [0, 3.2, -11], "lookAt": [0, 1, 1.5] },
+  "characterPoint": { "position": [0.6, 0, -1.8], "lookAt": [0.6, 0, -4] },
+  "pieces": [
+    { "prefab": "fire_pit", "position": [0, 0, 0], "rotation": [0, 0, 0, 1] },
+    { "prefab": "piece_groundtorch_wood", "position": [5, 0, 5], "rotation": [0, 0, 0, 1], "lit": false },
+    { "prefab": "woodwall", "position": [0, 0, 6], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1] }
+  ]
+}
+```
+
+A fire is shown burning unless `"lit": false`. **PlanBuild's files** are read as PlanBuild 0.20.0 reads them: `.blueprint` piece lines
+`name;category;x;y;z;qx;qy;qz;qw;info[;sx;sy;sz]` under `#Pieces`, and `.vbuild` lines `name qx qy qz qw x y z`.
+
+**Making one in the game:** build it in a world (single-player, or as an admin), stand in its middle, look the way the menu should
+look, and type `vikingos_menuscene save 30` in the console (the radius in metres, 5 to 200). It writes every build piece in that radius,
+and your view, to `BepInEx/config/VikingOS/MenuPack/scene.json`, and names it in that folder's `vikingos-menu.json` (making one if there
+is none). Then stand where the character should stand on the character select, look the way that view should look, and type
+`vikingos_menuscene character`. The menu shows the scene at the next start.
+
+**Size:** at most **10,000 pieces** by default; past that the rest are left out, with one log line. A player can change the cap in
+`9 - Main Menu`, **Menu Scene Piece Cap**. Pieces are placed 150 a frame while the menu shows; a big scene appears a little later.
+
 **The start-up splash** runs before any plugin loads, so VikingOS's package carries a small **preloader patcher**,
 `patchers/VikingOS.Splash.dll`. It adds one call at the end of Valheim's `SceneLoader.Awake` and changes nothing else; if it cannot,
 it logs why and Valheim's splash runs as always. It shows VikingOS's own card, "A Thorium Wubarrk Production", then the pack's cards,
@@ -332,10 +386,12 @@ On Start** (on; off skips VikingOS's own card). Both are the player's own and re
 **The example.** The package carries one in `plugins/MenuPack-Example`. Its file is named `vikingos-menu.example.json`, so it is never
 used by itself: copy the folder to `BepInEx/config/VikingOS/MenuPack/` and rename the file to try it.
 
-**Not in ApiVersion 1:** a join button (held for 0.14.0, with VikingOS's own way of joining a server), a 3D scene behind the menu,
-an intro film.
+**Not in ApiVersion 1:** a join button (held for 0.14.0, with VikingOS's own way of joining a server), an intro film, and moving cameras.
 
 **Checked** by the client test's phase MM, with `run-autotest.ps1 -MenuPack` and a test pack made of plain generated files
 (`tools/vos-autotest/make_test_pack.py`): the pack found; the title, the background, the hidden buttons and the music on the menu;
 Start Game and Quit kept when the pack asks to hide `start`; both loading screens; and, from the log and the splash's own pictures,
-the patcher's call, both cards, the loading picture behind the progress bar and the release of Valheim's start-up.
+the patcher's call, both cards, the loading picture behind the progress bar and the release of Valheim's start-up. For the scene: the
+pieces placed and one that does not exist left out by name, no script but Unity's left, the fire burning, the camera at its spot, the
+character spot moved, Valheim's props hidden, and a real Unity 6 bundle placed with its scripts removed. **Not checked by a test:** how a
+scene looks (that is the owner's review page), a bundle built with another Unity version, a scene past the cap in the game.

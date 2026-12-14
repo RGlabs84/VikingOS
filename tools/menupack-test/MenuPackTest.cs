@@ -81,6 +81,63 @@ static class MenuPackTest
             log.Clear();
             Check(MenuPackFile.Read(Path.Combine(bad, MenuPackFile.FileName), L) == null && log.Any(x => x.Contains("not valid JSON")), "a file that is not JSON: ignored, with a log line");
 
+            // ---- the scene files (MenuSceneFile.cs)
+            string sc = Dir(root, "scenes");
+            File.WriteAllText(Path.Combine(sc, "a.blueprint"), string.Join("\n", new[] {
+                "#Name:Longhouse", "#Creator:someone", "#Description:\"a house\"", "#Category:Misc",
+                "#Pieces",
+                "woodwall;Building;1.5;0;-2;0;0.7071068;0;0.7071068;;1;1;1",
+                "fire_pit(Clone);Furniture;0,0;0,0;0,0;0;0;0;1;\"\"",
+                "wood_floor;Building;2;0;2;0;0;0;1;;2;1;2",
+                "too;few;fields",
+                "huge;Building;999999;0;0;0;0;0;1;",
+                "#SnapPoints", "0;0;0",
+                "#Terrain", "Square;0;0;0;4;0",
+                "#SomethingNew", "ignored;line;1;2;3;4;5;6;7;8" }));
+            log.Clear();
+            MenuSceneFile s = MenuSceneFile.Read(Path.Combine(sc, "a.blueprint"), 10000, L);
+            Check(s != null && s.Kind == "blueprint" && s.Name == "Longhouse", "a PlanBuild .blueprint is read, with its #Name", s?.Name ?? "none");
+            Check(s.Pieces.Count == 3 && s.Skipped == 2, "its #Pieces lines are pieces; #SnapPoints, #Terrain and unknown sections are skipped; bad lines left out",
+                $"{s.Pieces.Count} pieces, {s.Skipped} skipped");
+            Check(s.Pieces[0].Position[0] == 1.5f && Math.Abs(s.Pieces[0].Rotation[1] - 0.7071068f) < 1e-6, "blueprint fields: x;y;z then qx;qy;qz;qw");
+            Check(s.Pieces[1].Prefab == "fire_pit" && s.Pieces[1].Position[0] == 0f, "a name is read up to its '(' and a ',' is a decimal point, as PlanBuild reads them", s.Pieces[1].Prefab);
+            Check(s.Pieces[2].Scale[0] == 2f && s.Pieces[0].Scale[0] == 1f, "the optional scale fields are read; none means 1");
+
+            File.WriteAllText(Path.Combine(sc, "b.vbuild"), "woodwall 0 0.7071068 0 0.7071068 1.5 0 -2\nwood_floor 0 0 0 1 2 0 2\nbroken 1 2\n");
+            s = MenuSceneFile.Read(Path.Combine(sc, "b.vbuild"), 10000, L);
+            Check(s != null && s.Kind == "vbuild" && s.Pieces.Count == 2 && s.Skipped == 1 && s.Pieces[0].Position[2] == -2f && Math.Abs(s.Pieces[0].Rotation[3] - 0.7071068f) < 1e-6,
+                "a .vbuild is read: name qx qy qz qw x y z", $"{s?.Pieces.Count} pieces, {s?.Skipped} skipped");
+
+            var pieces = new List<ScenePiece> {
+                new ScenePiece { Prefab = "woodwall", Position = new[] { 1f, 2f, 3f }, Rotation = new[] { 0f, 0.5f, 0f, 0.8660254f } },
+                new ScenePiece { Prefab = "fire_pit", Position = new[] { 0f, 0f, 0f }, Lit = false, Scale = new[] { 2f, 2f, 2f } } };
+            File.WriteAllText(Path.Combine(sc, "c.json"), MenuSceneFile.ToJson("Saved", new SceneSpot { Position = new[] { 0f, 4f, -10f }, LookAt = new[] { 0f, 1f, 0f } }, null, null, pieces));
+            s = MenuSceneFile.Read(Path.Combine(sc, "c.json"), 10000, L);
+            Check(s != null && s.Kind == "scene" && s.Pieces.Count == 2 && s.Pieces[0].Position[2] == 3f && !s.Pieces[1].Lit && s.Pieces[1].Scale[1] == 2f && s.Pieces[0].Lit,
+                "VikingOS's own scene.json, as the save command writes it, reads back the same (position, rotation, scale, lit)");
+            Check(s.Camera != null && s.Camera.LookAt != null && s.Camera.Position[2] == -10f && s.CharacterPoint == null, "its camera spot reads back; a spot not saved stays unset");
+            s = MenuSceneFile.Read(Path.Combine(sc, "c.json"), 1, L);
+            Check(s.Pieces.Count == 1 && log.Any(x => x.Contains("over the cap of 1")), "past the piece cap the rest are left out, with a log line");
+            File.WriteAllText(Path.Combine(sc, "d.json"), "{\"apiVersion\":2,\"pieces\":[]}");
+            log.Clear();
+            Check(MenuSceneFile.Read(Path.Combine(sc, "d.json"), 10000, L) == null && log.Any(x => x.Contains("apiVersion 2")), "a scene.json of another apiVersion: no scene, with a log line");
+            File.WriteAllText(Path.Combine(sc, "e.json"), "{\"apiVersion\":1,\"pieces\":[{\"prefab\":\"a/b\",\"position\":[0,0,0]},{\"prefab\":\"ok\",\"position\":[0,\"x\",0]},{\"prefab\":\"ok\",\"position\":[1,2,3]}]}");
+            s = MenuSceneFile.Read(Path.Combine(sc, "e.json"), 10000, L);
+            Check(s.Pieces.Count == 1 && s.Skipped == 2, "a piece with a path in its name, or a position that is not three numbers, is left out", $"{s.Pieces.Count} kept, {s.Skipped} left out");
+
+            // the pack's scene fields
+            string sp = Dir(root, "scenepack");
+            Pack(sp, "{\"apiVersion\":1,\"name\":\"S\",\"scene\":\"a.blueprint\",\"sceneBundle\":\"guards\",\"scenePrefab\":\"Town\",\"sceneOffset\":[1,2,3],\"sceneYaw\":90," +
+                     "\"camera\":{\"position\":[0,4,-10],\"lookAt\":[0,1,0]},\"characterPoint\":{\"position\":[3,0,3],\"rotation\":[0,0,0,1]}}", "a.blueprint", "guards");
+            log.Clear();
+            p = MenuPackFile.Read(Path.Combine(sp, MenuPackFile.FileName), L);
+            Check(p.Scene != null && p.Scene.EndsWith("a.blueprint") && p.SceneBundle != null && p.ScenePrefab == "Town", "a pack names a blueprint as its scene, and a bundle file with no extension");
+            Check(p.SceneOffset[1] == 2f && p.SceneYaw == 90f && p.Camera?.LookAt != null && p.CharacterPoint?.Rotation != null && p.CharacterCamera == null, "the pack's offset, turn and camera spots are read");
+            Pack(sp, "{\"apiVersion\":1,\"scene\":\"town.txt\",\"sceneOffset\":[1,2]}", "town.txt");
+            log.Clear();
+            p = MenuPackFile.Read(Path.Combine(sp, MenuPackFile.FileName), L);
+            Check(p.Scene == null && log.Any(x => x.Contains("scene \"town.txt\" must be")) && p.SceneOffset[0] == 0f, "a scene of another kind is refused; an offset that is not three numbers is ignored");
+
             // the .cfg reader the patcher uses
             string file = Path.Combine(cfg, "wubarrk.VikingOS.cfg");
             File.WriteAllText(file, "[9 - Main Menu]\r\n\r\n## Shows a server's menu pack\r\n# Setting type: Boolean\r\n# Default value: true\r\nUse Menu Pack = false\r\nStudio Card On Start = true\r\n");

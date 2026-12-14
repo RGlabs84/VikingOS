@@ -169,6 +169,7 @@ namespace BarrkUI
             // Terminal is the one exception, and only because a console command registers into a static
             // dictionary that exists from type-init and is never cleared - see RegisterConsoleCommand.
             Diagnostics.RegisterConsoleCommand();
+            MenuPack.MenuSceneHost.RegisterCommand();   // vikingos_menuscene (0.13.0)
 
             // Both halves: creates the server's emotes folder, and on a client wires the renderer to the
             // library's change signal. Touching the class also registers its synced catalogue with
