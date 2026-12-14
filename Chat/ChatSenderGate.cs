@@ -39,6 +39,9 @@ namespace BarrkUI.ChatOverhaul
             "VikingOS_TradeInvite".GetStableHashCode(), "VikingOS_TradeReply".GetStableHashCode(), "VikingOS_TradeOffer".GetStableHashCode(),
             "VikingOS_TradeCancel".GetStableHashCode(), "VikingOS_TradeDeposit".GetStableHashCode(), "VikingOS_TradeDeliver".GetStableHashCode(),
             "VikingOS_TradeAck".GetStableHashCode(), "VikingOS_TradeClaim".GetStableHashCode(), "VikingOS_TradePing".GetStableHashCode(),
+            // the nearby-chests bag (Chests/NearbyClient.cs): the server judges a chest for the CLAIMED sender's character
+            "VikingOS_NearbyList".GetStableHashCode(), "VikingOS_NearbyListed".GetStableHashCode(),
+            "VikingOS_NearbyGrant".GetStableHashCode(), "VikingOS_NearbyGranted".GetStableHashCode(),
             // the server's emote library (libs-Tools SharedNet/BlobLibrary, rpcPrefix "VikingOS_Emote"): its reload is admin-only by sender
             "VikingOS_Emote_Fetch".GetStableHashCode(), "VikingOS_Emote_Chunk".GetStableHashCode(),
             "VikingOS_Emote_Reload".GetStableHashCode(), "VikingOS_Emote_Reloaded".GetStableHashCode(),

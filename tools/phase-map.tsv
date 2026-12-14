@@ -22,13 +22,14 @@ Translations/*	L	smoke	words
 Presets/*	ED	-	the two example layouts
 Menu/*	MM	-	the menu pack (the splash checks run with -MenuPack)
 Splash/*	FULL	-	the boot-splash patcher rewrites assembly_valheim: everything
+Chests/*	NC	mp	the nearby-chests bag (the server judges: the two-player test when it has a case)
 Api/VikingRunes.cs	HK	-	the rune hook
 Api/VikingWidgets.cs	HK,I,SH	-	the widget hook draws in HudWidgets
 Quests/*	QA,HK	-	the quest mod reader
 Skin/MinimapControls.cs	W,E	-	the minimap's zoom and drag
 Chat/HiddenShout.cs	Y,Y2	mp	the hidden shout
 Chat/ChatRelay.cs	Y,Y2,C	smoke,mp	routed chat
-Chat/ChatSenderGate.cs	Y2	smoke,mp	the server's sender check
+Chat/ChatSenderGate.cs	Y2,NC	smoke,mp	the server's sender check
 Chat/ServerLines.cs	Y	smoke	the outbox lines
 Chat/ChatColours.cs	O	-	personal chat colours
 Chat/ChatMessagePatch.cs	O,Y,C	-	chat lines and floating text

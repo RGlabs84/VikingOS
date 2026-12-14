@@ -86,6 +86,9 @@
     <!-- Server->client blob distribution (emote catalogue + chunked transfer), generalised out of
          TortalPortal's pin library, and the client-side GIF decoder. See each file's own header. -->
     <Compile Include="..\libs-Tools\SharedNet\BlobLibrary.cs" Link="Libs\SharedNet\BlobLibrary.cs" />
+    <!-- the nearby-chests bag (0.13.0): the server's ward, privacy and nearby-chest checks, shared with Wonderland -->
+    <Compile Include="..\libs-Tools\SharedNet\WardAccess.cs" Link="Libs\SharedNet\WardAccess.cs" />
+    <Compile Include="..\libs-Tools\SharedNet\ContainerData.cs" Link="Libs\SharedNet\ContainerData.cs" />
     <Compile Include="..\libs-Tools\SharedMedia\GifDecoder.cs" Link="Libs\SharedMedia\GifDecoder.cs" />
     <Compile Include="..\libs-Tools\SharedMedia\GifEncoder.cs" Link="Libs\SharedMedia\GifEncoder.cs" />
   </ItemGroup>

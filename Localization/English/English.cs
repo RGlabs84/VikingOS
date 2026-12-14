@@ -16,6 +16,7 @@ namespace BarrkUI
                 yield return Common;
                 yield return Chat;
                 yield return Trade;
+                yield return Chests;
                 yield return Quests;
                 yield return Layout;
                 yield return Hud;

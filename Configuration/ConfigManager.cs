@@ -263,6 +263,10 @@ namespace BarrkUI.Configuration
         internal static ConfigEntry<bool> menuPackUse;     // 9 - Main Menu (0.13.0): the player's own; the patcher reads them from the .cfg text
         internal static ConfigEntry<bool> studioCardOnStart;
         internal static ConfigEntry<int> menuSceneCap;
+        // 10 - Nearby Chests (0.13.0): the switch and the range are the server's (hard rule 4); the window's place is the player's
+        internal static ConfigEntry<bool> nearbyChests;
+        internal static ConfigEntry<float> nearbyChestsRange;
+        internal static ConfigEntry<float> nearbyWindowX, nearbyWindowY;
         public static ConfigEntry<int> exampleModdedServerExtracted;
         public static ConfigEntry<int> exampleSplitViewExtracted;
 
@@ -575,6 +579,14 @@ namespace BarrkUI.Configuration
             tradeWindowY = BindLocal(config, "8 - Window Positions", "Trade Window Y",
                 Legacy("10 - Window Positions", "Trade Window Y", 180f),
                 "Where the trade window opens. Drag it by any empty part to move it - this just remembers where you left it.");
+            nearbyWindowX = BindLocal(config, "8 - Window Positions", "Nearby Chests Window X", -1f,
+                "Where the nearby-chests bag opens, in pixels from the left (-1: centred). Drag it by any empty part to move it.");
+            nearbyWindowY = BindLocal(config, "8 - Window Positions", "Nearby Chests Window Y", -1f,
+                "Where the nearby-chests bag opens, in pixels from the top (-1: centred).");
+            nearbyChests = BindServerOwned(config, "10 - Nearby Chests", "Nearby Chests", true,
+                "The nearby-chests bag: a button under the inventory opens one bag of every stack in the chests near the player, to take from and to put back into. Server-owned: the server decides which chests a player may use (its own view of where the player is, each chest's privacy and the wards, chests in use, the 48 nearest), and with this off the button is greyed for everyone.");
+            nearbyChestsRange = BindServerOwned(config, "10 - Nearby Chests", "Range", 20f,
+                "How far the nearby-chests bag reaches, in metres, from the player as the server sees them. At most 40 (a larger value counts as 40). Chests only: no carts, no ship holds.");
 
 
             layoutDefaultsGeneration = BindLocal(config, "8 - Window Positions", "Default Arrangement Applied", 0,

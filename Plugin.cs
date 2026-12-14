@@ -49,6 +49,7 @@ namespace BarrkUI
             // than Chat.Awake precisely so a dedicated server, which never instantiates Chat, still gets
             // them.
             typeof(Trading.TradeRpc.RegisterPatch),
+            typeof(Chests.NearbyClient.RegisterPatch),   // the nearby-chests bag's four RPCs: the server judges, the client moves (both halves)
 
             // The chat transcript hooks ZRoutedRpc, which exists on both halves - and the SERVER is the
             // half that matters, since it is the only machine every message passes through.
@@ -113,7 +114,12 @@ namespace BarrkUI
             typeof(MenuPack.MainMenuPack.SetupGuiPatch),
             typeof(MenuPack.MainMenuPack.HudPatch),
             typeof(MenuPack.MainMenuPack.MenuLoadingPatch),
-            typeof(MenuPack.MenuSceneHost.StartPatch)
+            typeof(MenuPack.MenuSceneHost.StartPatch),
+
+            // The nearby-chests bag (0.13.0, Chests/): its button, the drop onto its window, and the silent open of a chest for a move.
+            typeof(Chests.NearbyButton.UpdatePatch),
+            typeof(Chests.NearbyWindow.DropPatch),
+            typeof(Chests.NearbyClient.OpenResponsePatch)
         };
 
         public static Plugin Instance;
@@ -211,6 +217,8 @@ namespace BarrkUI
             Trading.TradeRpc.Tick();
 
             if (!RunMode.HasUI) return;
+
+            Chests.NearbyWindow.Update();   // the bag's timed refresh: nothing unless its window is open
 
             // The hitch measurement (FrameProfiler): the client half of Update as one section. Off unless debug logging is on.
             long prof = FrameProfiler.Mark();
@@ -315,6 +323,7 @@ namespace BarrkUI
             // switch: a server that has turned VikingOS chat off has not thereby turned off trading, which
             // is neither a chat feature nor drawn inside the chat window.
             Trading.TradeWindow.Draw();
+            Chests.NearbyWindow.Draw();
             FrameProfiler.Lap(FrameProfiler.Section.TradeWindow, ref prof);
 
             // Last, so the edit overlay and its legend draw on top of VikingOS's own windows as well as the
