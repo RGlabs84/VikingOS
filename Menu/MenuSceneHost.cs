@@ -131,6 +131,13 @@ namespace BarrkUI.MenuPack
                 SceneBounds = Footprint(pieces, bundleRoot);
                 HideValheimProps(fs);
                 Markers(fs, p, scene, bundleRoot, yaw, origin);
+                if (!p.SceneOcclusion)
+                {
+                    // the start screen's own camera only: the game in a world has another one, and the player's setting is not touched
+                    var corner = fs.m_mainCamera.GetComponentInChildren<AmplifyOcclusionEffect>(true);
+                    if (corner != null) corner.enabled = false;
+                    Log($"corner shadows (ambient occlusion) {(corner != null ? "off for this scene" : "not found on the menu's camera")}");
+                }
                 Done = true;
                 if (MissingScripts > 0) Log($"{MissingScripts} component(s) name a script this game does not have (left inert: a missing script never runs)");
                 Log($"built in {Time.realtimeSinceStartup - began:0.00} s: {Placed} piece(s), bundle {(BundlePlaced ? "yes" : "no")}, {Stripped} script(s) removed, " +

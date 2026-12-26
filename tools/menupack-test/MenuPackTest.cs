@@ -148,7 +148,7 @@ static class MenuPackTest
             string rs = Dir(root, "randomscenes");
             string three = "{\"apiVersion\":1,\"name\":\"R\",\"titleImage\":\"t.png\",\"background\":\"base.jpg\",\"loadingScreen\":\"load.jpg\",\"hideButtons\":[\"merch\"],\"scenes\":[" +
                 "{\"name\":\"One\",\"background\":\"1.jpg\",\"backgroundVideo\":\"1.webm\"}," +
-                "{\"name\":\"Two\",\"background\":\"2.jpg\",\"loadingScreen\":\"l2.jpg\",\"sceneBundle\":\"b.bundle\",\"sceneTextures\":{\"_North\":\"n.jpg\",\"_West\":\"../w.jpg\"},\"sceneValues\":{\"_Exposure\":0.8,\"_Ripple\":0,\"_Bad\":\"x\"},\"characterPoint\":{\"position\":[1,2,3]}}," +
+                "{\"name\":\"Two\",\"background\":\"2.jpg\",\"loadingScreen\":\"l2.jpg\",\"sceneBundle\":\"b.bundle\",\"sceneTextures\":{\"_North\":\"n.jpg\",\"_West\":\"../w.jpg\"},\"sceneValues\":{\"_Exposure\":0.8,\"_Ripple\":0,\"_Bad\":\"x\"},\"sceneOcclusion\":false,\"characterPoint\":{\"position\":[1,2,3]}}," +
                 "{\"name\":\"Three\",\"hideButtons\":[\"credits\"],\"scenes\":[1],\"apiVersion\":9}]}";
             Pack(rs, three, "t.png", "base.jpg", "load.jpg", "1.jpg", "1.webm", "2.jpg", "l2.jpg", "b.bundle", "n.jpg");
             string rf = Path.Combine(rs, MenuPackFile.FileName), slot = "VikingOS.MenuPack.Scene:" + Path.GetFullPath(rf);
@@ -163,6 +163,7 @@ static class MenuPackTest
             Check(p.Background.EndsWith("2.jpg") && p.LoadingScreen.EndsWith("l2.jpg") && p.SceneBundle != null && p.CharacterPoint != null && p.BackgroundVideo == null, "another scene brings its own loading picture, bundle and character spot, and no film of the first");
             Check(p.SceneTextures.Count == 1 && p.SceneTextures.ContainsKey("_North") && log.Any(x => x.Contains("sceneTextures \"../w.jpg\" must be a file name")), "sceneTextures: a picture per slot; one outside the pack's folder is refused");
             Check(p.SceneValues.Count == 2 && p.SceneValues["_Exposure"] == 0.8f && p.SceneValues["_Ripple"] == 0f && log.Any(x => x.Contains("sceneValues \"_Bad\" is not a number")), "sceneValues: numbers taken by name, anything else refused with a log line");
+            Check(!p.SceneOcclusion && Drawn(0).SceneOcclusion, "sceneOcclusion: false switches the corner shadows off; not named, they stay");
             p = Drawn(2);
             Check(p.Background.EndsWith("base.jpg") && p.HideButtons.SequenceEqual(new[] { "merch" }), "a scene that names no background keeps the pack's; hidden buttons are the whole pack's, never a scene's");
             p = Drawn(99);

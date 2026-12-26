@@ -47,6 +47,7 @@ namespace BarrkUI.MenuPack
         internal string Scene, SceneBundle, ScenePrefab = "";
         internal float[] SceneOffset = { 0f, 0f, 0f };
         internal float SceneYaw;
+        internal bool SceneOcclusion = true;   // false: the menu camera's corner shadows are off (a surround made of pictures has seams, not corners)
         internal SceneSpot Camera, CharacterCamera, CharacterPoint;
         internal readonly List<string> HideButtons = new List<string>();
         internal readonly List<string> SplashCards = new List<string>();
@@ -101,6 +102,7 @@ namespace BarrkUI.MenuPack
                     else log($"menu pack: sceneValues \"{slot}\" is not a number: ignored");
                 }
             p.SceneOffset = SceneSpot.Floats(j["sceneOffset"], 3) ?? p.SceneOffset;
+            p.SceneOcclusion = !(j["sceneOcclusion"] != null && j["sceneOcclusion"].Type == JTokenType.Boolean && !(bool)j["sceneOcclusion"]);
             p.SceneYaw = j["sceneYaw"] != null && (j["sceneYaw"].Type == JTokenType.Float || j["sceneYaw"].Type == JTokenType.Integer) ? (float)j["sceneYaw"] : 0f;
             p.Camera = SceneSpot.Parse(j["camera"]);
             p.CharacterCamera = SceneSpot.Parse(j["characterCamera"]);

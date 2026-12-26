@@ -367,6 +367,7 @@ where the scene stands (its campfire, its stones) are hidden. Two kinds, alone o
 | `scenePrefab` | the prefab's name in the bundle; empty: the bundle's first |
 | `sceneTextures` | **(0.14.0)** the pack's own pictures in the bundle's materials: `{ "_MainTex": "wall.jpg" }`, material slot to file, at most 8. Each takes the place of the bundle's picture in every material that has that slot, with the same wrap and filter settings, so one bundle can serve several scenes |
 | `sceneValues` | **(0.14.0)** numbers of the bundle's materials, by name: `{ "_Exposure": 0.8 }`, at most 8. For a shader's own settings, such as its brightness |
+| `sceneOcclusion` | **(0.14.0)** `false`: the start screen's camera draws no corner shadows (ambient occlusion). For a scene whose far part is pictures on a wall: without it a grey band shows where the wall meets the floor |
 | `sceneOffset` | `[x, y, z]` metres: where the scene's origin stands from Valheim's character spot (default `[0, 0, 0]`) |
 | `sceneYaw` | degrees: the whole scene turned round its origin |
 | `camera` | the main menu's view: `{"position": [x, y, z], "lookAt": [x, y, z]}` or `"rotation": [qx, qy, qz, qw]`, from the origin |
