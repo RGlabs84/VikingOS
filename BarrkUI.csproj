@@ -22,7 +22,7 @@
          constants in lockstep yields a silently empty emoji library. -->
     <RootNamespace>BarrkUI</RootNamespace>
     <Description>VikingOS - rebuild Valheim's interface. Move, resize and rotate any UI element, plus chat fixes and item sharing.</Description>
-    <Version>0.13.1</Version>
+    <Version>0.14.0</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <LangVersion>latest</LangVersion>
     <NoWarn>CS8632</NoWarn>
@@ -197,6 +197,11 @@
     </Reference>
     <Reference Include="UnityEngine.PhysicsModule">
       <HintPath>$(LibsTools)\UnityEngine.PhysicsModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- 0.14.0: a menu pack's film behind the main menu (Menu/MainMenuPack.cs) -->
+    <Reference Include="UnityEngine.VideoModule">
+      <HintPath>$(LibsTools)\UnityEngine.VideoModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.AssetBundleModule">

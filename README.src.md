@@ -28,17 +28,21 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 
 ---
 
-{{rune ᛞ | NEW IN {{version}} | ONE BUTTON TO YOUR SERVER | 8b1e1e}}
+{{rune ᛞ | NEW IN {{version}} | A MENU THAT CHANGES | 8b1e1e}}
 
-**Your server is one button from the main menu, and a start screen that crashes no longer takes the menu with it.**
+**A server's menu pack can now move, and can look different every time the game starts.**
 
-🚪 **Start joins your server.** If your modpack, or you, put one server in Azumatt FastLink's server file (*BepInEx/config/Azumatt.FastLink_servers.yml*), the main menu's button reads *Join* and the server's name. It takes you to your characters and joins, sending the file's password to that server only; a `character` named in the file starts at once. An *Other Worlds* button under it is Valheim's own Start Game. FastLink itself does not need to be installed: VikingOS reads the file as it is. With no file, several servers in it, or only FastLink's example servers, your menu is untouched. Off with {{key Start Joins Your Server}}.
+🎲 **Several scenes, one drawn at each start.** A menu pack can list up to 12 scenes, each with its own background, loading picture, music and 3D scene. One is drawn at random when the game starts and stays until you close it.
 
-{{shot screenshots/02-start-join.jpg | The main menu with a button reading Join and the server's name, and Other Worlds under it | Your server on the Start button (here a test server, VOS Rig), with Other Worlds under it.}}
+🎞️ **A film behind the menu.** A pack can name a looping film as its background: falling water, drifting clouds, a burning shore. It plays without sound under the menu's own music. The still picture shows first, and stays if a computer cannot play the film.
 
-🩹 **FastLink's start-screen error no longer breaks the menu.** FastLink 1.5.3 stops on a blank `password:` line and used to leave the start screen half built: an error every frame and a crawling menu. VikingOS now stops that error there.
+{{shot screenshots/12-menu-film.jpg | The main menu of a PvP server's menu pack: its title over a film of a waterfall between snowy pines | One of three scenes in the Blood Fury server's menu pack; the water falls behind the buttons.}}
 
-🔹 **Versions must match.** A server on 0.13.0 and a player on 0.13.1 cannot play together, either way round. Update the server and its players together.
+⏭️ **Straight to the menu.** Valheim plays its intro film before the menu at every start. A pack can leave it out; it stays under *Cinematics*.
+
+🖼️ **One bundle, many scenes.** For pack makers: `sceneTextures` puts the pack's own pictures into an asset bundle's materials.
+
+🔹 **Versions must match.** A server on 0.13.1 and a player on 0.14.0 cannot play together, either way round. Update the server and its players together. A menu pack made for 0.13 works as before.
 
 ---
 
@@ -267,6 +271,10 @@ The pouch and the quiver are Hall of Arms bars, and they drag straight with the 
 {{rune ᚦ | VII | YOUR SERVER'S MENU | c9a227}}
 
 **Give your server start screens of its own.**
+
+🚪 **Start joins your server.** If your modpack, or you, put one server in Azumatt FastLink's server file (*BepInEx/config/Azumatt.FastLink_servers.yml*), the main menu's button reads *Join* and the server's name. It takes you to your characters and joins, sending the file's password to that server only; a `character` named in the file starts at once. An *Other Worlds* button under it is Valheim's own Start Game. FastLink itself does not need to be installed: VikingOS reads the file as it is. With no file, several servers in it, or only FastLink's example servers, your menu is untouched. Off with {{key Start Joins Your Server}}.
+
+{{shot screenshots/02-start-join.jpg | The main menu with a button reading Join and the server's name, and Other Worlds under it | Your server on the Start button (here a test server, VOS Rig), with Other Worlds under it.}}
 
 🏰 **Menu packs: your server's own start screens.** A server can give the main menu its own title, background, music and loading pictures, and stand a 3D scene of its own behind the menu and the character select: Valheim's pieces from a list (saved in game with `vikingos_menuscene save`, or a PlanBuild blueprint) and an asset bundle for models of its own. A pack is files only; no pack code ever runs. An example ships in *plugins/MenuPack-Example*, switched off until you rename its file (its README says how). Off with {{key Use Menu Pack}}.
 

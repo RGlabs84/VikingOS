@@ -313,12 +313,40 @@ back to Valheim's own for that one piece, with one line in the log; a pack that 
 | `titleImage` | a picture where Valheim's logo was (at most 800 x 300 canvas units, at its own shape) | `.png` or `.jpg` |
 | `titleText` | words in the menu's own font, when there is no `titleImage` | at most 60 characters; no rich-text tags |
 | `background` | a picture behind the main menu (only the main menu: the character and world screens keep Valheim's 3D scene) | fills the screen at its own shape; another screen shape crops its edges, never squashes |
+| `backgroundVideo` | **(0.14.0)** a film behind the main menu, looped, without sound; the `background` picture shows until its first frame is there, and stays if this computer cannot play it, so name both | `.webm` (VP8) only, at most 64 MB |
 | `loadingScreen` | the picture of the loading screen (a world loading, a respawn), of the menu's overlay as a world starts, and behind the progress bar on the start-up splash | Valheim's blue tint is dropped |
 | `music` | the main menu's music, played by Valheim's own music player (its fade, mixer and Music volume) | `.ogg` (Ogg Vorbis) only, at most 20 MB |
+| `skipIntro` | **(0.14.0)** `true`: Valheim's intro film before the menu is left out, so the pack's menu shows at once | the player's own setting is not changed, and Cinematics still plays the film |
 | `hideButtons` | Valheim's buttons to hide, by name from the list above | **Start Game, Settings and Quit can never be hidden**: a player always keeps a way in, to the settings, and out |
 | `splashCards` | up to 4 cards on the start-up splash, each 2 s, before Valheim's own logos | `.png` or `.jpg`, shown whole on black |
 
 Every file name is a **name in the pack's own folder**: no folders, no `..`. A picture is at most 8 MB.
+
+### Several scenes, one drawn at each start (0.14.0)
+
+A pack may list up to 12 `scenes`. **One is drawn at random each time the game starts**, and stays until the game is closed: the splash,
+the menu, the character select and the loading screens all show the same one. The log names it.
+
+```json
+{
+  "apiVersion": 1,
+  "name": "Example: Modded Server",
+  "titleImage": "title.png",
+  "background": "harbour.jpg",
+  "loadingScreen": "harbour.jpg",
+  "scenes": [
+    { "name": "The harbour", "background": "harbour.jpg", "backgroundVideo": "harbour.webm" },
+    { "name": "The peaks", "background": "peaks.jpg", "loadingScreen": "peaks.jpg", "scene": "peaks-scene.json" }
+  ]
+}
+```
+
+A scene may name any field of the pack except `hideButtons` and `apiVersion`; what it names wins over the pack's own, and what it leaves
+out stays the pack's. Its `name` is for the log. **VikingOS 0.13 does not know `scenes`** and shows the pack's own fields, so keep a
+`background` beside them.
+
+**Making a film:** a loop of 10 to 20 seconds, 1920x1080, 30 frames a second, looks right on most screens; end it where it begins. With
+ffmpeg: `ffmpeg -i in.mkv -c:v libvpx -b:v 6M -an out.webm`. `.webm` with VP8 is the one kind Unity plays on both Windows and Linux.
 
 ### A replacement scene behind the menu
 
@@ -337,6 +365,8 @@ where the scene stands (its campfire, its stones) are hidden. Two kinds, alone o
 | `scene` | the piece list: VikingOS's `scene.json`, or a PlanBuild `.blueprint` / `.vbuild` file |
 | `sceneBundle` | the bundle file (any name; `.bundle`, `.assets`, `.unity3d` or none), at most 512 MB |
 | `scenePrefab` | the prefab's name in the bundle; empty: the bundle's first |
+| `sceneTextures` | **(0.14.0)** the pack's own pictures in the bundle's materials: `{ "_MainTex": "wall.jpg" }`, material slot to file, at most 8. Each takes the place of the bundle's picture in every material that has that slot, with the same wrap and filter settings, so one bundle can serve several scenes |
+| `sceneValues` | **(0.14.0)** numbers of the bundle's materials, by name: `{ "_Exposure": 0.8 }`, at most 8. For a shader's own settings, such as its brightness |
 | `sceneOffset` | `[x, y, z]` metres: where the scene's origin stands from Valheim's character spot (default `[0, 0, 0]`) |
 | `sceneYaw` | degrees: the whole scene turned round its origin |
 | `camera` | the main menu's view: `{"position": [x, y, z], "lookAt": [x, y, z]}` or `"rotation": [qx, qy, qz, qw]`, from the origin |
@@ -387,7 +417,7 @@ On Start** (on; off skips VikingOS's own card). Both are the player's own and re
 and a campsite yard of 24 of Valheim's own build pieces as its scene (`scene.json`). Its file is named `vikingos-menu.example.json`, so
 it is never used by itself: copy the folder to `BepInEx/config/VikingOS/MenuPack/` and rename the file to try it.
 
-**Not in ApiVersion 1:** a join button (held for 0.14.0, with VikingOS's own way of joining a server), an intro film, and moving cameras.
+**Not in ApiVersion 1:** an intro film, and moving cameras.
 
 **Checked** by the client test's phase MM, with `run-autotest.ps1 -MenuPack` and a test pack made of plain generated files
 (`tools/vos-autotest/make_test_pack.py`): the pack found; the title, the background, the hidden buttons and the music on the menu;

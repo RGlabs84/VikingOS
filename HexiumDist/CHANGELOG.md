@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.14.0] - A menu that changes (2026-12-26)
+
+### ✨ Added
+- **Menu packs: several scenes, one drawn at each start.** A server's menu pack can list up to 12 scenes, each with its own background, loading screen, music and 3D scene. One is drawn at random each time the game starts.
+- **Menu packs: a film as the background.** `backgroundVideo` plays a looping `.webm` behind the main menu, without sound. The still picture shows first, and stays if a computer cannot play the film.
+- **Menu packs: straight to the menu.** `skipIntro` leaves out Valheim's intro film, which otherwise plays before the menu at every start. It is still under Cinematics.
+- **Menu packs: your own pictures in a scene bundle.** `sceneTextures` puts the pack's pictures into a bundle's materials, so one bundle can serve several scenes.
+
+### ⚠️ Versions
+- A 0.13.1 client cannot join a 0.14.0 server. Update the server and its players together.
+- A menu pack made for 0.13 works as before.
+
 ## [0.13.1] - Your server on the Start button (2026-12-14)
 
 ### ✨ Added

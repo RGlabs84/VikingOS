@@ -230,12 +230,45 @@ namespace BarrkUI.MenuPack
             }
             GameObject go = UnityEngine.Object.Instantiate(prefab, parent, false);
             go.name = "Bundle " + prefab.name;
+            if (p.SceneTextures.Count + p.SceneValues.Count > 0) Textures(go, p);
             int before = Stripped;
             Strip(go);
             BundlePlaced = true;
             Log($"bundle {Path.GetFileName(p.SceneBundle)}: \"{prefab.name}\" placed ({go.GetComponentsInChildren<Renderer>(true).Length} renderer(s), " +
                 $"{go.GetComponentsInChildren<Animator>(true).Length} animator(s), {Stripped - before} script(s) removed: a bundle carries data, never code)");
             return go;
+        }
+
+        // the pack's own pictures in the bundle's materials (0.14.0): each named slot (_MainTex, a shader's own) of every material that has it, with
+        // the wrap and filter settings of the picture it takes the place of. So one bundle can serve several scenes.
+        internal static int TexturesSet;
+        private static void Textures(GameObject go, MenuPackFile p)
+        {
+            TexturesSet = 0;
+            var own = new Dictionary<Material, Material>();                 // a copy each: the bundle's own materials stay as they are
+            var pictures = p.SceneTextures.ToDictionary(t => t.Key, t => MenuPackFile.LoadTexture(t.Value, Log));
+            foreach (Renderer r in go.GetComponentsInChildren<Renderer>(true))
+            {
+                Material[] mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (mats[i] == null) continue;
+                    if (!own.TryGetValue(mats[i], out Material copy)) own[mats[i]] = copy = new Material(mats[i]);
+                    foreach (KeyValuePair<string, Texture2D> t in pictures)
+                    {
+                        if (t.Value == null || !copy.HasTexture(t.Key)) continue;
+                        Texture old = copy.GetTexture(t.Key);
+                        if (old != null && old != t.Value) { t.Value.wrapModeU = old.wrapModeU; t.Value.wrapModeV = old.wrapModeV; t.Value.filterMode = old.filterMode; }
+                        copy.SetTexture(t.Key, t.Value);
+                        TexturesSet++;
+                    }
+                    foreach (KeyValuePair<string, float> v in p.SceneValues) if (copy.HasFloat(v.Key)) copy.SetFloat(v.Key, v.Value);
+                    mats[i] = copy;
+                }
+                r.sharedMaterials = mats;
+            }
+            string[] unused = pictures.Keys.Where(k => !own.Keys.Any(m => m.HasTexture(k))).Concat(p.SceneValues.Keys.Where(k => !own.Keys.Any(m => m.HasFloat(k)))).ToArray();
+            Log($"{pictures.Count(t => t.Value != null)} of the pack's pictures in the bundle's materials ({TexturesSet} place(s)), {p.SceneValues.Count} number(s)" + (unused.Length > 0 ? $"; no material has {string.Join(", ", unused)}" : ""));
         }
 
         private static bool IsMesh(Renderer r) => r is MeshRenderer || r is SkinnedMeshRenderer;

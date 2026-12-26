@@ -144,6 +144,43 @@ static class MenuPackTest
             p = MenuPackFile.Read(Path.Combine(sp, MenuPackFile.FileName), L);
             Check(p.Scene == null && log.Any(x => x.Contains("scene \"town.txt\" must be")) && p.SceneOffset[0] == 0f, "a scene of another kind is refused; an offset that is not three numbers is ignored");
 
+            // 0.14.0: several scenes in one pack, one drawn at each start; a film; the pack's own pictures in a bundle
+            string rs = Dir(root, "randomscenes");
+            string three = "{\"apiVersion\":1,\"name\":\"R\",\"titleImage\":\"t.png\",\"background\":\"base.jpg\",\"loadingScreen\":\"load.jpg\",\"hideButtons\":[\"merch\"],\"scenes\":[" +
+                "{\"name\":\"One\",\"background\":\"1.jpg\",\"backgroundVideo\":\"1.webm\"}," +
+                "{\"name\":\"Two\",\"background\":\"2.jpg\",\"loadingScreen\":\"l2.jpg\",\"sceneBundle\":\"b.bundle\",\"sceneTextures\":{\"_North\":\"n.jpg\",\"_West\":\"../w.jpg\"},\"sceneValues\":{\"_Exposure\":0.8,\"_Ripple\":0,\"_Bad\":\"x\"},\"characterPoint\":{\"position\":[1,2,3]}}," +
+                "{\"name\":\"Three\",\"hideButtons\":[\"credits\"],\"scenes\":[1],\"apiVersion\":9}]}";
+            Pack(rs, three, "t.png", "base.jpg", "load.jpg", "1.jpg", "1.webm", "2.jpg", "l2.jpg", "b.bundle", "n.jpg");
+            string rf = Path.Combine(rs, MenuPackFile.FileName), slot = "VikingOS.MenuPack.Scene:" + Path.GetFullPath(rf);
+            MenuPackFile Drawn(int i) { AppDomain.CurrentDomain.SetData(slot, null); MenuPackFile.Draw = n => i; log.Clear(); return MenuPackFile.Read(rf, L); }
+            var draw = MenuPackFile.Draw;
+            p = Drawn(0);
+            Check(p.SceneName == "One" && p.SceneIndex == 0 && p.SceneCount == 3 && p.Background.EndsWith("1.jpg") && p.BackgroundVideo != null && p.BackgroundVideo.EndsWith("1.webm") && p.TitleImage != null && p.LoadingScreen.EndsWith("load.jpg"),
+                "a drawn scene's fields win over the pack's own, and what it does not name stays the pack's", $"{p.SceneName}: {Path.GetFileName(p.Background)}, {Path.GetFileName(p.LoadingScreen)}");
+            Check(log.Any(x => x.Contains("scene \"One\" (1 of 3")), "the log names the scene that was drawn");
+            Check(!p.SkipIntro, "a pack that does not ask leaves Valheim's intro as the player has it");
+            p = Drawn(1);
+            Check(p.Background.EndsWith("2.jpg") && p.LoadingScreen.EndsWith("l2.jpg") && p.SceneBundle != null && p.CharacterPoint != null && p.BackgroundVideo == null, "another scene brings its own loading picture, bundle and character spot, and no film of the first");
+            Check(p.SceneTextures.Count == 1 && p.SceneTextures.ContainsKey("_North") && log.Any(x => x.Contains("sceneTextures \"../w.jpg\" must be a file name")), "sceneTextures: a picture per slot; one outside the pack's folder is refused");
+            Check(p.SceneValues.Count == 2 && p.SceneValues["_Exposure"] == 0.8f && p.SceneValues["_Ripple"] == 0f && log.Any(x => x.Contains("sceneValues \"_Bad\" is not a number")), "sceneValues: numbers taken by name, anything else refused with a log line");
+            p = Drawn(2);
+            Check(p.Background.EndsWith("base.jpg") && p.HideButtons.SequenceEqual(new[] { "merch" }), "a scene that names no background keeps the pack's; hidden buttons are the whole pack's, never a scene's");
+            p = Drawn(99);
+            Check(p.SceneIndex == 2, "a draw out of range is held inside the list", p.SceneIndex.ToString());
+            Drawn(1); MenuPackFile.Draw = n => 0;
+            Check(MenuPackFile.Read(rf, L).SceneIndex == 1 && MenuPackFile.Read(rf, L).SceneIndex == 1, "one draw per start of the game: the splash, the menu and every return to it show the same scene");
+            MenuPackFile.Draw = draw;
+            var seen = new int[3];
+            for (int i = 0; i < 3000; i++) { AppDomain.CurrentDomain.SetData(slot, null); seen[MenuPackFile.Read(rf, x => { }).SceneIndex]++; }
+            Check(seen.All(n => n > 800 && n < 1200), "3,000 starts: each of three scenes comes up about a third of the time", string.Join(", ", seen));
+            Pack(rs, "{\"apiVersion\":1,\"background\":\"base.jpg\",\"scenes\":[],\"backgroundVideo\":\"film.mp4\"}", "base.jpg", "film.mp4");
+            log.Clear();
+            p = MenuPackFile.Read(rf, L);
+            Pack(Dir(root, "intro"), "{\"apiVersion\":1,\"skipIntro\":true}"); Pack(Dir(root, "intro2"), "{\"apiVersion\":1,\"skipIntro\":\"yes\"}");
+            Check(MenuPackFile.Read(Path.Combine(root, "intro", MenuPackFile.FileName), x => { }).SkipIntro && !MenuPackFile.Read(Path.Combine(root, "intro2", MenuPackFile.FileName), x => { }).SkipIntro, "skipIntro: true skips it; anything but true does not");
+            Check(p.SceneIndex == -1 && p.Background != null && log.Any(x => x.Contains("holds no scene")), "an empty list of scenes: the pack's own fields, with a log line");
+            Check(p.BackgroundVideo == null && log.Any(x => x.Contains("backgroundVideo \"film.mp4\" must be .webm")), "a film of another kind is refused (.webm plays on Windows and Linux)");
+
             // the example pack as it ships (its scene approved by the owner, Menu/PICKS.md): read from the repository
             string repo = AppDomain.CurrentDomain.BaseDirectory;
             while (repo != null && !Directory.Exists(Path.Combine(repo, "Menu", "ExamplePack"))) repo = Path.GetDirectoryName(repo.TrimEnd(Path.DirectorySeparatorChar));

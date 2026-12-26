@@ -19,6 +19,8 @@ namespace BarrkUI.MenuPack
     {
         internal const int ApiVersion = 1;
         internal const string FileName = "vikingos-menu.json";
+        internal const long MaxFilm = 64L << 20;   // a film is streamed from its file, never read whole
+        internal const int MaxScenes = 12, MaxSceneTextures = 8;
         internal const long MaxPicture = 8L << 20, MaxMusic = 20L << 20, MaxScene = 32L << 20, MaxBundle = 512L << 20;   // bytes: a pack is read whole, on the main thread
 
         // the buttons a pack may hide, by their click (Valheim's own wiring, never their names or order); Start Game, Settings and Quit can
@@ -31,6 +33,14 @@ namespace BarrkUI.MenuPack
 
         internal string Folder;
         internal string Name = "", TitleText = "", TitleImage, Background, LoadingScreen, Music;
+        // 0.14.0 (the owner, 2026-12-26: "a real start menu ... at random 3 dif scene get choose 1 during start"): a pack may list several
+        // "scenes"; one is drawn at random at each start of the game and its fields win over the pack's own. A background may be a film
+        // (backgroundVideo), and the pack's own pictures may take the place of a scene bundle's (sceneTextures: material slot -> file)
+        internal string BackgroundVideo, SceneName = "";
+        internal bool SkipIntro;   // Valheim's intro film before the menu is left out (the owner, 2026-12-26: "please skip the cut scene")
+        internal int SceneIndex = -1, SceneCount;
+        internal readonly Dictionary<string, string> SceneTextures = new Dictionary<string, string>(StringComparer.Ordinal);
+        internal readonly Dictionary<string, float> SceneValues = new Dictionary<string, float>(StringComparer.Ordinal);   // material number -> value (a shader's brightness, its ripple)
         // the replacement scene (0.13.0, the scene-API page): a piece list (scene.json, .blueprint, .vbuild) and/or an asset bundle, placed with
         // its origin at Valheim's character spot moved by SceneOffset (metres) and turned by SceneYaw (degrees); camera spots the pack names
         // win over the scene file's own
@@ -66,14 +76,30 @@ namespace BarrkUI.MenuPack
             if (version != ApiVersion) { log($"menu pack: {path} says apiVersion {version}; this VikingOS reads {ApiVersion}: Valheim's own menu"); return null; }
             var p = new MenuPackFile { Folder = Path.GetDirectoryName(Path.GetFullPath(path)) };
             p.Name = Text(j["name"], 60);
+            p.DrawScene(j, path, log);
             p.TitleText = Text(j["titleText"], 60);
             p.TitleImage = p.FileOf(j["titleImage"], "titleImage", new[] { ".png", ".jpg", ".jpeg" }, MaxPicture, log);
             p.Background = p.FileOf(j["background"], "background", new[] { ".png", ".jpg", ".jpeg" }, MaxPicture, log);
+            p.BackgroundVideo = p.FileOf(j["backgroundVideo"], "backgroundVideo", new[] { ".webm" }, MaxFilm, log);
+            p.SkipIntro = j["skipIntro"] != null && j["skipIntro"].Type == JTokenType.Boolean && (bool)j["skipIntro"];
             p.LoadingScreen = p.FileOf(j["loadingScreen"], "loadingScreen", new[] { ".png", ".jpg", ".jpeg" }, MaxPicture, log);
             p.Music = p.FileOf(j["music"], "music", new[] { ".ogg" }, MaxMusic, log);
             p.Scene = p.FileOf(j["scene"], "scene", new[] { ".json", ".blueprint", ".vbuild" }, MaxScene, log);
             p.SceneBundle = p.FileOf(j["sceneBundle"], "sceneBundle", new[] { ".bundle", ".assets", ".unity3d", "" }, MaxBundle, log);
             p.ScenePrefab = Text(j["scenePrefab"], 100);
+            if (j["sceneTextures"] is JObject textures)
+                foreach (JProperty t in textures.Properties().Take(MaxSceneTextures))
+                {
+                    string slot = Text(t.Name, 60), f = p.FileOf(t.Value, "sceneTextures", new[] { ".png", ".jpg", ".jpeg" }, MaxPicture, log);
+                    if (slot.Length > 0 && f != null) p.SceneTextures[slot] = f;
+                }
+            if (j["sceneValues"] is JObject values)
+                foreach (JProperty v in values.Properties().Take(MaxSceneTextures))
+                {
+                    string slot = Text(v.Name, 60);
+                    if (slot.Length > 0 && (v.Value.Type == JTokenType.Float || v.Value.Type == JTokenType.Integer)) p.SceneValues[slot] = (float)v.Value;
+                    else log($"menu pack: sceneValues \"{slot}\" is not a number: ignored");
+                }
             p.SceneOffset = SceneSpot.Floats(j["sceneOffset"], 3) ?? p.SceneOffset;
             p.SceneYaw = j["sceneYaw"] != null && (j["sceneYaw"].Type == JTokenType.Float || j["sceneYaw"].Type == JTokenType.Integer) ? (float)j["sceneYaw"] : 0f;
             p.Camera = SceneSpot.Parse(j["camera"]);
@@ -92,10 +118,34 @@ namespace BarrkUI.MenuPack
                     string f = p.FileOf(t, "splashCards", new[] { ".png", ".jpg", ".jpeg" }, MaxPicture, log);
                     if (f != null) p.SplashCards.Add(f);
                 }
-            log($"menu pack \"{p.Name}\" from {p.Folder}: title {(p.TitleImage != null ? "picture" : p.TitleText.Length > 0 ? "text" : "Valheim's")}, background {(p.Background != null ? "yes" : "no")}, " +
+            log($"menu pack \"{p.Name}\" from {p.Folder}: {(p.SceneIndex >= 0 ? $"scene \"{p.SceneName}\" ({p.SceneIndex + 1} of {p.SceneCount}, drawn at random), " : "")}title {(p.TitleImage != null ? "picture" : p.TitleText.Length > 0 ? "text" : "Valheim's")}, background {(p.BackgroundVideo != null ? "film" : p.Background != null ? "yes" : "no")}, " +
                 $"loading screen {(p.LoadingScreen != null ? "yes" : "no")}, music {(p.Music != null ? "yes" : "no")}, scene {(p.Scene != null ? Path.GetFileName(p.Scene) : "no")}, " +
-                $"scene bundle {(p.SceneBundle != null ? Path.GetFileName(p.SceneBundle) : "no")}, {p.HideButtons.Count} button(s) hidden, {p.SplashCards.Count} splash card(s)");
+                $"scene bundle {(p.SceneBundle != null ? Path.GetFileName(p.SceneBundle) : "no")}, {p.HideButtons.Count} button(s) hidden, Valheim's intro {(p.SkipIntro ? "skipped" : "as the player has it")}, {p.SplashCards.Count} splash card(s)");
             return p;
+        }
+
+        // one of the pack's "scenes", its fields written over the pack's own (title, background, film, loading screen, music, 3D scene, camera
+        // spots, splash cards). Drawn ONCE for the whole start of the game, whoever reads the pack first: the splash (its own assembly) and the
+        // menu read it apart from each other and must agree, and so must every return to the menu. An AppDomain slot is what the two share.
+        // An older VikingOS does not know "scenes" and shows the pack's own fields, so a pack should name a background beside them.
+        internal static Func<int, int> Draw = n => new System.Random(Guid.NewGuid().GetHashCode()).Next(n);
+
+        private void DrawScene(JObject j, string path, Action<string> log)
+        {
+            JObject[] scenes = j["scenes"] is JArray all ? all.OfType<JObject>().Take(MaxScenes).ToArray() : new JObject[0];
+            if (j["scenes"] != null && scenes.Length == 0) log("menu pack: \"scenes\" holds no scene: the pack's own fields");
+            if (scenes.Length == 0) return;
+            string key = "VikingOS.MenuPack.Scene:" + Path.GetFullPath(path);
+            int i = AppDomain.CurrentDomain.GetData(key) is int had ? had : -1;
+            if (i < 0 || i >= scenes.Length)
+            {
+                i = Math.Max(0, Math.Min(scenes.Length - 1, Draw(scenes.Length)));
+                AppDomain.CurrentDomain.SetData(key, i);
+            }
+            SceneIndex = i; SceneCount = scenes.Length;
+            SceneName = Text(scenes[i]["name"], 60);
+            foreach (JProperty f in scenes[i].Properties())
+                if (f.Name != "name" && f.Name != "apiVersion" && f.Name != "scenes" && f.Name != "hideButtons") j[f.Name] = f.Value.DeepClone();
         }
 
         private static string Text(JToken t, int max)
@@ -152,6 +202,20 @@ namespace BarrkUI.MenuPack
                 return s;
             }
             catch (Exception e) { log($"menu pack: {Path.GetFileName(name)}: {e.Message}"); return null; }
+        }
+
+        // a picture as a plain texture for a scene bundle's material; read again after the start scene is left (Unity drops it with the scene)
+        internal static Texture2D LoadTexture(string path, Action<string> log)
+        {
+            try
+            {
+                var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false) { name = "VikingOS menu pack " + Path.GetFileName(path) };
+                if (Art.LoadImage != null && (bool)Art.LoadImage.Invoke(null, new object[] { tex, File.ReadAllBytes(path), true })) return tex;
+                UnityEngine.Object.Destroy(tex);
+                log($"menu pack: {Path.GetFileName(path)} could not be read as a picture: ignored");
+            }
+            catch (Exception e) { log($"menu pack: {Path.GetFileName(path)}: {e.Message}"); }
+            return null;
         }
 
         // ---- the two settings, as the .cfg file has them (the patcher runs before VikingOS's ConfigFile exists, so it reads the text)

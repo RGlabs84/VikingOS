@@ -13,6 +13,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.Networking;
 using UnityEngine.UI;
+using UnityEngine.Video;
 
 namespace BarrkUI.MenuPack
 {
@@ -54,11 +55,26 @@ namespace BarrkUI.MenuPack
             {
                 MenuPackFile p = Current();
                 if (p == null || fs == null) return;
+                Piece("intro", () => Intro(p));
                 Piece("title", () => Title(fs, p));
                 Piece("background", () => Background(fs, p));
                 Piece("hidden buttons", () => Hide(fs, p));
                 Piece("music", () => { if (p.Music != null) fs.StartCoroutine(Music(p.Music)); });
             }
+        }
+
+        // Valheim plays its intro film before the menu at every start of the game (1.0.32 FejdStartup.TryPlayIntroCinematic, :473-508), unless the
+        // player switched that off. A pack may ask for the menu at once (0.14.0): the start scene's own switch for it is turned off for this visit,
+        // so Valheim takes its own "no intro" way. The player's saved setting is not touched, and Cinematics still plays the film. Done from here
+        // (SetupGui runs inside FejdStartup.Start, before the intro is tried), not by a patch on TryPlayIntroCinematic: that method only makes its
+        // coroutine, so Mono copies it into Start and a patch on it is never called (run menu-065424).
+        internal static bool IntroSkipped;
+        private static void Intro(MenuPackFile p)
+        {
+            if (!p.SkipIntro || CinematicsManager.s_instance == null || !CinematicsManager.s_instance.m_introOnStartup) return;
+            CinematicsManager.s_instance.m_introOnStartup = false;
+            IntroSkipped = true;
+            Log("Valheim's intro film is skipped (the pack asks for it; it is still under Cinematics)");
         }
 
         private static void Piece(string what, Action a)
@@ -105,13 +121,13 @@ namespace BarrkUI.MenuPack
             Log($"title: {(pic != null ? "the pack's picture" : "\"" + p.TitleText + "\"")}; Valheim's logo {(logo != null ? "hidden" : "not found (left as it is)")}");
         }
 
-        // ---- the background: a picture behind the menu, up exactly while the main menu is (not on the character or world screens)
+        // ---- the background: a picture or a film behind the menu, up exactly while the main menu is (not on the character or world screens)
         private static void Background(FejdStartup fs, MenuPackFile p)
         {
-            if (p.Background == null) return;
-            Sprite pic = MenuPackFile.LoadSprite(p.Background, false, Log);
+            if (p.Background == null && p.BackgroundVideo == null) return;
+            Sprite pic = p.Background != null ? MenuPackFile.LoadSprite(p.Background, false, Log) : null;
             Transform menu = fs.m_mainMenu.transform, parent = menu.parent;
-            if (pic == null || parent == null || parent.Find(BackgroundName) != null) return;
+            if ((pic == null && p.BackgroundVideo == null) || parent == null || parent.Find(BackgroundName) != null) return;
             var go = new GameObject(BackgroundName, typeof(RectTransform));
             go.transform.SetParent(parent, false);
             go.transform.SetSiblingIndex(menu.GetSiblingIndex());   // just under the menu
@@ -119,17 +135,79 @@ namespace BarrkUI.MenuPack
             rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero;
             go.AddComponent<Image>().color = Color.black;
             go.GetComponent<Image>().raycastTarget = false;
-            var art = new GameObject("Art", typeof(RectTransform));
-            art.transform.SetParent(go.transform, false);
-            var img = art.AddComponent<Image>();
-            img.sprite = pic; img.raycastTarget = false;
-            var fit = art.AddComponent<AspectRatioFitter>();
-            fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;   // fills the screen; another shape crops its edges, never squashes
-            fit.aspectRatio = (float)pic.texture.width / pic.texture.height;
+            if (pic != null)
+            {
+                var art = new GameObject("Art", typeof(RectTransform));
+                art.transform.SetParent(go.transform, false);
+                var img = art.AddComponent<Image>();
+                img.sprite = pic; img.raycastTarget = false;
+                var fit = art.AddComponent<AspectRatioFitter>();
+                fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;   // fills the screen; another shape crops its edges, never squashes
+                fit.aspectRatio = (float)pic.texture.width / pic.texture.height;
+            }
+            if (p.BackgroundVideo != null) Piece("film", () => Film.Add(go.transform, p.BackgroundVideo));
             fs.m_mainMenu.AddComponent<Follow>().Target = go;
             go.SetActive(fs.m_mainMenu.activeInHierarchy);
             BackgroundApplied = true;
-            Log($"background: {Path.GetFileName(p.Background)} ({pic.texture.width}x{pic.texture.height}) under {parent.name}");
+            Log($"background: {(pic != null ? $"{Path.GetFileName(p.Background)} ({pic.texture.width}x{pic.texture.height})" : "no still picture")}" +
+                $"{(p.BackgroundVideo != null ? $", film {Path.GetFileName(p.BackgroundVideo)}" : "")} under {parent.name}");
+        }
+
+        // A film as the background (0.14.0): Valheim's own way of playing one (Unity's VideoPlayer, as its cinematics use), looped, without sound
+        // (the menu's music goes on), streamed from the pack's file. It lies over the still picture and shows only once its first frame is there,
+        // so the still covers the start, and stays when the film cannot be played on this computer. It stops while the main menu is not up.
+        internal sealed class Film : MonoBehaviour
+        {
+            internal static string State = "";                              // for the log and the client test's phase MM
+            internal static long Frames;
+            private VideoPlayer _player;
+            private RawImage _image;
+            private AspectRatioFitter _fit;
+            private RenderTexture _rt;
+            private string _file;
+
+            internal static void Add(Transform parent, string file)
+            {
+                var go = new GameObject("Film", typeof(RectTransform));
+                go.transform.SetParent(parent, false);
+                var f = go.AddComponent<Film>();
+                f._file = file;
+                f._image = go.AddComponent<RawImage>(); f._image.raycastTarget = false; f._image.enabled = false;
+                f._fit = go.AddComponent<AspectRatioFitter>(); f._fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+                VideoPlayer v = f._player = go.AddComponent<VideoPlayer>();
+                v.playOnAwake = false; v.isLooping = true; v.skipOnDrop = true; v.waitForFirstFrame = true;
+                v.audioOutputMode = VideoAudioOutputMode.None;
+                v.renderMode = VideoRenderMode.RenderTexture;
+                v.source = VideoSource.Url; v.url = file;
+                v.errorReceived += (s, why) => { State = "failed"; f._image.enabled = false; Log($"film: {Path.GetFileName(file)} cannot be played here ({why}): the still picture stays"); };
+                v.prepareCompleted += f.Ready;
+                State = "preparing";
+                if (f.isActiveAndEnabled) f.OnEnable();
+            }
+
+            private void Ready(VideoPlayer v)
+            {
+                int w = Mathf.Clamp((int)v.width, 16, 4096), h = Mathf.Clamp((int)v.height, 16, 4096);
+                if (_rt == null)
+                {
+                    _rt = new RenderTexture(w, h, 0) { name = "VikingOS menu film" };
+                    _fit.aspectRatio = (float)w / h;
+                    Log($"film: {Path.GetFileName(_file)} ({w}x{h}, {v.length:0.0} s at {v.frameRate:0.#} frames a second) plays behind the menu");
+                }
+                v.targetTexture = _rt; _image.texture = _rt;
+                v.Play();
+                State = "playing";
+            }
+
+            private void OnEnable() { if (_player != null && State != "failed") { if (_player.isPrepared) Ready(_player); else _player.Prepare(); } }
+            private void OnDisable() { if (_image != null) _image.enabled = false; }
+            private void Update()
+            {
+                if (_player == null || !_player.isPlaying || _player.frame <= 0) return;
+                Frames = _player.frame;
+                if (!_image.enabled) _image.enabled = true;                  // from the first frame on: never a black screen before it
+            }
+            private void OnDestroy() { if (_rt != null) { _rt.Release(); Destroy(_rt); } }
         }
 
         internal sealed class Follow : MonoBehaviour
