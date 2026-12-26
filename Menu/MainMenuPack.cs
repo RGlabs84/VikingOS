@@ -47,6 +47,7 @@ namespace BarrkUI.MenuPack
             // FastLink's error there so the rest of the start screen goes on (StartScreenGuard.cs).
             private static Exception Finalizer(FejdStartup __instance, Exception __exception)
             {
+                EarlyLanguage.Settle();
                 Apply(__instance);
                 return StartScreenGuard.Contain(__exception, s => Plugin.Log.LogWarning("[start screen] " + s));
             }

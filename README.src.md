@@ -42,6 +42,8 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 
 🖼️ **One bundle, many scenes.** For pack makers: `sceneTextures` puts the pack's own pictures into an asset bundle's materials.
 
+🩹 **Mods load on a fresh Valheim.** Until the game's settings have been saved once, and on Linux at every start, mods that ask for a translated word while loading were cut off with "Steamworks is not initialized", and servers refused the player as a wrong version. VikingOS now loads first and lends the game English for those seconds; your own language is settled at the start screen as always.
+
 🔹 **Versions must match.** A server on 0.13.1 and a player on 0.14.0 cannot play together, either way round. Update the server and its players together. A menu pack made for 0.13 works as before.
 
 ---

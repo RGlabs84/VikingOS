@@ -27,6 +27,12 @@
         "why": "a field in a pack maker's file, nothing on screen by itself"
       },
       {
+        "id": "fresh-valheim",
+        "claim": "Mods load on a fresh Valheim",
+        "visible": false,
+        "why": "a fault while mods load: when it is gone there is nothing to picture"
+      },
+      {
         "id": "versions-match",
         "claim": "Versions must match",
         "visible": false,
@@ -97,7 +103,8 @@
         "overlay": "none",
         "names": "none",
         "paths": "none"
-      }
+      },
+      "rebuilt_ok": "Taken on a37b8a5b; the shipped build c2c80f84 adds Menu/EarlyLanguage.cs, which only lends the game a language while mods load, and one call to it at the start screen. The menu, its scenes and films are the same code"
     },
     {
       "file": "screenshots/03-f10-menu.jpg",

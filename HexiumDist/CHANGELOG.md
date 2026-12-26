@@ -8,6 +8,9 @@
 - **Menu packs: straight to the menu.** `skipIntro` leaves out Valheim's intro film, which otherwise plays before the menu at every start. It is still under Cinematics.
 - **Menu packs: your own pictures in a scene bundle.** `sceneTextures` puts the pack's pictures into a bundle's materials, so one bundle can serve several scenes.
 
+### 🐛 Fixed
+- **Mods no longer stop loading when Valheim has no language stored yet.** Until the game's settings have been saved once, a mod that asked for a translated word while it loaded was cut off ("Steamworks is not initialized"), and a server that needs that mod refused the player as a wrong version. It hits a brand-new Valheim, and on Linux every start. VikingOS now loads first and lends the game English for those seconds; your own language is settled at the start screen as always.
+
 ### ⚠️ Versions
 - A 0.13.1 client cannot join a 0.14.0 server. Update the server and its players together.
 - A menu pack made for 0.13 works as before.
