@@ -1,10 +1,9 @@
 <!-- CHECKPOINT -->
-- **Updated:** 2026-12-14 (side session "FastLink start button").
-- **Where:** 0.13.1 is PUBLISHED on Thunderstore, Hexium and GitHub (tag v0.13.1 = 7ad9e18; zip sha256 614e8d3a...ae928bd; DLL f010c72b). HANDOFF's newest entry has every step.
-- **Waived by the owner (2026-12-14, "this needs to stop, we just tested it"):** the full client autotest, the other two-player phases, clean install and old saves on this build; D13.5 and D13.6 are not assessed.
-- **Next step:** both servers and both packs to 0.13.1 together (the handshake is exact); at the next screen run, phase SJ (fixed, not rerun).
+- **Updated:** 2026-12-26 (Linux laptop).
+- **Where:** 0.14.0 is PUBLISHED on Thunderstore, Hexium and GitHub (tag v0.14.0 = 618e7f8; zip sha256 2905420e...539d7f6; DLL 86d6f945). HANDOFF's newest entry has what it is and what was tested.
+- **Not assessed on this build:** the full client autotest and the two-player phases (Windows rigs), clean install through a mod manager, old saves.
+- **Next step:** servers and packs to 0.14.0 together (the handshake is exact). For the next version: Valheim's key hints lie under the clock and compass bottom right for a new player; a pack has no way to give start values for a player's own settings without overwriting them at every update.
 - **Blocked on:** nothing.
-- **Open questions for the owner:** FastLink out of both packs? (asked, unanswered). HANDOFF.md's home paths and address are taken out (da56231; history keeps them). Still public: home paths in deploy-admin.sh and two tools/*-BRIEF.md files. Commits from here on are authored with GitHub's noreply address (repo config, 2026-12-14); older public commits keep the old one.
 <!-- /CHECKPOINT -->
 
 ## The owner's decisions recorded here (2026-12-13)
