@@ -4,15 +4,27 @@
   "plan": {
     "new_in": [
       {
-        "id": "start-join",
-        "claim": "the main menu's button reads",
+        "id": "several-scenes",
+        "claim": "Several scenes, one drawn at each start",
+        "visible": false,
+        "why": "a random draw between starts of the game: one picture can only show one of them, and the film picture does"
+      },
+      {
+        "id": "menu-film",
+        "claim": "A film behind the menu",
         "visible": true
       },
       {
-        "id": "menu-error",
-        "claim": "FastLink's start-screen error no longer breaks the menu",
+        "id": "skip-intro",
+        "claim": "Straight to the menu",
         "visible": false,
-        "why": "a crash fix: there is nothing new on screen to picture"
+        "why": "a film that no longer plays before the menu: there is nothing to picture"
+      },
+      {
+        "id": "bundle-pictures",
+        "claim": "One bundle, many scenes",
+        "visible": false,
+        "why": "a field in a pack maker's file, nothing on screen by itself"
       },
       {
         "id": "versions-match",
@@ -62,24 +74,25 @@
       },
       "claim": "your gear in slots of its own",
       "still_true_in": [
-        "0.13.1"
+        "0.13.1",
+        "0.14.0"
       ],
-      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows"
+      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows | for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed"
     },
     {
-      "file": "screenshots/02-start-join.jpg",
-      "sha256": "bba4c30052885745a08dc940e791139f9532e1fa20710edb921be757146d9261",
+      "file": "screenshots/02-menu-film.jpg",
+      "sha256": "67d52f8e69b9ce06ec621d1a3c0a46e951dfd251a4a3590114c908e63f0a63b8",
       "kind": "new-in",
-      "covers": "start-join",
-      "shows": "The main menu: Join and a test server's name in place of Start Game, Other Worlds under it, then Cinematics, Settings, Credits and Quit",
-      "mod_version": "0.13.1",
+      "covers": "menu-film",
+      "claim": "A film behind the menu",
+      "shows": "the main menu of the Blood Fury server's pack: its title over a film of a waterfall between snowy rocks, with the Join button",
+      "mod_version": "0.14.0",
       "game_version": "1.0.32",
-      "date": "2026-12-14",
+      "date": "2026-12-26",
       "resolution": "1920x1080",
       "method": "autotest",
-      "rig": "tools/vos-autotest/run-autotest.ps1",
-      "run": "20261214-125321",
-      "dll_sha256": "f010c72b8175b85fdc3adcf3959437bd6e29c6ceabcf154099d78c370715a4ce",
+      "rig": "BloodFury-Modpack/menu-pack/preview/run-menu.sh",
+      "dll_sha256": "a37b8a5b14d512597a554109d1beb8c1b261361669c637a1db1487079325dd00",
       "frame": {
         "overlay": "none",
         "names": "none",
@@ -106,9 +119,10 @@
         "paths": "none"
       },
       "still_true_in": [
-        "0.13.1"
+        "0.13.1",
+        "0.14.0"
       ],
-      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows"
+      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows | for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed"
     },
     {
       "file": "screenshots/04-hall-window.jpg",
@@ -130,9 +144,10 @@
         "paths": "none"
       },
       "still_true_in": [
-        "0.13.1"
+        "0.13.1",
+        "0.14.0"
       ],
-      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows"
+      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows | for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed"
     },
     {
       "file": "screenshots/05-nearby-chests.jpg",
@@ -155,9 +170,10 @@
       },
       "claim": "opens one searchable bag of every stack in the chests around you",
       "still_true_in": [
-        "0.13.1"
+        "0.13.1",
+        "0.14.0"
       ],
-      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows"
+      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows | for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed"
     },
     {
       "file": "screenshots/06-chat-pickers.jpg",
@@ -179,9 +195,10 @@
         "paths": "none"
       },
       "still_true_in": [
-        "0.13.1"
+        "0.13.1",
+        "0.14.0"
       ],
-      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows"
+      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows | for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed"
     },
     {
       "file": "screenshots/07-hide-pin.jpg",
@@ -204,9 +221,10 @@
       },
       "claim": "A *Hide Pin* button beside *Shout* on the chat bar",
       "still_true_in": [
-        "0.13.1"
+        "0.13.1",
+        "0.14.0"
       ],
-      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows"
+      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows | for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed"
     },
     {
       "file": "screenshots/08-chat-colours.jpg",
@@ -229,9 +247,10 @@
       },
       "claim": "One per channel",
       "still_true_in": [
-        "0.13.1"
+        "0.13.1",
+        "0.14.0"
       ],
-      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows"
+      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows | for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed"
     },
     {
       "file": "screenshots/09-trade-window.jpg",
@@ -253,12 +272,38 @@
         "paths": "none"
       },
       "still_true_in": [
-        "0.13.1"
+        "0.13.1",
+        "0.14.0"
       ],
-      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows"
+      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows | for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed"
     },
     {
-      "file": "screenshots/10-menu-pack.jpg",
+      "file": "screenshots/10-start-join.jpg",
+      "sha256": "bba4c30052885745a08dc940e791139f9532e1fa20710edb921be757146d9261",
+      "kind": "feature",
+      "covers": "start-join",
+      "shows": "The main menu: Join and a test server's name in place of Start Game, Other Worlds under it, then Cinematics, Settings, Credits and Quit",
+      "mod_version": "0.13.1",
+      "game_version": "1.0.32",
+      "date": "2026-12-14",
+      "resolution": "1920x1080",
+      "method": "autotest",
+      "rig": "tools/vos-autotest/run-autotest.ps1",
+      "run": "20261214-125321",
+      "dll_sha256": "f010c72b8175b85fdc3adcf3959437bd6e29c6ceabcf154099d78c370715a4ce",
+      "frame": {
+        "overlay": "none",
+        "names": "none",
+        "paths": "none"
+      },
+      "claim": "Start joins your server",
+      "still_true_in": [
+        "0.14.0"
+      ],
+      "still_true_note": "for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed"
+    },
+    {
+      "file": "screenshots/11-menu-pack.jpg",
       "sha256": "08e97a3afdb39e5b8b5636632e2ae4c3ffb389c1717e4676593fa6c03b0f60be",
       "kind": "feature",
       "covers": "menu-pack",
@@ -278,12 +323,13 @@
       },
       "claim": "stand a 3D scene of its own behind the menu and the character select",
       "still_true_in": [
-        "0.13.1"
+        "0.13.1",
+        "0.14.0"
       ],
-      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows"
+      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows | for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed"
     },
     {
-      "file": "screenshots/11-studio-card.jpg",
+      "file": "screenshots/12-studio-card.jpg",
       "sha256": "3696217aa728d959384f478ba2cc0cb4710949b61cad71bffa871a4f83055d6a",
       "kind": "feature",
       "covers": "studio-card",
@@ -303,9 +349,10 @@
       },
       "claim": "for two seconds before Valheim's own logos",
       "still_true_in": [
-        "0.13.1"
+        "0.13.1",
+        "0.14.0"
       ],
-      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows"
+      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows | for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed"
     }
   ]
 }

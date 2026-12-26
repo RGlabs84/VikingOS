@@ -36,7 +36,7 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 
 🎞️ **A film behind the menu.** A pack can name a looping film as its background: falling water, drifting clouds, a burning shore. It plays without sound under the menu's own music. The still picture shows first, and stays if a computer cannot play the film.
 
-{{shot screenshots/12-menu-film.jpg | The main menu of a PvP server's menu pack: its title over a film of a waterfall between snowy pines | One of three scenes in the Blood Fury server's menu pack; the water falls behind the buttons.}}
+{{shot screenshots/02-menu-film.jpg | The main menu of a PvP server's menu pack: its title over a film of a waterfall between snowy pines | One of three scenes in the Blood Fury server's menu pack; the water falls behind the buttons.}}
 
 ⏭️ **Straight to the menu.** Valheim plays its intro film before the menu at every start. A pack can leave it out; it stays under *Cinematics*.
 
@@ -274,15 +274,15 @@ The pouch and the quiver are Hall of Arms bars, and they drag straight with the 
 
 🚪 **Start joins your server.** If your modpack, or you, put one server in Azumatt FastLink's server file (*BepInEx/config/Azumatt.FastLink_servers.yml*), the main menu's button reads *Join* and the server's name. It takes you to your characters and joins, sending the file's password to that server only; a `character` named in the file starts at once. An *Other Worlds* button under it is Valheim's own Start Game. FastLink itself does not need to be installed: VikingOS reads the file as it is. With no file, several servers in it, or only FastLink's example servers, your menu is untouched. Off with {{key Start Joins Your Server}}.
 
-{{shot screenshots/02-start-join.jpg | The main menu with a button reading Join and the server's name, and Other Worlds under it | Your server on the Start button (here a test server, VOS Rig), with Other Worlds under it.}}
+{{shot screenshots/10-start-join.jpg | The main menu with a button reading Join and the server's name, and Other Worlds under it | Your server on the Start button (here a test server, VOS Rig), with Other Worlds under it.}}
 
 🏰 **Menu packs: your server's own start screens.** A server can give the main menu its own title, background, music and loading pictures, and stand a 3D scene of its own behind the menu and the character select: Valheim's pieces from a list (saved in game with `vikingos_menuscene save`, or a PlanBuild blueprint) and an asset bundle for models of its own. A pack is files only; no pack code ever runs. An example ships in *plugins/MenuPack-Example*, switched off until you rename its file (its README says how). Off with {{key Use Menu Pack}}.
 
-{{shot screenshots/10-menu-pack.jpg | The main menu with the example menu pack: its own title, and a campsite scene behind the buttons | The example pack: the server's own title and a 3D scene behind the menu.}}
+{{shot screenshots/11-menu-pack.jpg | The main menu with the example menu pack: its own title, and a campsite scene behind the buttons | The example pack: the server's own title and a 3D scene behind the menu.}}
 
 🎬 **A start-up card.** "A Thorium Wubarrk Production" for two seconds before Valheim's own logos, as an example of the splash cards a pack can add. A click skips it; {{key Studio Card On Start}} turns it off.
 
-{{shot screenshots/11-studio-card.jpg | A start-up card reading A Thorium Wubarrk Production | The start-up card, shown before Valheim's own logos.}}
+{{shot screenshots/12-studio-card.jpg | A start-up card reading A Thorium Wubarrk Production | The start-up card, shown before Valheim's own logos.}}
 
 🔹 **A small patcher comes with it.** The start-up card and a pack's splash cards need *patchers/VikingOS.Splash.dll*, which VikingOS's package now carries; it changes nothing else in the game.
 
