@@ -104,7 +104,7 @@
         "names": "none",
         "paths": "none"
       },
-      "rebuilt_ok": "Taken on a37b8a5b; the shipped build c2c80f84 adds Menu/EarlyLanguage.cs, which only lends the game a language while mods load, and one call to it at the start screen. The menu, its scenes and films are the same code"
+      "rebuilt_ok": "Taken on a37b8a5b; the shipped build 86d6f945 adds Menu/EarlyLanguage.cs, which only lends the game a language while mods load, and one call to it at the start screen. The menu, its scenes and films are the same code"
     },
     {
       "file": "screenshots/03-f10-menu.jpg",

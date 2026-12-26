@@ -51,8 +51,11 @@ namespace BarrkUI
                 string own = PlatformPrefs.GetString(Key);
                 if (own.Length > 0 && own != Lent)
                 {
-                    PlayerPrefs.SetString(Key, Lent);      // so that the game's own change of language runs whole: it does nothing when the stored one is the same
-                    words.SetLanguage(own);
+                    // Its words now lie over the English ones, as after any start with a stored language. Not Localization.SetLanguage: that empties the
+                    // table first and loads one column only, so every word without a translation would show as [its_key] until the next start.
+                    object cache = AccessTools.Field(typeof(Localization), "m_cache").GetValue(words);
+                    AccessTools.Method(cache.GetType(), "EvictAll").Invoke(cache, null);
+                    Localization.OnLanguageChange?.Invoke();                    // what was already written on screen, the game's and the mods', is written again
                 }
                 Plugin.Log.LogInfo($"the language is Valheim's own again: {(own.Length > 0 ? own : "Steam names none, so English until one is chosen in the settings")}");
             }

@@ -1,7 +1,14 @@
 # HANDOFF — VikingOS
 
 
-## 2026-12-14 (newest, read this first): 0.13.1 PUBLISHED on all three (owner: "lets go fold that shit and pub it")
+## 2026-12-26 (newest, read this first): 0.14.0, a menu that changes (from the Linux laptop)
+
+- **What it is:** menu packs with up to several scenes (one drawn at each start), a film as the background (`backgroundVideo`, .webm), the pack's own pictures in one bundle (`sceneTextures`, `sceneValues`), `sceneOcclusion`, `skipIntro` (straight to the menu; Valheim plays its intro at EVERY start otherwise, and `TryPlayIntroCinematic` is inlined by Mono, so the skip sits in the SetupGui finalizer), and `Menu/EarlyLanguage.cs` (mods load on a Valheim that has no language stored). API.md has the fields. No new server setting; the handshake is exact, so server and players update together.
+- **Zip:** `HexiumDist/VikingOS-v0.14.0.zip`, sha256 `2905420e4300d2b5b2a855ffac6e678bc64ad8910d6f3c77b214d464a539d7f6`, 13 entries stamped 08:44:28; plugin DLL `86d6f945778aefdccdfd3794dff62245ed5cdb5fca8d6e74746ea6fae8023c62`, patcher `f1ab7243...`.
+- **Tests:** build 0 warnings; menu pack 57 of 57; reference check, slot map and the Start reader on this DLL; a client with a 51-mod pack on a Valheim that had never stored a language joined a dedicated server (0 error lines; before the fix 6 mods stopped and the server refused it). The menu's scenes, films and frame time were measured in the game on the build before (a37b8a5b): only the language helper was added after that.
+- **NOT ASSESSED on this DLL:** the full client autotest and two-player phases (their rigs are Windows scripts), clean install through a mod manager, old saves.
+
+## 2026-12-14: 0.13.1 PUBLISHED on all three (owner: "lets go fold that shit and pub it")
 
 - **Zip:** `HexiumDist/VikingOS-v0.13.1.zip`, 6,794,583 bytes, sha256 `614e8d3a2d02a29def0fe882ba2c7c6c8c7e975aa79eeaf738e3101aeae928bd`, 13 entries stamped 13:04:06; plugin DLL `f010c72b8175b85fdc3adcf3959437bd6e29c6ceabcf154099d78c370715a4ce`, patcher `c5540fbe...` (unchanged since 0.13.0).
 - **Tests on this DLL:** build 0 warnings; refcheck client, patcher and server OK; translations 32848 of 32848, patch list 38 of 38, SlotMap 10052 of 10052, menu pack 43 of 43, Start reader and guard 44 of 44; server smoke 13 of 13; join test 20 of 21 (the join passed, FastLink absent; the fail was Steam's index catching up after a restore); menu phase SJ 22 of 27 (5 fails: the test's wrong token, Start did read "Start Game"; fixed, not rerun); upgrade 0.13.0 -> 0.13.1 8 of 8 (first ever for VikingOS; its Cecil read fixed).
