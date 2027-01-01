@@ -1,8 +1,8 @@
 <!-- CHECKPOINT -->
-- **Updated:** 2026-12-26 (Linux laptop).
-- **Where:** 0.14.0 is PUBLISHED on Thunderstore, Hexium and GitHub (tag v0.14.0 = 618e7f8; zip sha256 2905420e...539d7f6; DLL 86d6f945). HANDOFF's newest entry has what it is and what was tested.
-- **Not assessed on this build:** the full client autotest and the two-player phases (Windows rigs), clean install through a mod manager, old saves.
-- **Next step:** servers and packs to 0.14.0 together (the handshake is exact). For the next version: Valheim's key hints lie under the clock and compass bottom right for a new player; a pack has no way to give start values for a player's own settings without overwriting them at every update.
+- **Updated:** 2027-01-01 (Linux laptop).
+- **Where:** 0.14.1 is PUBLISHED on Thunderstore, Hexium and GitHub (tag v0.14.1 = 34a8865). HANDOFF's newest entry has what was and was not tested.
+- **Next step:** prove the player's own Viking: join a server with a pack that has `viking.own`, leave, start again. Then the skipped checks (HANDOFF).
+- **Servers:** the handshake is exact: a server on 0.14.0 refuses 0.14.1 and the other way round. Servers and packs move together.
 - **Blocked on:** nothing.
 <!-- /CHECKPOINT -->
 

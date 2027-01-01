@@ -1,7 +1,15 @@
 # HANDOFF — VikingOS
 
 
-## 2026-12-26 (newest, read this first): 0.14.0, a menu that changes (from the Linux laptop)
+## 2027-01-01 (newest, read this first): 0.14.1, a living menu, PUBLISHED on all three
+
+- **What it is:** `Menu/MenuLiveScene.cs`: a menu pack's scene.json may hold `ground`, `props`, `birds`, `viking`, `view` (API.md section 5). First user: the New Dawn pack's sunrise. Trees and rocks load by name because the plugin's Awake calls `SoftReferenceableAssets.Runtime.MakeAllAssetsLoadable()` before Valheim's asset loader starts (only for a player whose pack has a scene); the ids come from `SoftRef/manifest_extended`.
+- **Zip:** sha256 `572a4d7b3c4bde40a97480288e55d2b9f72b8f71a8f553779eec293831d1e31d`, 13 entries; plugin DLL `ef830931e0b01102478369b59d8b9502cb69c6809189a0bfb695a448c47ceb21`, patcher `f1ab7243...` (0.14.0's, source unchanged). Commit 34a8865, tag v0.14.1.
+- **Seen on this DLL:** the New Dawn scene in the real game, 1920 x 1080 on an invisible screen: 1,778 props, 6 birds, 60 pictures a second, 0 error lines, the main menu and the new-character screen. Build 0 warnings.
+- **Owner's word:** "all exception, get this published with just a updated changelog and whats new". So NOT ASSESSED: reference check, menu pack test, translations, server smoke, client autotest, two players, clean install, old saves, design check, and the store pictures had no review page. **Above all not seen: the player's own Viking** (the look is written on a server's save and read at the next start): nobody has joined a server with it yet.
+- The picture rig `tools/menu-look/` is local only (absolute paths), kept out of git by .git/info/exclude.
+
+## 2026-12-26: 0.14.0, a menu that changes (from the Linux laptop)
 
 - **What it is:** menu packs with up to several scenes (one drawn at each start), a film as the background (`backgroundVideo`, .webm), the pack's own pictures in one bundle (`sceneTextures`, `sceneValues`), `sceneOcclusion`, `skipIntro` (straight to the menu; Valheim plays its intro at EVERY start otherwise, and `TryPlayIntroCinematic` is inlined by Mono, so the skip sits in the SetupGui finalizer), and `Menu/EarlyLanguage.cs` (mods load on a Valheim that has no language stored). API.md has the fields. No new server setting; the handshake is exact, so server and players update together.
 - **Zip:** `HexiumDist/VikingOS-v0.14.0.zip`, sha256 `2905420e4300d2b5b2a855ffac6e678bc64ad8910d6f3c77b214d464a539d7f6`, 13 entries stamped 08:44:28; plugin DLL `86d6f945778aefdccdfd3794dff62245ed5cdb5fca8d6e74746ea6fae8023c62`, patcher `f1ab7243...`.
