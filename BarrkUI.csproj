@@ -22,7 +22,7 @@
          constants in lockstep yields a silently empty emoji library. -->
     <RootNamespace>BarrkUI</RootNamespace>
     <Description>VikingOS - rebuild Valheim's interface. Move, resize and rotate any UI element, plus chat fixes and item sharing.</Description>
-    <Version>0.14.0</Version>
+    <Version>0.14.1</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <LangVersion>latest</LangVersion>
     <NoWarn>CS8632</NoWarn>
@@ -101,6 +101,12 @@
     <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.1" PrivateAssets="all" />
     <Reference Include="assembly_valheim">
       <HintPath>$(LibsTools)\assembly_valheim.dll</HintPath>
+      <Publicize>true</Publicize>
+      <Private>false</Private>
+    </Reference>
+    <!-- 0.14.1: the game's own trees and rocks at the menu (Menu/MenuLiveScene.cs) -->
+    <Reference Include="SoftReferenceableAssets">
+      <HintPath>$(LibsTools)\SoftReferenceableAssets.dll</HintPath>
       <Publicize>true</Publicize>
       <Private>false</Private>
     </Reference>

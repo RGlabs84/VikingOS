@@ -28,23 +28,21 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 
 ---
 
-{{rune ᛞ | NEW IN {{version}} | A MENU THAT CHANGES | 8b1e1e}}
+{{rune ᛞ | NEW IN {{version}} | A LIVING MENU | 8b1e1e}}
 
-**A server's menu pack can now move, and can look different every time the game starts.**
+**A server's menu pack can now open on a living scene, drawn by Valheim itself.**
 
-🎲 **Several scenes, one drawn at each start.** A menu pack can list up to 12 scenes, each with its own background, loading picture, music and 3D scene. One is drawn at random when the game starts and stays until you close it.
+🌄 **Land, trees and light of its own.** A pack can shape its own valley in the game's terrain, plant it with the game's own trees, rocks and grass, set the sun, the haze and the wind, and send birds round it. Nothing is a still picture: the trees sway and the camera can drift.
 
-🎞️ **A film behind the menu.** A pack can name a looping film as its background: falling water, drifting clouds, a burning shore. It plays without sound under the menu's own music. The still picture shows first, and stays if a computer cannot play the film.
+{{shot screenshots/02-living-menu.jpg | The New Dawn main menu: a Viking rests a hand on his axe above a river valley at sunrise | The New Dawn server's menu: the game's own terrain, pines, birds and Viking, drawn live.}}
 
-{{shot screenshots/02-menu-film.jpg | The main menu of a PvP server's menu pack: its title over a film of a waterfall between snowy pines | One of three scenes in the Blood Fury server's menu pack; the water falls behind the buttons.}}
+🧔 **Your Viking on the menu.** The first time, the pack's Viking stands in the scene. Once you have played on its server, yours stands there, in the helmet, armour, cape and shield you last wore. On the character screen, the character you pick takes the spot.
 
-⏭️ **Straight to the menu.** Valheim plays its intro film before the menu at every start. A pack can leave it out; it stays under *Cinematics*.
+🔒 **Only the look is kept.** It is a small file in your own config folder: no skills, no items, and it is never sent anywhere.
 
-🖼️ **One bundle, many scenes.** For pack makers: `sceneTextures` puts the pack's own pictures into an asset bundle's materials.
+🧰 **For pack makers.** `ground`, `props`, `birds`, `viking` and `view` in `scene.json`; the pages are in API.md on GitHub.
 
-🩹 **Mods load on a fresh Valheim.** Until the game's settings have been saved once, and on Linux at every start, mods that ask for a translated word while loading were cut off with "Steamworks is not initialized", and servers refused the player as a wrong version. VikingOS now loads first and lends the game English for those seconds; your own language is settled at the start screen as always.
-
-🔹 **Versions must match.** A server on 0.13.1 and a player on 0.14.0 cannot play together, either way round. Update the server and its players together. A menu pack made for 0.13 works as before.
+🔹 **Versions must match.** A server on 0.14.0 and a player on 0.14.1 cannot play together, either way round. Update the server and its players together. Menu packs made for 0.13 and 0.14.0 work as before.
 
 ---
 
@@ -278,7 +276,7 @@ The pouch and the quiver are Hall of Arms bars, and they drag straight with the 
 
 {{shot screenshots/10-start-join.jpg | The main menu with a button reading Join and the server's name, and Other Worlds under it | Your server on the Start button (here a test server, VOS Rig), with Other Worlds under it.}}
 
-🏰 **Menu packs: your server's own start screens.** A server can give the main menu its own title, background, music and loading pictures, and stand a 3D scene of its own behind the menu and the character select: Valheim's pieces from a list (saved in game with `vikingos_menuscene save`, or a PlanBuild blueprint) and an asset bundle for models of its own. A pack is files only; no pack code ever runs. An example ships in *plugins/MenuPack-Example*, switched off until you rename its file (its README says how). Off with {{key Use Menu Pack}}.
+🏰 **Menu packs: your server's own start screens.** A server can give the main menu its own title, background, music and loading pictures, and stand a 3D scene of its own behind the menu and the character select: Valheim's pieces from a list (saved in game with `vikingos_menuscene save`, or a PlanBuild blueprint) and an asset bundle for models of its own. A pack is files only; no pack code ever runs. An example ships in *plugins/MenuPack-Example*, switched off until you rename its file (its README says how). The scene can be a living one, a pack can list several scenes and have one drawn at each start, and it can play a looping film as its background. Off with {{key Use Menu Pack}}.
 
 {{shot screenshots/11-menu-pack.jpg | The main menu with the example menu pack: its own title, and a campsite scene behind the buttons | The example pack: the server's own title and a 3D scene behind the menu.}}
 

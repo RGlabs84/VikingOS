@@ -63,6 +63,63 @@ namespace BarrkUI.MenuPack
         internal bool Lit = true;
     }
 
+    // 0.14.1, the living scene (MenuLiveScene.cs): the Viking who stands in it
+    internal sealed class SceneViking
+    {
+        internal float[] Position = new float[3], Skin, HairColour, PlantAt = new float[3], PlantTurn = new float[3], HandAt, HandTurn;
+        internal float Yaw, PlantSize = 1f;
+        internal bool Own;           // after the first visit to a server he is the player's own
+        internal int Model;          // 0 or 1, the game's two bodies
+        internal string Plant = "";  // an item that stands on the ground under his right hand
+        internal readonly Dictionary<string, string> Gear = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);   // slot (VisSlot) -> item
+
+        internal static SceneViking Parse(JToken t)
+        {
+            if (!(t is JObject o) || SceneSpot.Floats(o["position"], 3) == null) return null;
+            var v = new SceneViking { Position = SceneSpot.Floats(o["position"], 3), Yaw = MenuSceneFile.Number(o["yaw"], 0f), Own = MenuSceneFile.Flag(o["own"], false),
+                Model = (int)MenuSceneFile.Number(o["body"], 0f) == 1 ? 1 : 0, Skin = SceneSpot.Floats(o["skin"], 3), HairColour = SceneSpot.Floats(o["hairColour"], 3),
+                Plant = MenuSceneFile.PrefabName((string)o["planted"]), HandAt = SceneSpot.Floats(o["handAt"], 3), HandTurn = SceneSpot.Floats(o["handTurn"], 3) };
+            v.PlantAt = SceneSpot.Floats(o["plantedAt"], 3) ?? v.PlantAt;
+            v.PlantTurn = SceneSpot.Floats(o["plantedTurn"], 3) ?? v.PlantTurn;
+            v.PlantSize = Math.Max(0.2f, Math.Min(3f, MenuSceneFile.Number(o["plantedSize"], 1f)));
+            if (o["gear"] is JObject g) foreach (JProperty q in g.Properties().Take(16)) if (q.Value.Type == JTokenType.String) v.Gear[q.Name] = MenuSceneFile.PrefabName((string)q.Value);
+            return v;
+        }
+    }
+
+    // birds that circle: the game's own, round a point, each on a ring of its own
+    internal sealed class SceneBirds
+    {
+        internal string Prefab = "";
+        internal float[] Centre = new float[3];
+        internal float Radius = 20f, Speed = 7f, Size = 1f;
+        internal int Count = 1;
+
+        internal static SceneBirds Parse(JToken t)
+        {
+            if (!(t is JObject o) || SceneSpot.Floats(o["centre"], 3) == null) return null;
+            var b = new SceneBirds { Prefab = MenuSceneFile.PrefabName((string)o["prefab"]), Centre = SceneSpot.Floats(o["centre"], 3), Radius = Math.Max(2f, Math.Min(500f, MenuSceneFile.Number(o["radius"], 20f))),
+                Speed = Math.Max(1f, Math.Min(40f, MenuSceneFile.Number(o["speed"], 7f))), Size = Math.Max(0.1f, Math.Min(10f, MenuSceneFile.Number(o["size"], 1f))), Count = Math.Max(1, Math.Min(20, (int)MenuSceneFile.Number(o["count"], 1f))) };
+            return b.Prefab.Length > 0 ? b : null;
+        }
+    }
+
+    // the scene's light and air; what it leaves out stays Valheim's
+    internal sealed class SceneView
+    {
+        internal float Fog = -1f, SunPower, Sway;
+        internal float[] FogColour, SunFog, Ambient, Sun, SunColour, Wind;   // colours 0..1; sun: height and bearing in degrees; wind: x, z, strength 0..1
+        internal bool Clear;                                                 // the menu's fog planes and blur off
+
+        internal static SceneView Parse(JToken t)
+        {
+            if (!(t is JObject o)) return null;
+            return new SceneView { Fog = MenuSceneFile.Number(o["fog"], -1f), FogColour = SceneSpot.Floats(o["fogColour"], 3), SunFog = SceneSpot.Floats(o["sunFogColour"], 3),
+                Ambient = SceneSpot.Floats(o["ambient"], 3), Sun = SceneSpot.Floats(o["sun"], 2), SunColour = SceneSpot.Floats(o["sunColour"], 3), SunPower = Math.Min(8f, MenuSceneFile.Number(o["sunPower"], 0f)),
+                Wind = SceneSpot.Floats(o["wind"], 3), Sway = Math.Max(0f, Math.Min(3f, MenuSceneFile.Number(o["sway"], 0f))), Clear = MenuSceneFile.Flag(o["clear"], false) };
+        }
+    }
+
     internal sealed class MenuSceneFile
     {
         internal const int ApiVersion = 1;
@@ -70,6 +127,12 @@ namespace BarrkUI.MenuPack
         internal string Name = "";
         internal SceneSpot Camera, CharacterCamera, CharacterPoint;
         internal readonly List<ScenePiece> Pieces = new List<ScenePiece>();
+        internal readonly List<ScenePiece> Props = new List<ScenePiece>();   // 0.14.1: the game's own prefabs by name (trees, rocks, birds)
+        internal readonly List<SceneBirds> Birds = new List<SceneBirds>();
+        internal string Ground;      // 0.14.1: the scene's own land, a VMG1 file beside this one
+        internal SceneViking Viking;
+        internal SceneView View;
+        internal bool Living => Props.Count > 0 || Ground != null || Viking != null;
         internal int Skipped;        // lines or entries that could not be read
         internal int OverCap;        // pieces past the cap: counted, never parsed or placed
 
@@ -89,7 +152,7 @@ namespace BarrkUI.MenuPack
             if (s == null) return null;
             if (s.OverCap > 0)
                 log($"menu scene: {s.Pieces.Count + s.OverCap} pieces, over the cap of {cap} (9 - Main Menu / Menu Scene Piece Cap): the first {cap} are placed, {s.OverCap} left out unread");
-            log($"menu scene \"{s.Name}\" ({s.Kind}): {s.Pieces.Count} piece(s){(s.Skipped > 0 ? $", {s.Skipped} line(s) not readable and left out" : "")}; " +
+            log($"menu scene \"{s.Name}\" ({s.Kind}): {s.Pieces.Count} piece(s){(s.Living ? $", {s.Props.Count} prop(s), own land {(s.Ground != null ? "yes" : "no")}, a Viking {(s.Viking != null ? "yes" : "no")}" : "")}{(s.Skipped > 0 ? $", {s.Skipped} line(s) not readable and left out" : "")}; " +
                 $"camera {(s.Camera != null ? "set" : "not set")}, character camera {(s.CharacterCamera != null ? "set" : "Valheim's")}, character spot {(s.CharacterPoint != null ? "set" : "Valheim's")}");
             return s;
         }
@@ -103,10 +166,31 @@ namespace BarrkUI.MenuPack
             s.Camera = SceneSpot.Parse(j["camera"]);
             s.CharacterCamera = SceneSpot.Parse(j["characterCamera"]);
             s.CharacterPoint = SceneSpot.Parse(j["characterPoint"]);
-            if (j["pieces"] is JArray pieces)
-                foreach (JToken t in pieces)
+            s.Viking = SceneViking.Parse(j["viking"]);
+            if (j["birds"] is JArray birds) s.Birds.AddRange(birds.Take(8).Select(SceneBirds.Parse).Where(b => b != null));
+            s.View = SceneView.Parse(j["view"]);
+            string ground = (string)j["ground"];
+            if (!string.IsNullOrEmpty(ground))
+            {
+                // a plain file name beside the scene, never a path out of the pack
+                string at = ground == Path.GetFileName(ground) && ground.EndsWith(".bin", StringComparison.OrdinalIgnoreCase) ? Path.Combine(Path.GetDirectoryName(path) ?? "", ground) : null;
+                if (at != null && File.Exists(at) && new FileInfo(at).Length <= 32L << 20) s.Ground = at;
+                else log($"menu scene: the ground \"{ground}\" is not a .bin of at most 32 MB beside the scene: no ground");
+            }
+            Entries(j["props"] as JArray, s, s.Props, cap);
+            Entries(j["pieces"] as JArray, s, s.Pieces, cap);
+            return s;
+        }
+
+        internal static float Number(JToken t, float other) => t != null && (t.Type == JTokenType.Float || t.Type == JTokenType.Integer) && Math.Abs((double)t) < 100000.0 ? (float)t : other;
+        internal static bool Flag(JToken t, bool other) => t != null && t.Type == JTokenType.Boolean ? (bool)t : other;
+
+        private static void Entries(JArray list, MenuSceneFile s, List<ScenePiece> into, int cap)
+        {
+            if (list != null)
+                foreach (JToken t in list)
                 {
-                    if (s.Pieces.Count >= cap) { s.OverCap++; continue; }
+                    if (into.Count >= cap) { s.OverCap++; continue; }
                     if (!(t is JObject o)) { s.Skipped++; continue; }
                     string prefab = PrefabName((string)o["prefab"]);
                     float[] p = SceneSpot.Floats(o["position"], 3);
@@ -115,9 +199,8 @@ namespace BarrkUI.MenuPack
                     piece.Rotation = SceneSpot.Floats(o["rotation"], 4) ?? piece.Rotation;
                     piece.Scale = SceneSpot.Floats(o["scale"], 3) ?? piece.Scale;
                     if (o["lit"] != null && o["lit"].Type == JTokenType.Boolean) piece.Lit = (bool)o["lit"];
-                    s.Pieces.Add(piece);
+                    into.Add(piece);
                 }
-            return s;
         }
 
         internal static MenuSceneFile ReadPlanBuild(IEnumerable<string> lines, bool vbuild, int cap, Action<string> log)

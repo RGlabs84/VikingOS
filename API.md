@@ -396,6 +396,18 @@ The character select keeps Valheim's own spot unless one is named.
 A fire is shown burning unless `"lit": false`. **PlanBuild's files** are read as PlanBuild 0.20.0 reads them: `.blueprint` piece lines
 `name;category;x;y;z;qx;qy;qz;qw;info[;sx;sy;sz]` under `#Pieces`, and `.vbuild` lines `name qx qy qz qw x y z`.
 
+**A living scene (0.14.1).** Beside `pieces`, `scene.json` may hold any of these. The game draws all of it live; an older VikingOS ignores them.
+
+| Field | What it is |
+|---|---|
+| `props` | a list like `pieces`, but of any of the game's own prefabs by name: trees, rocks, plants (`Pinetree_01`, `FirTree`, `Rock_4`). Data only: no script runs, nothing blocks |
+| `ground` | a `.bin` file beside `scene.json` (at most 32 MB): land of its own in Valheim's terrain shader. `VMG1`, the number of patches (int, 1 to 8), then per patch: width and height (int, 2 to 1024), x y z of each point (float, metres from the scene's origin; rows run away along +z), the biome colour of each (4 bytes, `Heightmap.GetBiomeColor`), its paint (1 byte: 0 none, 1 dirt, 2 paved, 3 cultivated) |
+| `birds` | `[{ "prefab": "Crow", "centre": [16, 11, 58], "radius": 17, "speed": 8, "count": 4, "size": 1.6 }]`, at most 8 flocks of 20 |
+| `viking` | the game's own Viking: `position`, `yaw`, `body` (0 or 1), `skin` and `hairColour` (0 to 1), `gear` by slot (`Helmet`, `Shoulder`, `Chest`, `Legs`, `BackLeft`, `BackRight`, `Hair`, `Beard`, `Utility`) |
+| `viking.own` | `true`: once the player has played on a server with this pack, their own look stands there. It is kept in `BepInEx/config/VikingOS/menu-hero-<pack>.json` when the game saves the character: body, hair, colours and the worn gear, nothing else |
+| `viking.planted` | an item set in the ground (`plantedAt`, `plantedTurn` in degrees, `plantedSize`), with `handAt`, the point his right hand rests on |
+| `view` | `sun` (height and bearing in degrees), `sunColour`, `sunPower`, `ambient`, `fog` (density), `fogColour`, `sunFogColour`, `wind` (x, z, strength), `sway` (how far the camera drifts), `clear` (`true`: the menu's fog planes and blur are off, and its sky and sea come along to where the scene stands) |
+
 **Making one in the game:** build it in a world (single-player, or as an admin), stand in its middle, look the way the menu should
 look, and type `vikingos_menuscene save 30` in the console (the radius in metres, 5 to 200). It writes every build piece in that radius,
 and your view, to `BepInEx/config/VikingOS/MenuPack/scene.json`, and names it in that folder's `vikingos-menu.json` (making one if there

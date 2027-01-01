@@ -116,7 +116,20 @@ namespace BarrkUI.MenuPack
                 catch (Exception e) { Plugin.Log.LogWarning($"[menu scene] the bundle {Path.GetFileName(p.SceneBundle)} failed, no bundle: {e.Message}"); }
             }
 
-            if (Placed == 0 && bundleRoot == null)
+            // 0.14.1, the living scene: its own land, the game's own trees and rocks
+            bool land = false;
+            GameObject props = null;
+            if (scene != null && scene.Living)
+            {
+                if (scene.Ground != null)
+                    try { land = MenuLiveScene.BuildGround(scene.Ground, Root.transform); }
+                    catch (Exception e) { Plugin.Log.LogWarning($"[menu scene] the land: {e.Message}"); }
+                props = new GameObject("Props");
+                props.transform.SetParent(Root.transform, false);
+                yield return MenuLiveScene.PlaceProps(scene.Props, props.transform, Place);
+            }
+
+            if (Placed == 0 && bundleRoot == null && !land && MenuLiveScene.Props == 0)
             {
                 Log("nothing to show: Valheim's own scene stays");
                 UnityEngine.Object.Destroy(Root);
@@ -128,9 +141,19 @@ namespace BarrkUI.MenuPack
             {
                 Root.SetActive(true);
                 if (Placed > 0) StaticBatchingUtility.Combine(pieces);   // pieces never move: fewer draw calls (never the bundle: it may animate)
-                SceneBounds = Footprint(pieces, bundleRoot);
+                SceneBounds = Footprint(pieces, bundleRoot != null ? bundleRoot : props);
                 HideValheimProps(fs);
                 Markers(fs, p, scene, bundleRoot, yaw, origin);
+                if (scene != null && (scene.Living || scene.View != null))
+                {
+                    var drive = Root.AddComponent<MenuLiveScene.Driver>();
+                    drive.Fs = fs; drive.View = scene.View; drive.Man = scene.Viking;
+                    MenuLiveScene.PlaceBirds(scene.Birds, Root.transform, drive);
+                    if (scene.Viking != null)
+                        try { drive.Viking = MenuLiveScene.PlaceViking(fs, scene.Viking, p, Root.transform); }
+                        catch (Exception e) { Plugin.Log.LogWarning($"[menu scene] the Viking: {e}"); }
+                    drive.Begin();
+                }
                 if (!p.SceneOcclusion)
                 {
                     // the start screen's own camera only: the game in a world has another one, and the player's setting is not touched

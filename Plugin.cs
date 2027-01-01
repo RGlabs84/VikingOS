@@ -23,7 +23,7 @@ namespace BarrkUI
         // server on either side of that change do not recognise each other at all.
         public const string PluginGUID = "wubarrk.VikingOS";
         public const string PluginName = "VikingOS";
-        public const string PluginVersion = "0.14.0";
+        public const string PluginVersion = "0.14.1";
 
         private readonly Harmony _harmony = new Harmony(PluginGUID);
 
@@ -148,6 +148,7 @@ namespace BarrkUI
             }
 
             Configuration.ConfigManager.Init(Config);
+            MenuPack.MenuLiveScene.KnowEverything();   // before Valheim's asset loader starts
 
             // 9L: reads the built-in languages and the player's override files once (harmless on a headless server). The game's
             // Localization may already be built by now, before the SetupLanguage patch exists, so the words are put in here too.

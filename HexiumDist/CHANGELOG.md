@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.14.1] - A living menu (2027-01-01)
+
+### ✨ Added
+- **Menu packs: a living scene, drawn by the game itself.** A pack's `scene.json` can now hold land of its own in Valheim's terrain shader, any of the game's own trees, rocks and plants by name, circling birds, and the light, haze and wind they stand in. The whole scene is live: trees sway, birds fly, and the camera can drift slowly.
+- **Menu packs: a Viking in the scene.** The game's own Viking stands in the scene in the gear the pack names, and can rest a hand on a weapon set in the ground. He breathes and looks around.
+- **Menu packs: your own Viking.** With `"own": true` the scene shows the pack's Viking the first time. Once you have played on a server with that pack, yours stands there instead, in the helmet, armour, cape and shield you last wore. Only his look is kept, in a small file on your own computer: no skills, no items, nothing is sent anywhere.
+- On the character screen your chosen character takes the Viking's place.
+
+### ⚠️ Versions
+- A 0.14.0 client cannot join a 0.14.1 server. Update the server and its players together.
+- Menu packs made for 0.13 and 0.14.0 work as before.
+
 ## [0.14.0] - A menu that changes (2026-12-26)
 
 ### ✨ Added

@@ -4,33 +4,27 @@
   "plan": {
     "new_in": [
       {
-        "id": "several-scenes",
-        "claim": "Several scenes, one drawn at each start",
-        "visible": false,
-        "why": "a random draw between starts of the game: one picture can only show one of them, and the film picture does"
-      },
-      {
-        "id": "menu-film",
-        "claim": "A film behind the menu",
+        "id": "living-land",
+        "claim": "Land, trees and light of its own",
         "visible": true
       },
       {
-        "id": "skip-intro",
-        "claim": "Straight to the menu",
+        "id": "own-viking",
+        "claim": "Your Viking on the menu",
         "visible": false,
-        "why": "a film that no longer plays before the menu: there is nothing to picture"
+        "why": "the picture shows the pack's Viking, who stands there first; a player's own differs for each player"
       },
       {
-        "id": "bundle-pictures",
-        "claim": "One bundle, many scenes",
+        "id": "look-only",
+        "claim": "Only the look is kept",
         "visible": false,
-        "why": "a field in a pack maker's file, nothing on screen by itself"
+        "why": "a small file in the config folder, nothing on screen"
       },
       {
-        "id": "fresh-valheim",
-        "claim": "Mods load on a fresh Valheim",
+        "id": "pack-makers",
+        "claim": "For pack makers",
         "visible": false,
-        "why": "a fault while mods load: when it is gone there is nothing to picture"
+        "why": "fields in a pack maker's file, nothing on screen by themselves"
       },
       {
         "id": "versions-match",
@@ -81,30 +75,32 @@
       "claim": "your gear in slots of its own",
       "still_true_in": [
         "0.13.1",
-        "0.14.0"
+        "0.14.0",
+        "0.14.1"
       ],
-      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows | for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed"
+      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows | for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed | for 0.14.1 (1 January 2027): the owner gave every exception (\"all exception, get this published with just a updated changelog and whats new\"): carried without a new look; 0.14.1 changes only menu packs"
     },
     {
-      "file": "screenshots/02-menu-film.jpg",
-      "sha256": "67d52f8e69b9ce06ec621d1a3c0a46e951dfd251a4a3590114c908e63f0a63b8",
+      "file": "screenshots/02-living-menu.jpg",
+      "sha256": "e45aa4342419706e415c53a8030db549e47e329d7a9ee9a82478c587460b259d",
       "kind": "new-in",
-      "covers": "menu-film",
-      "claim": "A film behind the menu",
-      "shows": "the main menu of the Blood Fury server's pack: its title over a film of a waterfall between snowy rocks, with the Join button",
-      "mod_version": "0.14.0",
+      "covers": "living-land",
+      "claim": "Land, trees and light of its own",
+      "shows": "the main menu of the New Dawn server's pack: its title over a living scene with a Viking, a river valley at sunrise, pines and birds",
+      "mod_version": "0.14.1",
       "game_version": "1.0.32",
-      "date": "2026-12-26",
+      "date": "2027-01-01",
       "resolution": "1920x1080",
       "method": "autotest",
-      "rig": "BloodFury-Modpack/menu-pack/preview/run-menu.sh",
-      "dll_sha256": "a37b8a5b14d512597a554109d1beb8c1b261361669c637a1db1487079325dd00",
+      "rig": "tools/menu-look/run.sh",
+      "run": "0101-064215",
+      "dll_sha256": "ef830931e0b01102478369b59d8b9502cb69c6809189a0bfb695a448c47ceb21",
       "frame": {
         "overlay": "none",
         "names": "none",
         "paths": "none"
       },
-      "rebuilt_ok": "Taken on a37b8a5b; the shipped build 86d6f945 adds Menu/EarlyLanguage.cs, which only lends the game a language while mods load, and one call to it at the start screen. The menu, its scenes and films are the same code"
+      "approval": "no verdict on a review page: for 0.14.1 (1 January 2027): the owner gave every exception (\"all exception, get this published with just a updated changelog and whats new\"): carried without a new look; 0.14.1 changes only menu packs"
     },
     {
       "file": "screenshots/03-f10-menu.jpg",
@@ -127,9 +123,10 @@
       },
       "still_true_in": [
         "0.13.1",
-        "0.14.0"
+        "0.14.0",
+        "0.14.1"
       ],
-      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows | for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed"
+      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows | for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed | for 0.14.1 (1 January 2027): the owner gave every exception (\"all exception, get this published with just a updated changelog and whats new\"): carried without a new look; 0.14.1 changes only menu packs"
     },
     {
       "file": "screenshots/04-hall-window.jpg",
@@ -152,9 +149,10 @@
       },
       "still_true_in": [
         "0.13.1",
-        "0.14.0"
+        "0.14.0",
+        "0.14.1"
       ],
-      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows | for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed"
+      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows | for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed | for 0.14.1 (1 January 2027): the owner gave every exception (\"all exception, get this published with just a updated changelog and whats new\"): carried without a new look; 0.14.1 changes only menu packs"
     },
     {
       "file": "screenshots/05-nearby-chests.jpg",
@@ -178,9 +176,10 @@
       "claim": "opens one searchable bag of every stack in the chests around you",
       "still_true_in": [
         "0.13.1",
-        "0.14.0"
+        "0.14.0",
+        "0.14.1"
       ],
-      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows | for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed"
+      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows | for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed | for 0.14.1 (1 January 2027): the owner gave every exception (\"all exception, get this published with just a updated changelog and whats new\"): carried without a new look; 0.14.1 changes only menu packs"
     },
     {
       "file": "screenshots/06-chat-pickers.jpg",
@@ -203,9 +202,10 @@
       },
       "still_true_in": [
         "0.13.1",
-        "0.14.0"
+        "0.14.0",
+        "0.14.1"
       ],
-      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows | for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed"
+      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows | for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed | for 0.14.1 (1 January 2027): the owner gave every exception (\"all exception, get this published with just a updated changelog and whats new\"): carried without a new look; 0.14.1 changes only menu packs"
     },
     {
       "file": "screenshots/07-hide-pin.jpg",
@@ -229,9 +229,10 @@
       "claim": "A *Hide Pin* button beside *Shout* on the chat bar",
       "still_true_in": [
         "0.13.1",
-        "0.14.0"
+        "0.14.0",
+        "0.14.1"
       ],
-      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows | for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed"
+      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows | for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed | for 0.14.1 (1 January 2027): the owner gave every exception (\"all exception, get this published with just a updated changelog and whats new\"): carried without a new look; 0.14.1 changes only menu packs"
     },
     {
       "file": "screenshots/08-chat-colours.jpg",
@@ -255,9 +256,10 @@
       "claim": "One per channel",
       "still_true_in": [
         "0.13.1",
-        "0.14.0"
+        "0.14.0",
+        "0.14.1"
       ],
-      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows | for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed"
+      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows | for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed | for 0.14.1 (1 January 2027): the owner gave every exception (\"all exception, get this published with just a updated changelog and whats new\"): carried without a new look; 0.14.1 changes only menu packs"
     },
     {
       "file": "screenshots/09-trade-window.jpg",
@@ -280,9 +282,10 @@
       },
       "still_true_in": [
         "0.13.1",
-        "0.14.0"
+        "0.14.0",
+        "0.14.1"
       ],
-      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows | for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed"
+      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows | for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed | for 0.14.1 (1 January 2027): the owner gave every exception (\"all exception, get this published with just a updated changelog and whats new\"): carried without a new look; 0.14.1 changes only menu packs"
     },
     {
       "file": "screenshots/10-start-join.jpg",
@@ -305,9 +308,10 @@
       },
       "claim": "Start joins your server",
       "still_true_in": [
-        "0.14.0"
+        "0.14.0",
+        "0.14.1"
       ],
-      "still_true_note": "for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed"
+      "still_true_note": "for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed | for 0.14.1 (1 January 2027): the owner gave every exception (\"all exception, get this published with just a updated changelog and whats new\"): carried without a new look; 0.14.1 changes only menu packs"
     },
     {
       "file": "screenshots/11-menu-pack.jpg",
@@ -331,9 +335,10 @@
       "claim": "stand a 3D scene of its own behind the menu and the character select",
       "still_true_in": [
         "0.13.1",
-        "0.14.0"
+        "0.14.0",
+        "0.14.1"
       ],
-      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows | for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed"
+      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows | for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed | for 0.14.1 (1 January 2027): the owner gave every exception (\"all exception, get this published with just a updated changelog and whats new\"): carried without a new look; 0.14.1 changes only menu packs"
     },
     {
       "file": "screenshots/12-studio-card.jpg",
@@ -357,9 +362,10 @@
       "claim": "for two seconds before Valheim's own logos",
       "still_true_in": [
         "0.13.1",
-        "0.14.0"
+        "0.14.0",
+        "0.14.1"
       ],
-      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows | for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed"
+      "still_true_note": "the owner approved carrying it on the 0.13.1 release page (2026-12-14): 0.13.1 changes nothing it shows | for 0.14.0: the owner kept the older pictures on the release page of 2026-12-26 (verdict keep); nothing they show changed | for 0.14.1 (1 January 2027): the owner gave every exception (\"all exception, get this published with just a updated changelog and whats new\"): carried without a new look; 0.14.1 changes only menu packs"
     }
   ]
 }

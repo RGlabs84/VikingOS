@@ -4,7 +4,7 @@
 # 🛡️ VikingOS
 
 ![ᚢ VIKINGOS · REBUILD VALHEIM'S INTERFACE](https://img.shields.io/badge/VIKINGOS-REBUILD_VALHEIM%27S_INTERFACE-c9a227?style=for-the-badge&labelColor=1b1b1b&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0xIC0xIDEyIDE2Ij48cGF0aCBkPSJNMiAxM1YxTDggNVYxMyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZTFjYjg4IiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BPC9zdmc%2B)
-![VERSION · 0.14.0](https://img.shields.io/badge/VERSION-0.14.0-8b1e1e?style=for-the-badge&labelColor=1b1b1b)
+![VERSION · 0.14.1](https://img.shields.io/badge/VERSION-0.14.1-8b1e1e?style=for-the-badge&labelColor=1b1b1b)
 ![CLIENT-SIDE · SERVER OPTIONAL](https://img.shields.io/badge/CLIENT--SIDE-SERVER_OPTIONAL-1f4e79?style=for-the-badge&labelColor=1b1b1b)
 
 | ⌨️ **F10** | 😀 **1,913** | 🎒 **5** | 🧭 **Pins** |
@@ -19,31 +19,29 @@ Health, stamina, the hotbar, the minimap, the crafting list — and the hundred 
 
 Then it keeps going: **your gear in slots of its own**, beside your bag or round a living portrait of your Viking, **a chat that behaves like a modern one**, **trades that cannot vanish halfway**, and a **compass, clock and weight meter** across the top of the screen. All of it drawn in code — no textures, and the metal is a colour picker.
 
-![The VikingOS inventory in game: gear slots and a live figure of the Viking beside the bag](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.14.0/screenshots/01-hero-preview.jpg)
+![The VikingOS inventory in game: gear slots and a live figure of the Viking beside the bag](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.14.1/screenshots/01-hero-preview.jpg)
 
 *The default look: your bag, your gear in slots of its own, and your Viking beside them.*
 
 ---
 
-![ᛞ NEW IN 0.14.0 · A MENU THAT CHANGES](https://img.shields.io/badge/NEW_IN_0.14.0-A_MENU_THAT_CHANGES-8b1e1e?style=for-the-badge&labelColor=1b1b1b&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0xIC0xIDEyIDE2Ij48cGF0aCBkPSJNMSAyVjEyTDkgMlYxMkwxIDIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2JmODM4MyIgc3Ryb2tlLXdpZHRoPSIyLjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg%3D%3D)
+![ᛞ NEW IN 0.14.1 · A LIVING MENU](https://img.shields.io/badge/NEW_IN_0.14.1-A_LIVING_MENU-8b1e1e?style=for-the-badge&labelColor=1b1b1b&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0xIC0xIDEyIDE2Ij48cGF0aCBkPSJNMSAyVjEyTDkgMlYxMkwxIDIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2JmODM4MyIgc3Ryb2tlLXdpZHRoPSIyLjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg%3D%3D)
 
-**A server's menu pack can now move, and can look different every time the game starts.**
+**A server's menu pack can now open on a living scene, drawn by Valheim itself.**
 
-🎲 **Several scenes, one drawn at each start.** A menu pack can list up to 12 scenes, each with its own background, loading picture, music and 3D scene. One is drawn at random when the game starts and stays until you close it.
+🌄 **Land, trees and light of its own.** A pack can shape its own valley in the game's terrain, plant it with the game's own trees, rocks and grass, set the sun, the haze and the wind, and send birds round it. Nothing is a still picture: the trees sway and the camera can drift.
 
-🎞️ **A film behind the menu.** A pack can name a looping film as its background: falling water, drifting clouds, a burning shore. It plays without sound under the menu's own music. The still picture shows first, and stays if a computer cannot play the film.
+![The New Dawn main menu: a Viking rests a hand on his axe above a river valley at sunrise](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.14.1/screenshots/02-living-menu.jpg)
 
-![The main menu of a PvP server's menu pack: its title over a film of a waterfall between snowy pines](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.14.0/screenshots/02-menu-film.jpg)
+*The New Dawn server's menu: the game's own terrain, pines, birds and Viking, drawn live.*
 
-*One of three scenes in the Blood Fury server's menu pack; the water falls behind the buttons.*
+🧔 **Your Viking on the menu.** The first time, the pack's Viking stands in the scene. Once you have played on its server, yours stands there, in the helmet, armour, cape and shield you last wore. On the character screen, the character you pick takes the spot.
 
-⏭️ **Straight to the menu.** Valheim plays its intro film before the menu at every start. A pack can leave it out; it stays under *Cinematics*.
+🔒 **Only the look is kept.** It is a small file in your own config folder: no skills, no items, and it is never sent anywhere.
 
-🖼️ **One bundle, many scenes.** For pack makers: `sceneTextures` puts the pack's own pictures into an asset bundle's materials.
+🧰 **For pack makers.** `ground`, `props`, `birds`, `viking` and `view` in `scene.json`; the pages are in API.md on GitHub.
 
-🩹 **Mods load on a fresh Valheim.** Until the game's settings have been saved once, and on Linux at every start, mods that ask for a translated word while loading were cut off with "Steamworks is not initialized", and servers refused the player as a wrong version. VikingOS now loads first and lends the game English for those seconds; your own language is settled at the start screen as always.
-
-🔹 **Versions must match.** A server on 0.13.1 and a player on 0.14.0 cannot play together, either way round. Update the server and its players together. A menu pack made for 0.13 works as before.
+🔹 **Versions must match.** A server on 0.14.0 and a player on 0.14.1 cannot play together, either way round. Update the server and its players together. Menu packs made for 0.13 and 0.14.0 work as before.
 
 ---
 
@@ -88,7 +86,7 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 
 **The menu is a window like any other.** Drag it by any empty part; its roll-up button (edit mode stays on) is on its bottom row.
 
-![The VikingOS edit menu open on the right of the game screen with its preset row and element list](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.14.0/screenshots/03-f10-menu.jpg)
+![The VikingOS edit menu open on the right of the game screen with its preset row and element list](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.14.1/screenshots/03-f10-menu.jpg)
 
 *The F10 menu, a window like any other: drag it by any empty part.*
 
@@ -117,7 +115,7 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 | **Press P** | opens the Hall of Arms on its own (`Hall of Arms Key`); a Close button or **Esc** shuts it, and so does opening the map |
 | **Alt+Z · Alt+X · Alt+C** | uses the three pouch slots — a mead, food, a torch |
 
-![The Hall of Arms opened on its own in a window over the game, with its slots, runes and figure](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.14.0/screenshots/04-hall-window.jpg)
+![The Hall of Arms opened on its own in a window over the game, with its slots, runes and figure](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.14.1/screenshots/04-hall-window.jpg)
 
 *Press P and the Hall of Arms opens on its own, with a Close button.*
 
@@ -134,7 +132,7 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 
 🧰 **The nearby-chests bag.** A *Nearby chests* button under your bag opens one searchable bag of every stack in the chests around you, grouped by kind, with the total of each. Click a stack to take it, drop one from your bag to put it back. The server decides which chests you may use: within its `Range` (20 m unless changed, 40 at most), by Valheim's own privacy and ward rules, and never a chest someone else has open. Off with `Nearby Chests` on the server.
 
-![The Nearby Chests window beside the bag: a search box, stacks grouped by kind with their totals, and a Close button](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.14.0/screenshots/05-nearby-chests.jpg)
+![The Nearby Chests window beside the bag: a search box, stacks grouped by kind with their totals, and a Close button](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.14.1/screenshots/05-nearby-chests.jpg)
 
 *Every stack in the chests around you, in one window beside your bag.*
 
@@ -176,19 +174,19 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 | 🪟 **A real window** | drag its gold frame, resize its corner, scale it with the wheel |
 | 📜 **A daily log** | everything said, in a plain text file |
 
-![The chat window with its button bar and the emoji picker open above it](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.14.0/screenshots/06-chat-pickers.jpg)
+![The chat window with its button bar and the emoji picker open above it](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.14.1/screenshots/06-chat-pickers.jpg)
 
 *The chat window with its emoji picker open: a picker and autocomplete, in one frame.*
 
 📣 **Shout without a map pin.** A *Hide Pin* button beside *Shout* on the chat bar (`Hide My Position When Shouting`). Your shouts still reach everyone's chat, but no Shout pin lands on their map and no floating text marks where you stand, for players without VikingOS too. It hides what a shout gives away: a player who shares their position on the map is still shown by that. The server decides with `Allow Hidden Shouts` (on unless its owner turns it off); off, the button greys out and the server puts the real position back on every shout.
 
-![The chat window's button bar: Shout, Hide Pin, Emoji, GIF and Whisper](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.14.0/screenshots/07-hide-pin.jpg)
+![The chat window's button bar: Shout, Hide Pin, Emoji, GIF and Whisper](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.14.1/screenshots/07-hide-pin.jpg)
 
 *The Hide Pin button beside Shout on the chat bar.*
 
 🎨 **Your own chat colours.** One per channel: `Say Colour`, `Shout Colour`, `Whisper Colour`, and `Guild Colour` and `Group Colour` with **Guilds** and **Groups** installed. They show on your screen only, in the chat log and above a speaker's head. Each starts unset, which keeps today's colours.
 
-![The chat log with Say, Shout and Whisper lines each in its own colour, and guild and group lines](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.14.0/screenshots/08-chat-colours.jpg)
+![The chat log with Say, Shout and Whisper lines each in its own colour, and guild and group lines](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.14.1/screenshots/08-chat-colours.jpg)
 
 *Each channel in a colour of your own.*
 
@@ -220,7 +218,7 @@ Then it keeps going: **your gear in slots of its own**, beside your bag or round
 | 🎒 **Share an item** | drop it on the **Share Item** box — the party hovers its name for the full stat card, in their own language |
 | ⇄ **Trade** | the **Trade** button or `/trade` — two columns, both confirm, any change tears up both confirmations |
 
-![The trade window with two empty offer columns and a Confirm button and a Cancel button](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.14.0/screenshots/09-trade-window.jpg)
+![The trade window with two empty offer columns and a Confirm button and a Cancel button](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.14.1/screenshots/09-trade-window.jpg)
 
 *The trade window: you offer on one side, your partner on the other, and both confirm.*
 
@@ -289,19 +287,19 @@ The pouch and the quiver are Hall of Arms bars, and they drag straight with the 
 
 🚪 **Start joins your server.** If your modpack, or you, put one server in Azumatt FastLink's server file (*BepInEx/config/Azumatt.FastLink_servers.yml*), the main menu's button reads *Join* and the server's name. It takes you to your characters and joins, sending the file's password to that server only; a `character` named in the file starts at once. An *Other Worlds* button under it is Valheim's own Start Game. FastLink itself does not need to be installed: VikingOS reads the file as it is. With no file, several servers in it, or only FastLink's example servers, your menu is untouched. Off with `Start Joins Your Server`.
 
-![The main menu with a button reading Join and the server's name, and Other Worlds under it](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.14.0/screenshots/10-start-join.jpg)
+![The main menu with a button reading Join and the server's name, and Other Worlds under it](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.14.1/screenshots/10-start-join.jpg)
 
 *Your server on the Start button (here a test server, VOS Rig), with Other Worlds under it.*
 
-🏰 **Menu packs: your server's own start screens.** A server can give the main menu its own title, background, music and loading pictures, and stand a 3D scene of its own behind the menu and the character select: Valheim's pieces from a list (saved in game with `vikingos_menuscene save`, or a PlanBuild blueprint) and an asset bundle for models of its own. A pack is files only; no pack code ever runs. An example ships in *plugins/MenuPack-Example*, switched off until you rename its file (its README says how). Off with `Use Menu Pack`.
+🏰 **Menu packs: your server's own start screens.** A server can give the main menu its own title, background, music and loading pictures, and stand a 3D scene of its own behind the menu and the character select: Valheim's pieces from a list (saved in game with `vikingos_menuscene save`, or a PlanBuild blueprint) and an asset bundle for models of its own. A pack is files only; no pack code ever runs. An example ships in *plugins/MenuPack-Example*, switched off until you rename its file (its README says how). The scene can be a living one, a pack can list several scenes and have one drawn at each start, and it can play a looping film as its background. Off with `Use Menu Pack`.
 
-![The main menu with the example menu pack: its own title, and a campsite scene behind the buttons](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.14.0/screenshots/11-menu-pack.jpg)
+![The main menu with the example menu pack: its own title, and a campsite scene behind the buttons](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.14.1/screenshots/11-menu-pack.jpg)
 
 *The example pack: the server's own title and a 3D scene behind the menu.*
 
 🎬 **A start-up card.** "A Thorium Wubarrk Production" for two seconds before Valheim's own logos, as an example of the splash cards a pack can add. A click skips it; `Studio Card On Start` turns it off.
 
-![A start-up card reading A Thorium Wubarrk Production](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.14.0/screenshots/12-studio-card.jpg)
+![A start-up card reading A Thorium Wubarrk Production](https://raw.githubusercontent.com/RGlabs84/VikingOS/v0.14.1/screenshots/12-studio-card.jpg)
 
 *The start-up card, shown before Valheim's own logos.*
 
